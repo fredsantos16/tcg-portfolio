@@ -1,4 +1,4 @@
-import "dotenv/config";
+import "./load-env";
 import { randomBytes } from "node:crypto";
 import { getDb } from "../src/db";
 import { invites } from "../src/db/schema";

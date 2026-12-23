@@ -1,4 +1,4 @@
-import "dotenv/config";
+import "./load-env";
 import { runCatalogSync } from "../src/lib/sync/run-catalog-sync";
 
 async function main() {
