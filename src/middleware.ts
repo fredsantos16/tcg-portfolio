@@ -6,12 +6,14 @@ const PUBLIC_PATHS = [
   "/login",
   "/register",
   "/auth/callback",
-  "/api/auth/callback",
   "/api/sync",
 ];
 
 function isPublic(pathname: string): boolean {
   if (PUBLIC_PATHS.includes(pathname)) {
+    return true;
+  }
+  if (pathname.startsWith("/api/auth/")) {
     return true;
   }
   if (

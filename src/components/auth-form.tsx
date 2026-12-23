@@ -27,7 +27,14 @@ export function AuthForm({ mode }: { mode: Mode }) {
       }),
     });
 
-    const data = (await res.json()) as { error?: string; ok?: boolean };
+    let data: { error?: string; ok?: boolean };
+    try {
+      data = JSON.parse(await res.text()) as { error?: string; ok?: boolean };
+    } catch {
+      setLoading(false);
+      setError("Não foi possível enviar o link. Tenta de novo.");
+      return;
+    }
     setLoading(false);
 
     if (!res.ok) {
