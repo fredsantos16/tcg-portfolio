@@ -1,0 +1,34 @@
+name: Sync catalog (daily)
+
+on:
+  schedule:
+    # 04:00 UTC — ajustar no GitHub se quiseres outro fuso
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: POST /api/sync
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          SYNC_SECRET: ${{ secrets.SYNC_SECRET }}
+        run: |
+          set -euo pipefail
+          if [ -z "${APP_URL:-}" ] || [ -z "${SYNC_SECRET:-}" ]; then
+            echo "Configure repository secrets APP_URL and SYNC_SECRET (see README)."
+            exit 1
+          fi
+          BASE_URL="${APP_URL%/}"
+          HTTP_CODE=$(curl -sS -o /tmp/sync-response.json -w "%{http_code}" \
+            -X POST "${BASE_URL}/api/sync" \
+            -H "x-sync-secret: ${SYNC_SECRET}" \
+            -H "Content-Type: application/json")
+          echo "HTTP ${HTTP_CODE}"
+          cat /tmp/sync-response.json
+          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
+            exit 1
+          fi

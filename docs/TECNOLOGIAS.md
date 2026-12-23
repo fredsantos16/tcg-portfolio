@@ -54,9 +54,14 @@ Se existir `OPENAI_API_KEY`, o servidor tenta sugerir nomes de cartas a partir d
 
 ## Como trabalhar no dia-a-dia
 
-1. `npm install` — instala dependências (uma vez por máquina).
+1. `npm install` ou `npm ci` — dependências (ver também **Setup local** no `README.md`).
 2. `.env.local` — segredos e URLs (nunca vão para o Git).
 3. `npm run dev` — site local em `http://localhost:3000`.
-4. `npm run sync:catalog` — actualiza cartas e preços.
+4. `npm run sync:catalog` — actualiza cartas e preços (ou `POST /api/sync` em produção).
+
+### GitHub Actions (grátis)
+
+- **CI:** em cada alteração em `main`, corre lint, typecheck e build (sem secrets reais).
+- **Sync diário:** chama a app em produção com o header `x-sync-secret` — ver `README.md`.
 
 Mais contexto de produto: `docs/project-context.md`.
