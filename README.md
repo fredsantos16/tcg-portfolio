@@ -23,6 +23,7 @@ Branch principal: **`main`** (MVP fundacional). Branch de feature histórica: **
 - **Amigos:** código de amigo, ver coleção read-only.
 - **Scan MVP:** várias imagens / câmara, reconhecimento opcional (`OPENAI_API_KEY`), confirmação em lote.
 - **Docs PT:** `docs/TECNOLOGIAS.md`, `docs/project-context.md`.
+- **Marca SealedUp:** assets em `docs/branding/`; **`docs/branding/TOKENS.md`** é a referência obrigatória para toda a UI (ver também `preferences.md` na biblioteca do projeto Cursor).
 
 ## Próximos passos (Frederico)
 

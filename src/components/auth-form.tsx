@@ -47,9 +47,9 @@ export function AuthForm({ mode }: { mode: Mode }) {
   return (
     <form
       onSubmit={onSubmit}
-      className="mx-auto flex w-full max-w-md flex-col gap-4 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6"
+      className="card mx-auto flex w-full max-w-md flex-col gap-4 p-6"
     >
-      <h1 className="text-xl font-semibold">
+      <h1 className="font-display text-xl">
         {mode === "register" ? "Registo (convite)" : "Entrar"}
       </h1>
       <label className="flex flex-col gap-1 text-sm">
@@ -59,7 +59,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
           required
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className="rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2"
+          className="input-field"
           autoComplete="email"
         />
       </label>
@@ -70,17 +70,13 @@ export function AuthForm({ mode }: { mode: Mode }) {
             required
             value={inviteCode}
             onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
-            className="rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 uppercase tracking-widest"
+            className="input-field uppercase tracking-widest"
           />
         </label>
       ) : null}
-      {error ? <p className="text-sm text-red-400">{error}</p> : null}
-      {message ? <p className="text-sm text-emerald-400">{message}</p> : null}
-      <button
-        type="submit"
-        disabled={loading}
-        className="rounded-xl bg-violet-600 px-4 py-2 font-medium text-white hover:bg-violet-500 disabled:opacity-60"
-      >
+      {error ? <p className="text-sm text-danger">{error}</p> : null}
+      {message ? <p className="text-sm text-success">{message}</p> : null}
+      <button type="submit" disabled={loading} className="btn-primary">
         {loading ? "A enviar…" : "Enviar magic link"}
       </button>
     </form>

@@ -1,15 +1,19 @@
 import Link from "next/link";
 import { AuthForm } from "@/components/auth-form";
+import { BrandLogo } from "@/components/brand-logo";
 import { SiteFooter } from "@/components/site-footer";
 
 export default function RegisterPage() {
   return (
-    <div className="flex min-h-dvh flex-col bg-zinc-950 text-zinc-100">
+    <div className="flex min-h-dvh flex-col bg-background text-foreground">
       <div className="flex flex-1 flex-col justify-center px-4 py-10">
+        <div className="mb-8 flex justify-center">
+          <BrandLogo className="h-10 w-auto" priority />
+        </div>
         <AuthForm mode="register" />
-        <p className="mx-auto mt-4 max-w-md text-center text-sm text-zinc-400">
+        <p className="mx-auto mt-4 max-w-md text-center text-sm text-muted">
           Já tens conta?{" "}
-          <Link href="/login" className="text-violet-300 hover:underline">
+          <Link href="/login" className="link-brand">
             Entrar
           </Link>
         </p>

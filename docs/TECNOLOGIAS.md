@@ -44,6 +44,10 @@ Importamos listas de cartas e preços EUR Cardmarket em bulk. A app guarda **có
 
 Ficheiro `manifest.webmanifest` + ícone: no telemóvel podes “adicionar ao ecrã inicial” como uma app.
 
+### Identidade visual (SealedUp)
+
+Cores, tipografia e logótipos vêm do **manual de marca** em `docs/branding/`. Para desenvolver UI, usa o resumo **`docs/branding/TOKENS.md`** e as variáveis CSS em `src/app/globals.css` (tokens `--brand-*`). Logótipos servidos em `public/brand/`; favicons em `public/icons/`. Fontes: **Manrope** (corpo) e **Sofia Sans** (títulos) via `next/font/google`, alinhadas com `11. Fontes Gratuitas`.
+
 ### Scan (opcional OpenAI)
 
 Se existir `OPENAI_API_KEY`, o servidor tenta sugerir nomes de cartas a partir da foto. **Sem chave**, o fluxo continua: pesquisas manualmente na confirmação.

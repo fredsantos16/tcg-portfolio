@@ -123,7 +123,7 @@ export function ScanSessionClient() {
 
   return (
     <div className="space-y-6">
-      <section className="space-y-3 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4">
+      <section className="card space-y-3">
         <h2 className="text-lg font-medium">1. Fotos (2–6 cartas)</h2>
         <input
           type="file"
@@ -134,13 +134,13 @@ export function ScanSessionClient() {
           className="w-full text-sm"
         />
         {files.length > 0 ? (
-          <p className="text-sm text-zinc-400">{files.length} ficheiro(s) seleccionado(s)</p>
+          <p className="text-sm text-muted">{files.length} ficheiro(s) seleccionado(s)</p>
         ) : null}
         <button
           type="button"
           onClick={startSession}
           disabled={loading || files.length === 0}
-          className="rounded-xl bg-violet-600 px-4 py-2 text-sm font-medium disabled:opacity-60"
+          className="btn-primary text-sm disabled:opacity-60"
         >
           {loading ? "A processar…" : "Analisar"}
         </button>
@@ -152,7 +152,7 @@ export function ScanSessionClient() {
           {candidates.map((c) => (
             <article
               key={c.id}
-              className="rounded-2xl border border-zinc-800 bg-zinc-900/30 p-4"
+              className="rounded-2xl border border-border bg-surface/40 p-4"
             >
               <div className="flex gap-4">
                 {c.imageDataUrl ? (
@@ -168,13 +168,13 @@ export function ScanSessionClient() {
                 <div className="flex-1 space-y-2 text-sm">
                   <p>
                     Sugestão:{" "}
-                    <span className="text-zinc-300">
+                    <span className="text-foreground/90">
                       {c.suggestedName ?? "—"}
                     </span>
                   </p>
                   <input
                     placeholder="Pesquisar carta manualmente"
-                    className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1"
+                    className="input-field w-full py-1 text-sm"
                     onChange={(e) => searchForCandidate(c.id, e.target.value)}
                   />
                   <label className="flex items-center gap-2">
@@ -193,7 +193,7 @@ export function ScanSessionClient() {
                           },
                         }))
                       }
-                      className="w-16 rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1"
+                      className="input-field w-16 py-1 text-sm"
                     />
                   </label>
                 </div>
@@ -204,14 +204,14 @@ export function ScanSessionClient() {
             type="button"
             onClick={confirmAll}
             disabled={loading}
-            className="w-full rounded-xl bg-emerald-600 py-2 font-medium"
+            className="btn-primary w-full"
           >
             Adicionar à coleção
           </button>
         </section>
       ) : null}
 
-      {message ? <p className="text-sm text-zinc-300">{message}</p> : null}
+      {message ? <p className="text-sm text-muted">{message}</p> : null}
     </div>
   );
 }

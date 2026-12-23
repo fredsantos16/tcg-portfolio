@@ -41,8 +41,8 @@ export function FriendsPanel({
 
   return (
     <div className="space-y-6">
-      <section className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4">
-        <p className="text-sm text-zinc-400">O teu código de amigo</p>
+      <section className="card">
+        <p className="text-sm text-muted">O teu código de amigo</p>
         <p className="text-2xl font-mono tracking-widest">{myFriendCode}</p>
       </section>
 
@@ -53,17 +53,13 @@ export function FriendsPanel({
             value={code}
             onChange={(e) => setCode(e.target.value.toUpperCase())}
             placeholder="CÓDIGO"
-            className="flex-1 rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 font-mono"
+            className="input-field flex-1 font-mono"
           />
-          <button
-            type="button"
-            onClick={addFriend}
-            className="rounded-xl bg-violet-600 px-4 py-2 text-sm"
-          >
+          <button type="button" onClick={addFriend} className="btn-primary text-sm">
             Adicionar
           </button>
         </div>
-        {error ? <p className="text-sm text-red-400">{error}</p> : null}
+        {error ? <p className="text-sm text-danger">{error}</p> : null}
       </section>
 
       <section>
@@ -73,10 +69,10 @@ export function FriendsPanel({
             <li key={f.id}>
               <Link
                 href={`/friends/${f.friendId}`}
-                className="block rounded-xl border border-zinc-800 bg-zinc-900/30 px-4 py-3 hover:bg-zinc-800/60"
+                className="block rounded-xl border border-border bg-surface/40 px-4 py-3 transition-colors hover:bg-nav-hover"
               >
                 {f.displayName ?? "Jogador"}{" "}
-                <span className="text-xs text-zinc-500">({f.friendCode})</span>
+                <span className="text-xs text-muted">({f.friendCode})</span>
               </Link>
             </li>
           ))}

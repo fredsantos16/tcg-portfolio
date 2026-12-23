@@ -1,26 +1,89 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --brand-tangerine: #ff7748;
+  --brand-teal: #036360;
+  --brand-dark-teal: #002d33;
+  --brand-aquamarine: #aeedd5;
+  --brand-amber: #ffb000;
+  --brand-off-white: #fffbf3;
+
+  --background: var(--brand-dark-teal);
+  --foreground: var(--brand-off-white);
+  --muted-foreground: color-mix(in srgb, var(--brand-aquamarine) 72%, var(--brand-off-white));
+  --border: color-mix(in srgb, var(--brand-teal) 65%, var(--brand-dark-teal));
+  --surface: color-mix(in srgb, var(--brand-teal) 22%, var(--brand-dark-teal));
+  --surface-elevated: color-mix(in srgb, var(--brand-teal) 32%, var(--brand-dark-teal));
+  --primary: var(--brand-tangerine);
+  --primary-hover: color-mix(in srgb, var(--brand-tangerine) 85%, white);
+  --link: var(--brand-aquamarine);
+  --nav-hover: color-mix(in srgb, var(--brand-teal) 45%, var(--brand-dark-teal));
+  --success: var(--brand-aquamarine);
+  --danger: #f87171;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-muted: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-surface: var(--surface);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-link: var(--link);
+  --color-nav-hover: var(--nav-hover);
+  --color-success: var(--success);
+  --color-danger: var(--danger);
+  --color-brand-tangerine: var(--brand-tangerine);
+  --color-brand-teal: var(--brand-teal);
+  --color-brand-dark-teal: var(--brand-dark-teal);
+  --color-brand-aquamarine: var(--brand-aquamarine);
+  --color-brand-amber: var(--brand-amber);
+  --color-brand-off-white: var(--brand-off-white);
+  --font-sans: var(--font-manrope);
+  --font-display: var(--font-sofia);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-manrope), system-ui, sans-serif;
+}
+
+.font-display {
+  font-family: var(--font-sofia), system-ui, sans-serif;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: -0.025em;
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-border bg-surface/80 p-4;
+  }
+
+  .card-muted {
+    @apply rounded-2xl border border-border bg-surface/50;
+  }
+
+  .input-field {
+    @apply rounded-xl border border-border bg-background px-3 py-2 text-foreground outline-none focus:border-brand-aquamarine focus:ring-1 focus:ring-brand-aquamarine/40;
+  }
+
+  .btn-primary {
+    @apply rounded-xl bg-primary px-4 py-2 font-semibold text-brand-off-white transition-colors hover:bg-primary-hover disabled:opacity-60;
+  }
+
+  .btn-ghost {
+    @apply rounded-full px-3 py-1 text-muted transition-colors hover:bg-nav-hover hover:text-foreground;
+  }
+
+  .nav-pill {
+    @apply rounded-full px-3 py-1 text-muted transition-colors hover:bg-nav-hover hover:text-foreground;
+  }
+
+  .link-brand {
+    @apply text-link underline-offset-2 hover:underline;
+  }
 }
