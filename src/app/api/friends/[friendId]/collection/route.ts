@@ -1,0 +1,91 @@
+import { and, eq } from "drizzle-orm";
+import { NextResponse } from "next/server";
+import { getDb } from "@/db";
+import {
+  collectionEntries,
+  friendships,
+  printings,
+  profiles,
+} from "@/db/schema";
+import { getLatestPricesForPrintings, pickPrice } from "@/lib/pricing";
+import { getProfile } from "@/lib/profiles";
+import { createClient } from "@/lib/supabase/server";
+
+type Params = { params: Promise<{ friendId: string }> };
+
+export async function GET(_request: Request, { params }: Params) {
+  const { friendId } = await params;
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const profile = await getProfile(user.id);
+  if (!profile) {
+    return NextResponse.json({ error: "Profile missing" }, { status: 403 });
+  }
+
+  const db = getDb();
+  const [link] = await db
+    .select()
+    .from(friendships)
+    .where(
+      and(
+        eq(friendships.userId, profile.id),
+        eq(friendships.friendId, friendId),
+        eq(friendships.status, "accepted"),
+      ),
+    )
+    .limit(1);
+
+  if (!link) {
+    return NextResponse.json({ error: "Not friends" }, { status: 403 });
+  }
+
+  const [friendProfile] = await db
+    .select({
+      id: profiles.id,
+      displayName: profiles.displayName,
+    })
+    .from(profiles)
+    .where(eq(profiles.id, friendId))
+    .limit(1);
+
+  if (!friendProfile) {
+    return NextResponse.json({ error: "Friend not found" }, { status: 404 });
+  }
+
+  const holdings = await db
+    .select({
+      printingId: collectionEntries.printingId,
+      finish: collectionEntries.finish,
+      quantity: collectionEntries.quantity,
+      name: printings.name,
+      setCode: printings.setCode,
+      imgUrl: printings.imgUrl,
+    })
+    .from(collectionEntries)
+    .innerJoin(printings, eq(printings.id, collectionEntries.printingId))
+    .where(eq(collectionEntries.userId, friendId));
+
+  const printingIds = holdings.map((h) => h.printingId);
+  const prices = await getLatestPricesForPrintings(printingIds);
+
+  let totalTrend = 0;
+  const entries = holdings.map((row) => {
+    const price = pickPrice(prices, row.printingId, row.finish);
+    if (price.eurTrend != null) {
+      totalTrend += price.eurTrend * row.quantity;
+    }
+    return { ...row, eurTrend: price.eurTrend };
+  });
+
+  return NextResponse.json({
+    friend: friendProfile,
+    entries,
+    totalEurTrend: Math.round(totalTrend * 100) / 100,
+  });
+}

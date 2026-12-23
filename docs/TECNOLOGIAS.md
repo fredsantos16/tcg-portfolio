@@ -1,0 +1,58 @@
+# Tecnologias — explicação simples
+
+Este documento descreve **com que ferramentas** a app é feita e **para quê**, sem precisares de ser programador.
+
+## O que é a aplicação?
+
+É um **site que se comporta como app no telemóvel** (PWA): guardas a tua coleção de cartas Riftbound, vês quanto vale em euros, partilhas com amigos do grupo e podes fotografar várias cartas de uma vez para as adicionar.
+
+## Peças principais
+
+### Next.js 15
+
+É o “motor” do site. Organiza as páginas (coleção, amigos, scan) e os pedidos ao servidor. Corre num servidor Node ou num hosting compatível (ex.: Vercel).
+
+### TypeScript
+
+JavaScript com tipos — ajuda a evitar erros quando o projeto cresce. Todo o código da app está em TypeScript.
+
+### Tailwind CSS
+
+Sistema de estilos por classes utilitárias. Permite layout **mobile-first** (telemóvel primeiro), importante para a câmara no iPhone.
+
+### Supabase — Autenticação
+
+Gere **quem entra** na app:
+
+- **Magic link:** escreves o email, recebes um link, entras sem password inventada pela app.
+- **Google (opcional):** activas no painel Supabase se quiseres.
+
+Não construímos login com passwords caseiras — é mais seguro usar Supabase.
+
+### PostgreSQL + Drizzle
+
+- **PostgreSQL:** base de dados onde ficam cartas, preços, a tua coleção, amigos e convites.
+- **Drizzle:** camada que descreve as tabelas em código e gera migrações (evolução da base de dados).
+
+A ligação usa `DATABASE_URL` (string de conexão do Supabase).
+
+### RiftHunt (API externa)
+
+Importamos listas de cartas e preços EUR Cardmarket em bulk. A app guarda **cópia local** para pesquisa rápida e gráficos, e actualiza com sync diário.
+
+### PWA (manifest)
+
+Ficheiro `manifest.webmanifest` + ícone: no telemóvel podes “adicionar ao ecrã inicial” como uma app.
+
+### Scan (opcional OpenAI)
+
+Se existir `OPENAI_API_KEY`, o servidor tenta sugerir nomes de cartas a partir da foto. **Sem chave**, o fluxo continua: pesquisas manualmente na confirmação.
+
+## Como trabalhar no dia-a-dia
+
+1. `npm install` — instala dependências (uma vez por máquina).
+2. `.env.local` — segredos e URLs (nunca vão para o Git).
+3. `npm run dev` — site local em `http://localhost:3000`.
+4. `npm run sync:catalog` — actualiza cartas e preços.
+
+Mais contexto de produto: `docs/project-context.md`.

@@ -1,0 +1,121 @@
+import { and, eq } from "drizzle-orm";
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { getDb } from "@/db";
+import { friendships, profiles } from "@/db/schema";
+import { getProfile } from "@/lib/profiles";
+import { createClient } from "@/lib/supabase/server";
+
+export async function GET() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const profile = await getProfile(user.id);
+  if (!profile) {
+    return NextResponse.json({ error: "Profile missing" }, { status: 403 });
+  }
+
+  const db = getDb();
+  const rows = await db
+    .select({
+      id: friendships.id,
+      friendId: friendships.friendId,
+      displayName: profiles.displayName,
+      friendCode: profiles.friendCode,
+    })
+    .from(friendships)
+    .innerJoin(profiles, eq(profiles.id, friendships.friendId))
+    .where(
+      and(
+        eq(friendships.userId, profile.id),
+        eq(friendships.status, "accepted"),
+      ),
+    );
+
+  return NextResponse.json({ friends: rows, myFriendCode: profile.friendCode });
+}
+
+const postSchema = z.object({
+  friendCode: z.string().min(4).max(16),
+});
+
+export async function POST(request: Request) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const profile = await getProfile(user.id);
+  if (!profile) {
+    return NextResponse.json({ error: "Profile missing" }, { status: 403 });
+  }
+
+  let json: unknown;
+  try {
+    json = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+
+  const parsed = postSchema.safeParse(json);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  }
+
+  const code = parsed.data.friendCode.trim().toUpperCase();
+  const db = getDb();
+  const [friend] = await db
+    .select()
+    .from(profiles)
+    .where(eq(profiles.friendCode, code))
+    .limit(1);
+
+  if (!friend) {
+    return NextResponse.json({ error: "Friend code not found" }, { status: 404 });
+  }
+  if (friend.id === profile.id) {
+    return NextResponse.json({ error: "Cannot add yourself" }, { status: 400 });
+  }
+
+  const existing = await db
+    .select()
+    .from(friendships)
+    .where(
+      and(
+        eq(friendships.userId, profile.id),
+        eq(friendships.friendId, friend.id),
+      ),
+    )
+    .limit(1);
+
+  if (existing.length > 0) {
+    return NextResponse.json({ ok: true, alreadyFriends: true });
+  }
+
+  await db.insert(friendships).values({
+    userId: profile.id,
+    friendId: friend.id,
+    status: "accepted",
+  });
+
+  await db
+    .insert(friendships)
+    .values({
+      userId: friend.id,
+      friendId: profile.id,
+      status: "accepted",
+    })
+    .onConflictDoNothing({
+      target: [friendships.userId, friendships.friendId],
+    });
+
+  return NextResponse.json({ ok: true, friendId: friend.id });
+}
