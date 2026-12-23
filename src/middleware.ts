@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { assertSupabaseProjectUrl } from "@/lib/supabase/public-env";
 import { updateSession } from "@/lib/supabase/middleware";
 
 const PUBLIC_PATHS = [
@@ -42,6 +43,7 @@ export async function middleware(request: NextRequest) {
     loginUrl.searchParams.set("error", "config");
     return NextResponse.redirect(loginUrl);
   }
+  assertSupabaseProjectUrl(url);
 
   const { createServerClient } = await import("@supabase/ssr");
   const supabase = createServerClient(url, key, {

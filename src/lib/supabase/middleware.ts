@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { assertSupabaseProjectUrl } from "@/lib/supabase/public-env";
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
@@ -9,6 +10,7 @@ export async function updateSession(request: NextRequest) {
   if (!url || !key) {
     return supabaseResponse;
   }
+  assertSupabaseProjectUrl(url);
 
   const supabase = createServerClient(url, key, {
     cookies: {
