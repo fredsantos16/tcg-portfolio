@@ -27,7 +27,7 @@ Branch principal: **`main`** (MVP fundacional). Branch de feature histórica: **
 ## Próximos passos (Frederico)
 
 1. Criar projeto **Supabase** (EU se possível).
-2. Copiar `.env.example` → `.env.local` e preencher URL, anon key e `DATABASE_URL`.
+2. Copiar `.env.example` → `.env.local` e preencher URL, anon key e `DATABASE_URL`. Em **Project URL** use só a raiz do projeto (ex. `https://xyz.supabase.co`); **não** incluas `/rest/v1` nem outros caminhos — a app valida isto ao criar o cliente Supabase e falha com erro explícito se a URL tiver path.
 3. Aplicar migrações: `npm run db:migrate` (ou `db:push` em dev).
 4. Criar convites: `npx tsx scripts/seed-invite.ts [CODE] [maxUses] [note]`.
 5. Sync inicial: `npm run sync:catalog` (ou `POST /api/sync` com header `x-sync-secret`).
