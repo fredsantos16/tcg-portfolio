@@ -1,8 +1,15 @@
-# Riftbound Portfolio (MVP)
+# TCG Portfolio — Riftbound (MVP)
 
 PWA privada para o grupo do Frederico: coleção **Riftbound**, valor em **EUR**, amigos (só leitura) e sessões de **scan** multi-carta.
 
-Repositório Origin: draft `frederico-santos/tmp-a457f8e4de55188b` → publicar como `riftbound-portfolio` quando o nome final estiver fechado.
+## Repositório
+
+| Remoto | URL | Notas |
+|--------|-----|--------|
+| **GitHub (fonte de verdade)** | https://github.com/fredsantos16/tcg-portfolio | Repositório **privado**; desenvolvimento e deploy a partir daqui. |
+| Origin (draft temporário) | https://origin.cursor.com/git/frederico-santos/tmp-a457f8e4de55188b.git | Rascunho Cursor/Origin usado para o MVP inicial; manter só como histórico até arquivar. |
+
+Branch principal: **`main`** (MVP fundacional). Branch de feature histórica: **`cursor/riftbound-mvp-8b88`**.
 
 **Não usar** o repo `sealed-up` — é outro produto (Eleventy / Shopify selados).
 
