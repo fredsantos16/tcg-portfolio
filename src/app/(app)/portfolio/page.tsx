@@ -27,12 +27,12 @@ export default async function PortfolioPage() {
 
   return (
     <div className="space-y-6">
-      <section className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4">
-        <p className="text-sm text-zinc-400">Valor actual (EUR trend)</p>
+      <section className="card">
+        <p className="text-sm text-muted">Valor actual (EUR trend)</p>
         <p className="text-4xl font-semibold tabular-nums">
           €{totals.totalEurTrend.toFixed(2)}
         </p>
-        <p className="mt-1 text-sm text-zinc-500">
+        <p className="mt-1 text-sm text-muted">
           Low: €{totals.totalEurLow.toFixed(2)} · {totals.holdingsCount} linhas
         </p>
       </section>

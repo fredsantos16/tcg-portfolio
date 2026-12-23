@@ -31,14 +31,14 @@ export default async function FriendCollectionPage({ params }: Params) {
       <h1 className="text-xl font-semibold">
         Coleção de {data.friend.displayName ?? "amigo"}
       </h1>
-      <p className="text-sm text-zinc-400">
+      <p className="text-sm text-muted">
         Valor trend: €{data.totalEurTrend.toFixed(2)} (só leitura)
       </p>
       <ul className="space-y-2">
         {data.entries.map((row) => (
           <li
             key={`${row.printingId}-${row.finish}`}
-            className="flex items-center gap-3 rounded-xl border border-zinc-800 p-3"
+            className="flex items-center gap-3 rounded-xl border border-border p-3"
           >
             {row.imgUrl ? (
               <Image
@@ -52,7 +52,7 @@ export default async function FriendCollectionPage({ params }: Params) {
             ) : null}
             <div>
               <p className="font-medium">{row.name}</p>
-              <p className="text-xs text-zinc-400">
+              <p className="text-xs text-muted">
                 {row.setCode} · {row.finish} × {row.quantity}
               </p>
             </div>

@@ -103,8 +103,8 @@ export function CollectionManager({
 
   return (
     <div className="space-y-6">
-      <section className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4">
-        <p className="text-sm text-zinc-400">Valor estimado (EUR trend)</p>
+      <section className="rounded-2xl border border-border bg-surface/80 p-4">
+        <p className="text-sm text-muted">Valor estimado (EUR trend)</p>
         <p className="text-3xl font-semibold tabular-nums">
           €{totalTrend.toFixed(2)}
         </p>
@@ -118,7 +118,7 @@ export function CollectionManager({
               key={f}
               type="button"
               onClick={() => setFinish(f)}
-              className={`rounded-full px-3 py-1 ${finish === f ? "bg-violet-600" : "bg-zinc-800"}`}
+              className={`rounded-full px-3 py-1 ${finish === f ? "bg-primary" : "bg-surface-elevated"}`}
             >
               {f}
             </button>
@@ -128,16 +128,16 @@ export function CollectionManager({
           value={query}
           onChange={(e) => searchCards(e.target.value)}
           placeholder="Pesquisar nome ou set…"
-          className="w-full rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2"
+          className="input-field w-full"
         />
         {results.length > 0 ? (
-          <ul className="max-h-64 space-y-2 overflow-y-auto rounded-xl border border-zinc-800 p-2">
+          <ul className="max-h-64 space-y-2 overflow-y-auto rounded-xl border border-border p-2">
             {results.map((card) => (
               <li key={card.id}>
                 <button
                   type="button"
                   onClick={() => addFromSearch(card)}
-                  className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-zinc-800"
+                  className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-surface-elevated"
                 >
                   {card.imgUrl ? (
                     <Image
@@ -149,11 +149,11 @@ export function CollectionManager({
                       unoptimized
                     />
                   ) : (
-                    <div className="h-14 w-10 rounded bg-zinc-800" />
+                    <div className="h-14 w-10 rounded bg-surface-elevated" />
                   )}
                   <span>
                     <span className="block font-medium">{card.name}</span>
-                    <span className="text-xs text-zinc-400">
+                    <span className="text-xs text-muted">
                       {card.setCode} · {card.setName}
                     </span>
                   </span>
@@ -167,13 +167,13 @@ export function CollectionManager({
       <section className="space-y-3">
         <h2 className="text-lg font-medium">A tua coleção</h2>
         {sortedRows.length === 0 ? (
-          <p className="text-sm text-zinc-400">Ainda sem cartas — usa a pesquisa acima.</p>
+          <p className="text-sm text-muted">Ainda sem cartas — usa a pesquisa acima.</p>
         ) : (
           <ul className="space-y-2">
             {sortedRows.map((row) => (
               <li
                 key={`${row.printingId}-${row.finish}`}
-                className="flex items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-900/30 p-3"
+                className="flex items-center gap-3 rounded-xl border border-border bg-surface/40 p-3"
               >
                 {row.imgUrl ? (
                   <Image
@@ -185,11 +185,11 @@ export function CollectionManager({
                     unoptimized
                   />
                 ) : (
-                  <div className="h-[68px] w-12 rounded bg-zinc-800" />
+                  <div className="h-[68px] w-12 rounded bg-surface-elevated" />
                 )}
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{row.name}</p>
-                  <p className="text-xs text-zinc-400">
+                  <p className="text-xs text-muted">
                     {row.setCode} · {row.finish}
                     {row.eurTrend != null
                       ? ` · €${(row.eurTrend * row.quantity).toFixed(2)}`
@@ -199,7 +199,7 @@ export function CollectionManager({
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    className="h-9 w-9 rounded-lg bg-zinc-800"
+                    className="h-9 w-9 rounded-lg bg-surface-elevated"
                     onClick={() =>
                       setQuantity(row.printingId, row.finish, row.quantity - 1)
                     }
@@ -209,7 +209,7 @@ export function CollectionManager({
                   <span className="w-8 text-center tabular-nums">{row.quantity}</span>
                   <button
                     type="button"
-                    className="h-9 w-9 rounded-lg bg-zinc-800"
+                    className="h-9 w-9 rounded-lg bg-surface-elevated"
                     onClick={() =>
                       setQuantity(row.printingId, row.finish, row.quantity + 1)
                     }
