@@ -33,7 +33,73 @@ Branch principal: **`main`** (MVP fundacional). Branch de feature histórica: **
 4. Criar convites: `npx tsx scripts/seed-invite.ts [CODE] [maxUses] [note]`.
 5. Sync inicial: `npm run sync:catalog` (ou `POST /api/sync` com header `x-sync-secret`).
 6. Supabase Auth: activar Email (magic link); opcional Google OAuth.
-7. Agendar sync diário (cron externo → `/api/sync`).
+7. Agendar sync diário — ver secção [Sync automático do catálogo](#sync-automático-do-catálogo) (GitHub Actions recomendado).
+
+## Setup local (passo a passo)
+
+Depois de criares o projeto **Supabase** e preencheres o `.env.local` a partir de `.env.example`:
+
+```bash
+# 1. Dependências
+npm ci
+
+# 2. Segredo para POST /api/sync e para o workflow diário (guarda o valor)
+openssl rand -base64 32
+# Cola o output em SYNC_SECRET no .env.local e mais tarde nos secrets do GitHub (produção).
+
+# 3. Esquema na base de dados
+npm run db:migrate
+
+# 4. Convite para o primeiro registo (exemplo para o grupo)
+npm run seed:invite -- FRIENDS2025 20 "Grupo Frederico"
+
+# 5. Import inicial do catálogo RiftHunt
+npm run sync:catalog
+
+# 6. Servidor de desenvolvimento
+npm run dev
+```
+
+Abre [http://localhost:3000](http://localhost:3000): usa **Registar** com o código `FRIENDS2025`, ou **Login** (magic link) se já tiveres conta.
+
+Variáveis mínimas no `.env.local`:
+
+| Variável | Onde obter |
+|----------|------------|
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase → Project Settings → API |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Idem |
+| `DATABASE_URL` | Supabase → Database → Connection string (URI para Drizzle) |
+| `NEXT_PUBLIC_APP_URL` | `http://localhost:3000` em dev |
+| `SYNC_SECRET` | Output de `openssl rand -base64 32` |
+
+Opcional: `OPENAI_API_KEY` para sugestões de visão no ecrã de confirmação do scan.
+
+## Sync automático do catálogo
+
+O endpoint `POST /api/sync` exige o mesmo valor que `SYNC_SECRET`, via cabeçalho **`x-sync-secret`** ou `Authorization: Bearer <SYNC_SECRET>` (ver `src/app/api/sync/route.ts`).
+
+### GitHub Actions (recomendado)
+
+O workflow [`.github/workflows/sync-catalog.yml`](.github/workflows/sync-catalog.yml) corre **diariamente** (04:00 UTC) e pode ser disparado manualmente (**Actions → Sync catalog (daily) → Run workflow**).
+
+No repositório GitHub → **Settings → Secrets and variables → Actions**, cria:
+
+| Secret | Exemplo | Uso |
+|--------|---------|-----|
+| `APP_URL` | `https://o-teu-app.vercel.app` | URL pública da app **sem** barra final |
+| `SYNC_SECRET` | (o mesmo que na Vercel/env de produção) | Enviado no header `x-sync-secret` |
+
+Garante que `SYNC_SECRET` está definido nas variáveis de ambiente do deploy (ex.: Vercel).
+
+### Vercel Cron
+
+O [cron nativo da Vercel](https://vercel.com/docs/cron-jobs) chama apenas o URL do path — **não envia** `x-sync-secret`. Por isso **não** incluímos `vercel.json` com cron para `/api/sync`; usa o workflow GitHub acima ou outro scheduler que possa fazer `POST` com o cabeçalho.
+
+Alternativa local/script: `npm run sync:catalog` (usa `DATABASE_URL` diretamente, sem HTTP).
+
+## CI (GitHub Actions)
+
+Em cada push/PR para `main`, [`.github/workflows/ci.yml`](.github/workflows/ci.yml) executa `npm ci`, `lint`, `typecheck` e `build` com variáveis placeholder (sem secrets reais).
 
 ## Scripts
 
