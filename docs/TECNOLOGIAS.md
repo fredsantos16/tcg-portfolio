@@ -20,6 +20,11 @@ JavaScript com tipos — ajuda a evitar erros quando o projeto cresce. Todo o c�
 
 Sistema de estilos por classes utilitárias. Permite layout **mobile-first** (telemóvel primeiro), importante para a câmara no iPhone.
 
+### Lucide React e Recharts
+
+- **Lucide React** fornece os ícones da navegação, pesquisa e ações. Em `src/components/app-navigation.tsx`, cada destino associa um ícone ao seu texto. Os botões só com ícone têm um nome para leitores de ecrã.
+- **Recharts** desenha o gráfico de Valor a partir dos registos diários. `src/lib/collection-summary.ts` calcula os totais e prepara o histórico. Os zeros anteriores ao primeiro valor positivo não desenham uma linha falsa; com um único valor, a página indica que falta outro dia para comparar.
+
 ### Supabase — Autenticação
 
 Gere **quem entra** na app:
@@ -58,10 +63,11 @@ Se existir `OPENAI_API_KEY`, o servidor tenta sugerir nomes de cartas a partir d
 2. `.env.local` — segredos e URLs (nunca vão para o Git).
 3. `npm run dev` — site local em `http://localhost:3000`.
 4. `npm run sync:catalog` — actualiza cartas e preços (ou `POST /api/sync` em produção).
+5. `npm test` — usa o executor de testes do Node.js com `tsx` para verificar os cálculos com exemplos conhecidos, sem tocar em contas ou cartas reais.
 
 ### GitHub Actions (grátis)
 
-- **CI:** em cada alteração em `main`, corre lint, typecheck e build (sem secrets reais).
+- **CI:** nos pedidos de integração para `main` e alterações nessa branch, corre lint, typecheck, testes e build (sem secrets reais).
 - **Sync diário:** chama a app em produção com o header `x-sync-secret` — ver `README.md`.
 
 Mais contexto de produto: `docs/project-context.md`.

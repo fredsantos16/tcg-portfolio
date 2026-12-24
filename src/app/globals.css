@@ -100,7 +100,7 @@ body {
     font-family: var(--font-sofia), system-ui, sans-serif;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: -0.015em;
+    letter-spacing: -0.025em;
     font-size: 1.0625rem;
   }
 }
@@ -236,7 +236,7 @@ body {
   }
 
   .btn-primary {
-    @apply min-h-11 rounded-full bg-primary px-5 py-3 font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-60;
+    @apply min-h-11 rounded-full bg-primary px-5 py-3 font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-surface-elevated disabled:text-muted;
     font-family: var(--font-sofia), system-ui, sans-serif;
     font-weight: 700;
     text-transform: uppercase;

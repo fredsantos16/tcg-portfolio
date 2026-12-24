@@ -18,14 +18,19 @@ Branch principal: **`main`** (MVP fundacional). Branch de feature histórica: **
 - **Stack:** Next.js 15 (App Router), TypeScript, Tailwind, ESLint, Drizzle + Postgres, Supabase Auth (magic link; Google configurável no dashboard Supabase).
 - **Catálogo:** script/API de sync com [RiftHunt bulk API](https://api.rifthunt.com/bulk/cards) + preços EUR Cardmarket em cache (`price_snapshots`).
 - **Convites:** registo só com código (`invites`); login para utilizadores existentes.
-- **Coleção:** pesquisa, +/- quantidades, totais EUR (trend).
-- **Portfolio:** gráfico simples a partir de `user_portfolio_snapshots`.
-- **Amigos:** código de amigo, ver coleção read-only.
+- **Coleção:** pesquisa e scan, grelha/lista, quantidades, valor estimado e cartas únicas. Versões Normal/Foil e edições com o mesmo `oracleId` contam uma vez nas únicas; sem esse identificador, usa-se `printingId`.
+- **Valor:** distingue coleção vazia, preços indisponíveis e estimativa parcial. O histórico começa no primeiro valor positivo; compara os dois últimos registos diários quando ambos têm valor positivo. A variação inclui alterações de quantidade, não só de preço.
+- **Amigos:** copiar ou partilhar o código e consultar mutuamente as coleções em modo de leitura. O menu de conta está no avatar.
 - **Scan MVP:** várias imagens / câmara, reconhecimento opcional (`OPENAI_API_KEY`), confirmação em lote.
 - **Docs PT:** `docs/TECNOLOGIAS.md`, `docs/project-context.md`.
 - **Marca SealedUp:** esquema UI **creme** (workspace) + faixas teal, Tondu/Sofia/Manrope; **`docs/branding/TOKENS.md`** e `src/app/globals.css`.
 
-## Próximos passos (Frederico)
+## Próximas verificações da interface
+
+- Confirmar a partilha nativa e a barra inferior num iPhone físico.
+- Comparar os totais de uma coleção real antes e depois da sincronização diária, incluindo cartas sem preço.
+
+## Configuração inicial
 
 1. Criar projeto **Supabase** (EU se possível).
 2. Copiar `.env.example` → `.env.local` e preencher URL, anon key e `DATABASE_URL`. Em **Project URL** use só a raiz do projeto (ex. `https://xyz.supabase.co`); **não** incluas `/rest/v1` nem outros caminhos — a app valida isto ao criar o cliente Supabase e falha com erro explícito se a URL tiver path.
@@ -99,7 +104,7 @@ Alternativa local/script: `npm run sync:catalog` (usa `DATABASE_URL` diretamente
 
 ## CI (GitHub Actions)
 
-Em cada push/PR para `main`, [`.github/workflows/ci.yml`](.github/workflows/ci.yml) executa `npm ci`, `lint`, `typecheck` e `build` com variáveis placeholder (sem secrets reais).
+Em cada push/PR para `main`, [`.github/workflows/ci.yml`](.github/workflows/ci.yml) executa `npm ci`, `lint`, `typecheck`, `test` e `build` com variáveis placeholder (sem secrets reais).
 
 ## Scripts
 
@@ -107,6 +112,7 @@ Em cada push/PR para `main`, [`.github/workflows/ci.yml`](.github/workflows/ci.y
 |--------|-----|
 | `npm run dev` | Desenvolvimento |
 | `npm run lint` / `typecheck` | Qualidade |
+| `npm test` | Totais, cartas únicas e histórico, sem precisar de base de dados |
 | `npm run sync:catalog` | Import RiftHunt → DB |
 | `npm run db:migrate` | Migrações Drizzle |
 

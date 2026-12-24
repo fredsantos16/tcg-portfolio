@@ -30,7 +30,7 @@ export function AppShell({
             <BrandLogo
               variant="full"
               color="dark"
-              className="h-6 w-auto sm:h-8"
+              className="h-auto w-[116px] sm:w-[156px]"
               priority
             />
           </Link>

@@ -18,22 +18,23 @@ Usar **apenas** estes valores em UI. Não substituir por cinzas genéricos (`zin
 ### Contraste (WCAG 2.2 AA)
 
 - **Não** usar Off-White sobre Tangerine em texto de botão — usar **Dark Teal** (`--primary-foreground`).
-- Campos: borda `--input-border` (teal ~48% mix) + foco `ring` teal.
+- Campos: borda `--input-border` (64% teal + creme) + foco `ring` teal.
 - Links (`.link-brand`): teal + **sublinhado** por defeito.
-- Faixas resumo (`.summary-teal-band`): texto creme/menta sobre gradiente teal.
+- Faixas resumo (`.summary-teal-band`): os títulos `.font-hero` herdam creme da faixa (contraste mínimo 6,88:1 nos extremos do gradiente). Rótulos em menta e foco em creme. Não fixar a cor nas classes de tipografia.
+- Botões primários desativados: texto teal sobre fundo claro, sem reduzir a opacidade do texto.
 
 ### Combinações aprovadas (extrato)
 
 - Logótipo **Dark Teal** sobre fundo **Off-White** — header da app autenticada.
 - Logótipo **branco** sobre **Dark Teal** — painel auth / marketing.
-- Faixa compacta teal + CTA menta para resumos (coleção, valor).
+- Faixa compacta teal + CTA menta para resumos (coleção, valor). A coleção vazia usa a ilustração `CardStack` em vez de repetir o logótipo.
 
 ## Tipografia
 
 | Papel | Fonte (manual) | Implementação web |
 |-------|----------------|-------------------|
 | Primária (impacto) | **Tondu** (maiúsculas, tracking 0) | `next/font/local` — `public/fonts/tondu.woff2`, `.font-hero` / `.page-title` |
-| Secundária | **Sofia Sans Bold** (maiúsculas, tracking −25) | `public/fonts/sofia/` — `.font-display` |
+| Secundária | **Sofia Sans Bold** (maiúsculas, tracking −25) | `public/fonts/sofia/` — `.font-display` (17 px; rótulos de resumo 13 px) |
 | Corpo | **Manrope** | `public/fonts/manrope/` — corpo e formulários |
 
 ### Tagline (login / registo)
