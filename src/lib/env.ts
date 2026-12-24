@@ -1,12 +1,31 @@
 import { z } from "zod";
 
+/** Variáveis ausentes ou `KEY=` no .env contam como não definidas. */
+function emptyEnvToUndefined(value: unknown): unknown {
+  if (typeof value !== "string") {
+    return value;
+  }
+  const trimmed = value.trim();
+  return trimmed === "" ? undefined : trimmed;
+}
+
+const optionalNonEmpty = z.preprocess(
+  emptyEnvToUndefined,
+  z.string().min(1).optional(),
+);
+
+const optionalUrl = z.preprocess(
+  emptyEnvToUndefined,
+  z.string().url().optional(),
+);
+
 const serverSchema = z.object({
-  DATABASE_URL: z.string().min(1).optional(),
-  NEXT_PUBLIC_SUPABASE_URL: z.string().url().optional(),
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1).optional(),
-  SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
-  SYNC_SECRET: z.string().min(1).optional(),
-  OPENAI_API_KEY: z.string().min(1).optional(),
+  DATABASE_URL: optionalNonEmpty,
+  NEXT_PUBLIC_SUPABASE_URL: optionalUrl,
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: optionalNonEmpty,
+  SUPABASE_SERVICE_ROLE_KEY: optionalNonEmpty,
+  SYNC_SECRET: optionalNonEmpty,
+  OPENAI_API_KEY: optionalNonEmpty,
 });
 
 export type ServerEnv = z.infer<typeof serverSchema>;
@@ -16,7 +35,8 @@ export function getServerEnv(): ServerEnv {
 }
 
 export function requireEnv(name: keyof ServerEnv): string {
-  const value = process.env[name];
+  const env = getServerEnv();
+  const value = env[name];
   if (!value) {
     throw new Error(`${name} is not configured`);
   }
