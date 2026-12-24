@@ -28,8 +28,13 @@ export function AppShell({
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
           <Link href="/collection" className="shrink-0">
             <BrandLogo
+              variant="full"
+              className="hidden h-8 w-auto max-w-[9.5rem] md:block"
+              priority
+            />
+            <BrandLogo
               variant="mark"
-              className="h-8 w-auto max-w-[10.5rem]"
+              className="h-8 w-auto max-w-[10.5rem] md:hidden"
               priority
             />
           </Link>

@@ -153,7 +153,7 @@ export function CollectionManager({
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-medium">Adicionar cartas</h2>
+        <h2 className="font-display text-lg">Adicionar cartas</h2>
         <div className="flex gap-2 text-sm">
           {(["normal", "foil"] as const).map((f) => (
             <button
@@ -210,7 +210,7 @@ export function CollectionManager({
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-medium">A tua coleção</h2>
+        <h2 className="font-display text-lg">A tua coleção</h2>
         {sortedRows.length === 0 ? (
           <div className="card-muted space-y-3 p-6 text-center">
             <p className="text-sm text-muted">

@@ -25,11 +25,15 @@ Usar **apenas** estes valores em UI. Não substituir por cinzas genéricos (`zin
 
 | Papel | Fonte (manual) | Implementação web |
 |-------|----------------|-------------------|
-| Primária (impacto) | **Tondu** (maiúsculas, tracking 0) | Tondu não está em `11. Fontes Gratuitas`; usar **Sofia Sans Bold** em maiúsculas como substituto até licença Tondu. |
+| Primária (impacto) | **Tondu** (maiúsculas, tracking 0) | `next/font/local` — `public/fonts/tondu.woff2`, variável `--font-tondu`, classes `.font-hero` / `.page-title` |
 | Secundária | **Sofia Sans Bold** (maiúsculas, tracking −25) | `next/font/google` — classe `.font-display` |
 | Corpo | **Manrope Regular** (minúsculas, tracking 0) | `next/font/google` — corpo e formulários |
 
-Pacote local de referência: `docs/branding/11. Fontes Gratuitas/` (OFL).
+Pacote local de referência: `docs/branding/11. Fontes Gratuitas/` (OFL). **Tondu** servida em `public/fonts/tondu.woff2` (licença de marca).
+
+### Tagline (login / auth)
+
+Variante sticker do manual: **«Abre. Coleciona. Protege.»** — aquamarine sob o logótipo nas páginas de entrada.
 
 ## Logótipos
 

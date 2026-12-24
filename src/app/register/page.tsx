@@ -18,8 +18,11 @@ export default async function RegisterPage({ searchParams }: Props) {
         id="main-content"
         className="flex flex-1 flex-col justify-center px-4 py-10 safe-area-top"
       >
-        <div className="mb-8 flex justify-center">
+        <div className="mb-8 flex flex-col items-center gap-3">
           <BrandLogo className="h-10 w-auto" priority />
+          <p className="font-hero text-center text-sm text-brand-aquamarine">
+            Abre. Coleciona. Protege.
+          </p>
         </div>
         <AuthQueryAlert errorCode={error} />
         <AuthForm mode="register" />

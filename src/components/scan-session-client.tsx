@@ -208,7 +208,7 @@ export function ScanSessionClient({
       ) : null}
 
       <section className="card space-y-3">
-        <h2 className="text-lg font-medium">
+        <h2 className="font-display text-lg">
           1. Fotos ou ficheiros ({MIN_FILES}–{MAX_FILES} cartas)
         </h2>
         <p className="text-sm text-muted">
@@ -269,7 +269,7 @@ export function ScanSessionClient({
 
       {candidates.length > 0 ? (
         <section className="space-y-4">
-          <h2 className="text-lg font-medium">2. Confirmar</h2>
+          <h2 className="font-display text-lg">2. Confirmar</h2>
           {candidates.map((c) => {
             const skipped = selections[c.id]?.skip;
             return (

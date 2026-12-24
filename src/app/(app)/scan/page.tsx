@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/page-header";
 import { ScanSessionClient } from "@/components/scan-session-client";
 import { getServerEnv } from "@/lib/env";
 
@@ -6,7 +7,7 @@ export default function ScanPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="page-title">Sessão de scan</h1>
+      <PageHeader title="Sessão de scan" />
       <p className="text-sm text-muted">
         Adiciona cartas com fotos ou ficheiros de imagem (2–6 de uma vez).
         Confirma cada carta na pesquisa antes de guardar na coleção.

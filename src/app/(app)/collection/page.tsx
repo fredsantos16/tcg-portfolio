@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { CollectionManager, type CollectionRow } from "@/components/collection-manager";
+import { PageHeader } from "@/components/page-header";
 import { getDb } from "@/db";
 import { collectionEntries, printings } from "@/db/schema";
 import { computePortfolioTotals } from "@/lib/portfolio";
@@ -53,7 +54,7 @@ export default async function CollectionPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="page-title">Coleção</h1>
+      <PageHeader title="Coleção" />
       <CollectionManager
         initialRows={rows}
         initialTotalTrend={totals.totalEurTrend}

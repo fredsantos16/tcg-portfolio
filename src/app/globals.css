@@ -50,12 +50,23 @@
   --color-brand-off-white: var(--brand-off-white);
   --font-sans: var(--font-manrope);
   --font-display: var(--font-sofia);
+  --font-hero: var(--font-tondu);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-manrope), system-ui, sans-serif;
+}
+
+.font-hero,
+.page-title {
+  font-family: var(--font-tondu), var(--font-sofia), system-ui, sans-serif;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0;
+  font-size: clamp(1.25rem, 3.5vw, 1.75rem);
+  line-height: 1.15;
 }
 
 .font-display {
@@ -65,13 +76,20 @@ body {
   letter-spacing: -0.025em;
 }
 
-.page-title {
-  font-family: var(--font-sofia), system-ui, sans-serif;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: -0.025em;
-  font-size: clamp(1.25rem, 3.5vw, 1.75rem);
-  line-height: 1.2;
+.page-hero-band {
+  background: linear-gradient(
+    135deg,
+    var(--brand-dark-teal) 0%,
+    color-mix(in srgb, var(--brand-teal) 55%, var(--brand-dark-teal)) 100%
+  );
+  border-bottom: 1px solid color-mix(in srgb, var(--brand-teal) 40%, transparent);
+}
+
+@media (min-width: 768px) {
+  .page-hero-band {
+    border: 1px solid color-mix(in srgb, var(--brand-teal) 35%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--brand-teal) 35%, transparent);
+  }
 }
 
 .safe-area-top {
@@ -144,7 +162,12 @@ body {
   }
 
   .btn-primary {
-    @apply rounded-xl bg-primary px-4 py-2 font-semibold text-brand-off-white transition-colors hover:bg-primary-hover disabled:opacity-60;
+    @apply rounded-xl bg-primary px-4 py-2 text-brand-off-white transition-colors hover:bg-primary-hover disabled:opacity-60;
+    font-family: var(--font-sofia), system-ui, sans-serif;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: -0.025em;
+    font-size: 0.875rem;
   }
 
   .btn-ghost {

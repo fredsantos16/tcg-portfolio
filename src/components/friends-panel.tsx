@@ -97,7 +97,7 @@ export function FriendsPanel({
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-lg font-medium">Adicionar amigo</h2>
+        <h2 className="font-display text-lg">Adicionar amigo</h2>
         <div className="flex gap-2">
           <input
             value={code}
@@ -113,7 +113,7 @@ export function FriendsPanel({
       </section>
 
       <section>
-        <h2 className="mb-2 text-lg font-medium">Amigos</h2>
+        <h2 className="font-display mb-2 text-lg">Amigos</h2>
         {friends.length === 0 ? (
           <p className="text-sm text-muted">
             Ainda sem amigos — partilha o teu código acima para começarem a ver

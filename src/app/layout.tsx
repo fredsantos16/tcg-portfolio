@@ -1,6 +1,14 @@
 import type { Metadata, Viewport } from "next";
 import { Manrope, Sofia_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
+
+const tondu = localFont({
+  src: "../../public/fonts/tondu.woff2",
+  variable: "--font-tondu",
+  weight: "400",
+  display: "swap",
+});
 
 const manrope = Manrope({
   variable: "--font-manrope",
@@ -50,7 +58,7 @@ export default function RootLayout({
   return (
     <html lang="pt-PT">
       <body
-        className={`${manrope.variable} ${sofiaSans.variable} safe-area-x font-sans antialiased`}
+        className={`${manrope.variable} ${sofiaSans.variable} ${tondu.variable} safe-area-x font-sans antialiased`}
       >
         {children}
       </body>

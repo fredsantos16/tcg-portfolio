@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { FriendsPanel } from "@/components/friends-panel";
+import { PageHeader } from "@/components/page-header";
 import { getDb } from "@/db";
 import { friendships, profiles } from "@/db/schema";
 import { getProfile } from "@/lib/profiles";
@@ -38,7 +39,7 @@ export default async function FriendsPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="page-title">Amigos</h1>
+      <PageHeader title="Amigos" />
       <FriendsPanel initialFriends={friends} myFriendCode={profile.friendCode} />
     </div>
   );
