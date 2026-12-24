@@ -56,9 +56,11 @@ Ficheiro `manifest.webmanifest` + ícone: no telemóvel podes “adicionar ao ec
 
 Cores, tipografia e logótipos vêm do **manual de marca** em `docs/branding/`. Para desenvolver UI, usa **`docs/branding/TOKENS.md`** e `src/app/globals.css` (esquema **creme** + faixas teal, tokens `--brand-*`). Logótipos em `public/brand/` (variante **dark teal** no header, branco no auth); favicons em `public/icons/`. Fontes locais em `public/fonts/`: **Tondu**, **Sofia Sans**, **Manrope** (via `next/font/local` em `src/lib/fonts.ts`; compatível com `npm run dev` / Turbopack).
 
-### Scan (opcional OpenAI)
+### Scan (câmara + ficheiros, OpenAI opcional)
 
-Se existir `OPENAI_API_KEY`, o servidor tenta sugerir nomes de cartas a partir da foto. **Sem chave**, o fluxo continua: pesquisas manualmente na confirmação.
+Na página **Scan**, o modo **Câmara ao vivo** usa `getUserMedia` no browser (HTTPS ou localhost): pré-visualização contínua e botão **Capturar carta** para juntar fotos ao lote sem sair da página — útil ao abrir boosters. O modo **Ficheiros** mantém a galeria/câmara nativa do sistema (2–6 imagens).
+
+Se existir `OPENAI_API_KEY`, o servidor tenta sugerir nomes de cartas a partir de cada foto. **Sem chave**, confirmas cada carta com a pesquisa manual.
 
 ## Como trabalhar no dia-a-dia
 

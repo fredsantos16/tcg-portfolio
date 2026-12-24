@@ -21,7 +21,7 @@ Branch principal: **`main`** (MVP fundacional). Branch de feature histórica: **
 - **Coleção:** pesquisa e scan, grelha/lista, quantidades, valor estimado e cartas únicas. Versões Normal/Foil e edições com o mesmo `oracleId` contam uma vez nas únicas; sem esse identificador, usa-se `printingId`.
 - **Valor:** distingue coleção vazia, preços indisponíveis e estimativa parcial. O histórico começa no primeiro valor positivo; compara os dois últimos registos diários quando ambos têm valor positivo. A variação inclui alterações de quantidade, não só de preço.
 - **Amigos:** copiar ou partilhar o código e consultar mutuamente as coleções em modo de leitura. O menu de conta está no avatar.
-- **Scan MVP:** várias imagens / câmara, reconhecimento opcional (`OPENAI_API_KEY`), confirmação em lote.
+- **Scan:** câmara ao vivo no browser (capturas sucessivas, 1–6 por lote) ou ficheiros (2–6); OCR client-side (Tesseract) em grelha 2×3; sugestões opcionais com `OPENAI_API_KEY`; confirmação em lote.
 - **Docs PT:** `docs/TECNOLOGIAS.md`, `docs/project-context.md`, `docs/DEPLOY_VERCEL.md` (deploy HTTPS).
 - **Marca SealedUp:** esquema UI **creme** (workspace) + faixas teal, Tondu/Sofia/Manrope; **`docs/branding/TOKENS.md`** e `src/app/globals.css`.
 

@@ -11,7 +11,7 @@ MVP para **Frederico Santos** e um grupo privado: acompanhar coleções **Riftbo
 | Jogo | Só Riftbound; coluna `game` preparada para mais TCGs |
 | Acesso | Convite obrigatório no registo |
 | Preços | Cache diário RiftHunt / Cardmarket EUR — sem OAuth Cardmarket |
-| Scan | Sessão com 2–6 cartas, confirmação em lote |
+| Scan | Câmara ao vivo (1–6 por lote) ou ficheiros (2–6); confirmação em lote |
 | Hosting | Online; não offline-first |
 
 ## Fora de âmbito (v1)
