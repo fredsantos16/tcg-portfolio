@@ -33,8 +33,8 @@ Usar **apenas** estes valores em UI. Não substituir por cinzas genéricos (`zin
 | Papel | Fonte (manual) | Implementação web |
 |-------|----------------|-------------------|
 | Primária (impacto) | **Tondu** (maiúsculas, tracking 0) | `next/font/local` — `public/fonts/tondu.woff2`, `.font-hero` / `.page-title` |
-| Secundária | **Sofia Sans Bold** (maiúsculas, tracking −25) | `next/font/google` — `.font-display` |
-| Corpo | **Manrope** | `next/font/google` — corpo e formulários |
+| Secundária | **Sofia Sans Bold** (maiúsculas, tracking −25) | `public/fonts/sofia/` — `.font-display` |
+| Corpo | **Manrope** | `public/fonts/manrope/` — corpo e formulários |
 
 ### Tagline (login / registo)
 

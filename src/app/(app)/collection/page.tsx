@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { eq } from "drizzle-orm";
 import { CollectionManager, type CollectionRow } from "@/components/collection-manager";
 import { MissingProfileMessage } from "@/components/missing-profile-message";
@@ -7,6 +8,10 @@ import { computePortfolioTotals } from "@/lib/portfolio";
 import { getLatestPricesForPrintings, pickPrice } from "@/lib/pricing";
 import { getProfile } from "@/lib/profiles";
 import { createClient } from "@/lib/supabase/server";
+
+export const metadata: Metadata = {
+  title: "Coleção · Riftbound | SealedUp",
+};
 
 export default async function CollectionPage() {
   const supabase = await createClient();

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { and, eq } from "drizzle-orm";
 import { FriendsPanel } from "@/components/friends-panel";
 import { MissingProfileMessage } from "@/components/missing-profile-message";
@@ -6,6 +7,10 @@ import { getDb } from "@/db";
 import { friendships, profiles } from "@/db/schema";
 import { getProfile } from "@/lib/profiles";
 import { createClient } from "@/lib/supabase/server";
+
+export const metadata: Metadata = {
+  title: "Amigos · Riftbound | SealedUp",
+};
 
 export default async function FriendsPage() {
   const supabase = await createClient();

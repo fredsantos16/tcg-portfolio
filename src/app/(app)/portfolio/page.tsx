@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { MissingProfileMessage } from "@/components/missing-profile-message";
 import { PageHeader } from "@/components/page-header";
 import { PortfolioChart } from "@/components/portfolio-chart";
@@ -5,6 +6,10 @@ import { computePortfolioTotals, getPortfolioHistory } from "@/lib/portfolio";
 import { formatEurPt } from "@/lib/format";
 import { getProfile } from "@/lib/profiles";
 import { createClient } from "@/lib/supabase/server";
+
+export const metadata: Metadata = {
+  title: "Valor · Riftbound | SealedUp",
+};
 
 export default async function PortfolioPage() {
   const supabase = await createClient();

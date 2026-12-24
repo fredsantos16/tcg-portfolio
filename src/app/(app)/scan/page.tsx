@@ -1,6 +1,11 @@
+import type { Metadata } from "next";
 import { PageHeader } from "@/components/page-header";
 import { ScanSessionClient } from "@/components/scan-session-client";
 import { getServerEnv } from "@/lib/env";
+
+export const metadata: Metadata = {
+  title: "Scan · Riftbound | SealedUp",
+};
 
 export default function ScanPage() {
   const visionEnabled = Boolean(getServerEnv().OPENAI_API_KEY);

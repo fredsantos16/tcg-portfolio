@@ -1,26 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import { Manrope, Sofia_Sans } from "next/font/google";
-import localFont from "next/font/local";
+import { manrope, sofiaSans, tondu } from "@/lib/fonts";
 import "./globals.css";
-
-const tondu = localFont({
-  src: "../../public/fonts/tondu.woff2",
-  variable: "--font-tondu",
-  weight: "400",
-  display: "swap",
-});
-
-const manrope = Manrope({
-  variable: "--font-manrope",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-});
-
-const sofiaSans = Sofia_Sans({
-  variable: "--font-sofia",
-  subsets: ["latin"],
-  weight: ["400", "600", "700"],
-});
 
 export const metadata: Metadata = {
   title: "Riftbound Portfolio · SealedUp",
