@@ -14,9 +14,10 @@ export default function ScanPage() {
     <div className="min-w-0 space-y-4">
       <PageHeader title="Sessão de scan" />
       <p className="text-sm text-muted">
-        Usa a câmara ao vivo para ir capturando cartas ao abrir boosters, ou
-        escolhe ficheiros (2–6). Na câmara podes analisar a partir de 1 carta
-        (até 6 por lote). Confirma cada carta antes de guardar na coleção.
+        Modo <strong className="font-medium">Mesa 2×3</strong>: uma foto com até
+        6 cartas alinhadas na grelha. Modo câmara: captura carta a carta (1–6).
+        O texto é lido gratuitamente no dispositivo; revê o lote antes de
+        guardar na coleção.
       </p>
       <ScanSessionClient visionEnabled={visionEnabled} />
     </div>
