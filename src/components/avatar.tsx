@@ -1,7 +1,12 @@
 import { UserRound } from "lucide-react";
 
 export function Avatar({ name }: { name?: string | null }) {
-  const parts = name?.split("@")[0].trim().split(/[\s._+-]+/).filter(Boolean) ?? [];
+  const parts =
+    name
+      ?.split("@")[0]
+      .trim()
+      .split(/[\s._+-]+/)
+      .filter(Boolean) ?? [];
   const initials = [parts[0], parts.length > 1 ? parts.at(-1) : null]
     .map((part) => (part ? Array.from(part)[0] : ""))
     .join("")

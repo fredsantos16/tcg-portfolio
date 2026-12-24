@@ -1,9 +1,10 @@
 import { desc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { collectionEntries, userPortfolioSnapshots } from "@/db/schema";
+import { summarizeCollection } from "@/lib/collection-summary";
 import { getLatestPricesForPrintings, pickPrice } from "@/lib/pricing";
 
-export async function computePortfolioTotals(userId: string) {
+export async function getPortfolioValuation(userId: string) {
   const db = getDb();
   const holdings = await db
     .select()
@@ -13,28 +14,17 @@ export async function computePortfolioTotals(userId: string) {
   const printingIds = [...new Set(holdings.map((h) => h.printingId))];
   const prices = await getLatestPricesForPrintings(printingIds);
 
-  let totalLow = 0;
-  let totalTrend = 0;
-
-  for (const row of holdings) {
-    const price = pickPrice(prices, row.printingId, row.finish);
-    if (price.eurLow != null) {
-      totalLow += price.eurLow * row.quantity;
-    }
-    if (price.eurTrend != null) {
-      totalTrend += price.eurTrend * row.quantity;
-    }
-  }
-
-  return {
-    totalEurLow: Math.round(totalLow * 100) / 100,
-    totalEurTrend: Math.round(totalTrend * 100) / 100,
-    holdingsCount: holdings.length,
-  };
+  const totals = summarizeCollection(
+    holdings.map((row) => ({
+      quantity: row.quantity,
+      ...pickPrice(prices, row.printingId, row.finish),
+    })),
+  );
+  return { totals, prices };
 }
 
 export async function upsertTodayPortfolioSnapshot(userId: string) {
-  const totals = await computePortfolioTotals(userId);
+  const { totals, prices } = await getPortfolioValuation(userId);
   const db = getDb();
   const today = new Date().toISOString().slice(0, 10);
 
@@ -57,7 +47,7 @@ export async function upsertTodayPortfolioSnapshot(userId: string) {
       },
     });
 
-  return totals;
+  return { totals, prices };
 }
 
 export async function getPortfolioHistory(userId: string, limit = 90) {

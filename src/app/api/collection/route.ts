@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { collectionEntries } from "@/db/schema";
 import { upsertTodayPortfolioSnapshot } from "@/lib/portfolio";
+import { pickPrice } from "@/lib/pricing";
 import { getProfile } from "@/lib/profiles";
 import { createClient } from "@/lib/supabase/server";
 
@@ -99,6 +100,7 @@ export async function PATCH(request: Request) {
       });
   }
 
-  const totals = await upsertTodayPortfolioSnapshot(profile.id);
-  return NextResponse.json({ ok: true, totals });
+  const { totals, prices } = await upsertTodayPortfolioSnapshot(profile.id);
+  const { eurTrend } = pickPrice(prices, printingId, finish);
+  return NextResponse.json({ ok: true, totals, eurTrend });
 }

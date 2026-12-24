@@ -152,7 +152,9 @@ export function FriendsPanel({
       </section>
 
       <section className="mt-2 min-w-0 md:col-span-2">
-        <h2 className="font-display mb-3 text-brand-teal">Os teus amigos ({friends.length})</h2>
+        <h2 className="font-display mb-3 text-brand-teal">
+          Os teus amigos ({friends.length})
+        </h2>
         {friends.length === 0 ? (
           <div className="empty-state-brand px-5 py-8 text-center">
             <Users size={32} className="mx-auto mb-3 text-brand-teal" aria-hidden />
@@ -171,7 +173,9 @@ export function FriendsPanel({
                 >
                   <Avatar name={f.displayName?.trim() || f.friendCode} />
                   <span className="min-w-0 flex-1 break-all">
-                    <span className="block font-semibold">{f.displayName?.trim() || "Jogador"}</span>
+                    <span className="block font-semibold">
+                      {f.displayName?.trim() || "Jogador"}
+                    </span>
                     <span className="text-xs text-muted">{f.friendCode}</span>
                   </span>
                   <ChevronRight size={18} className="shrink-0 text-brand-teal" aria-hidden />

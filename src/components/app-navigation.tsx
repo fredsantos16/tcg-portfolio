@@ -1,7 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { ChartNoAxesCombined, ChevronDown, Layers, LogOut, ScanLine, Users } from "lucide-react";
+import {
+  ChartNoAxesCombined,
+  ChevronDown,
+  Layers,
+  LogOut,
+  ScanLine,
+  Users,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { signOutAction } from "@/app/actions/auth";
 import { Avatar } from "@/components/avatar";
@@ -41,10 +48,7 @@ function NavLink({
 
 export function DesktopNav({ pathname }: { pathname: string }) {
   return (
-    <nav
-      className="hidden items-center gap-1 md:flex"
-      aria-label="Navegação principal"
-    >
+    <nav className="hidden items-center gap-1 md:flex" aria-label="Navegação principal">
       {NAV_LINKS.map((link) => (
         <NavLink key={link.href} {...link} pathname={pathname} />
       ))}
@@ -67,9 +71,7 @@ export function MobileTabBar({ pathname }: { pathname: string }) {
               key={link.href}
               href={link.href}
               className={`relative flex min-h-15 flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-xs font-semibold transition-colors ${
-                active
-                  ? "text-brand-dark-teal"
-                  : "text-muted"
+                active ? "text-brand-dark-teal" : "text-muted"
               }`}
               aria-current={active ? "page" : undefined}
             >
@@ -137,14 +139,8 @@ export function AccountMenu({ email }: { email?: string | null }) {
         <ChevronDown size={16} aria-hidden />
       </button>
       {open ? (
-        <div
-          className="absolute right-0 top-full z-40 mt-1 w-64 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-surface p-1 shadow-lg"
-        >
-          {email ? (
-            <p className="break-all px-3 py-2 text-sm text-muted">
-              {email}
-            </p>
-          ) : null}
+        <div className="absolute right-0 top-full z-40 mt-1 w-64 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-surface p-1 shadow-lg">
+          {email ? <p className="break-all px-3 py-2 text-sm text-muted">{email}</p> : null}
           <form action={signOutAction}>
             <button
               type="submit"

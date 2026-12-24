@@ -4,7 +4,6 @@ import { CollectionManager, type CollectionRow } from "@/components/collection-m
 import { MissingProfileMessage } from "@/components/missing-profile-message";
 import { getDb } from "@/db";
 import { collectionEntries, printings } from "@/db/schema";
-import { computePortfolioTotals } from "@/lib/portfolio";
 import { getLatestPricesForPrintings, pickPrice } from "@/lib/pricing";
 import { getProfile } from "@/lib/profiles";
 import { createClient } from "@/lib/supabase/server";
@@ -31,6 +30,7 @@ export default async function CollectionPage() {
   const holdings = await db
     .select({
       printingId: collectionEntries.printingId,
+      oracleId: printings.oracleId,
       finish: collectionEntries.finish,
       quantity: collectionEntries.quantity,
       name: printings.name,
@@ -43,7 +43,6 @@ export default async function CollectionPage() {
 
   const printingIds = holdings.map((h) => h.printingId);
   const prices = await getLatestPricesForPrintings(printingIds);
-  const totals = await computePortfolioTotals(profile.id);
 
   const rows: CollectionRow[] = holdings.map((row) => {
     const price = pickPrice(prices, row.printingId, row.finish);
@@ -53,10 +52,5 @@ export default async function CollectionPage() {
     };
   });
 
-  return (
-    <CollectionManager
-      initialRows={rows}
-      initialTotalTrend={totals.totalEurTrend}
-    />
-  );
+  return <CollectionManager initialRows={rows} />;
 }

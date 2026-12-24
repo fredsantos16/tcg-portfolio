@@ -34,6 +34,7 @@ export default async function FriendCollectionPage({ params }: Params) {
   }
 
   const displayName = data.friend.displayName ?? "amigo";
+  const { cardCount, pricedCount, totalEurTrend } = data.totals;
 
   return (
     <div className="min-w-0 space-y-6">
@@ -43,9 +44,18 @@ export default async function FriendCollectionPage({ params }: Params) {
       />
       <section className="summary-teal-band">
         <p className="summary-label font-display">Valor estimado</p>
-        <p className="font-hero mt-1 text-2xl text-brand-off-white sm:text-3xl">
-          {formatEurPt(data.totalEurTrend)}
+        <p className="font-hero mt-1">
+          {!cardCount
+            ? "Coleção vazia"
+            : pricedCount
+              ? formatEurPt(totalEurTrend)
+              : "Preços indisponíveis"}
         </p>
+        {pricedCount > 0 && pricedCount < cardCount && (
+          <p className="summary-label mt-1">
+            {pricedCount} de {cardCount} com preço
+          </p>
+        )}
       </section>
       <p>
         <Link href="/friends" className="link-brand text-sm">
@@ -79,9 +89,7 @@ export default async function FriendCollectionPage({ params }: Params) {
                 <div className="h-[68px] w-12 shrink-0 rounded-md bg-surface-elevated" />
               )}
               <div className="min-w-0 flex-1">
-                <p className="line-clamp-2 text-sm font-semibold leading-snug">
-                  {row.name}
-                </p>
+                <p className="line-clamp-2 text-sm font-semibold leading-snug">{row.name}</p>
                 <p className="text-xs text-muted">
                   {row.setCode} · {row.finish} × {row.quantity}
                 </p>

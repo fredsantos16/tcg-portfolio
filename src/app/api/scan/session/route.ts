@@ -209,6 +209,6 @@ export async function PUT(request: Request) {
     .set({ status: "completed", completedAt: new Date() })
     .where(eq(scanSessions.id, session.id));
 
-  const totals = await upsertTodayPortfolioSnapshot(profile.id);
+  const { totals } = await upsertTodayPortfolioSnapshot(profile.id);
   return NextResponse.json({ ok: true, added, skipped, totals });
 }

@@ -1,5 +1,6 @@
 export type PrintingSearchHit = {
   id: string;
+  oracleId: string | null;
   name: string;
   setCode: string;
   setName: string;

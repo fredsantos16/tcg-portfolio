@@ -16,6 +16,7 @@ export async function GET(request: Request) {
   const results = await db
     .select({
       id: printings.id,
+      oracleId: printings.oracleId,
       name: printings.name,
       setCode: printings.setCode,
       setName: printings.setName,
