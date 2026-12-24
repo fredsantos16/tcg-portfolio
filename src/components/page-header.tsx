@@ -6,7 +6,7 @@ export function PageHeader({
   subtitle?: string;
 }) {
   return (
-    <header className="mb-6 border-b border-border pb-4">
+    <header className="mb-6">
       <h1 className="page-title max-w-full break-words [overflow-wrap:anywhere]">
         {title}
       </h1>

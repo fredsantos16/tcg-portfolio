@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { ChevronRight, Copy, Share2, UserPlus, Users } from "lucide-react";
 import { useState } from "react";
+import { Avatar } from "@/components/avatar";
 
 type Friend = {
   id: string;
@@ -30,7 +32,7 @@ export function FriendsPanel({
       const res = await fetch("/api/friends", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ friendCode: code }),
+        body: JSON.stringify({ friendCode: code.trim() }),
       });
       let data: { error?: string } = {};
       try {
@@ -72,69 +74,76 @@ export function FriendsPanel({
           text,
         });
         return;
-      } catch {
-        /* user cancelled */
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return;
       }
     }
     await copyFriendCode();
   }
 
   return (
-    <div className="min-w-0 space-y-6">
-      <section className="card space-y-3">
-        <p className="field-label">O teu código de amigo</p>
-        <p className="overflow-safe break-all font-mono text-2xl tracking-widest">
-          {myFriendCode}
-        </p>
-        <p className="text-sm text-muted">
-          Quem adicionar este código vê a tua coleção em só leitura (valor e
-          cartas).
-        </p>
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+    <div className="grid min-w-0 gap-5 md:grid-cols-2">
+      <section className="card min-w-0 space-y-4 p-5 sm:p-6">
+        <h2 className="font-display text-brand-teal">O teu código de amigo</h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="break-all font-mono text-2xl font-semibold tracking-widest">
+            {myFriendCode}
+          </p>
           <button
             type="button"
             onClick={copyFriendCode}
-            className="btn-ghost min-h-11 border border-border text-sm"
+            className="btn-ghost inline-flex size-11 items-center justify-center bg-brand-aquamarine/45"
+            aria-label="Copiar código"
+            title="Copiar código"
           >
-            Copiar código
+            <Copy size={18} aria-hidden />
           </button>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
             onClick={shareFriendCode}
-            className="btn-primary text-sm"
+            className="btn-mint inline-flex items-center gap-2"
           >
+            <Share2 size={16} aria-hidden />
             Partilhar
           </button>
-        </div>
-        {copyMessage ? (
-          <p role="status" aria-live="polite" className="text-xs font-medium text-success">
+          <p role="status" className="text-sm font-medium text-muted">
             {copyMessage}
           </p>
-        ) : null}
+        </div>
       </section>
 
-      <section className="space-y-3">
+      <section className="card min-w-0 space-y-4 p-5 sm:p-6">
         <h2 className="font-display text-brand-teal">Adicionar amigo</h2>
-        <div className="flex min-w-0 flex-col gap-3">
-          <label className="flex min-w-0 flex-col gap-1.5">
+        <form
+          className="flex min-w-0 flex-wrap items-end gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!adding && code.trim().length >= 4) void addFriend();
+          }}
+        >
+          <label className="flex min-w-0 flex-1 basis-44 flex-col gap-1.5 sm:max-w-60">
             <span className="field-label">Código do amigo</span>
             <input
               value={code}
               onChange={(e) => setCode(e.target.value.toUpperCase())}
-              placeholder="Ex.: ABC123"
+              placeholder="Ex.: ABC123XY"
+              maxLength={16}
+              required
               className="input-field w-full font-mono"
               autoComplete="off"
             />
           </label>
           <button
-            type="button"
-            onClick={addFriend}
-            disabled={adding}
-            className="btn-primary w-full min-w-0 text-sm sm:w-auto sm:self-start"
+            type="submit"
+            disabled={adding || code.trim().length < 4}
+            className="btn-primary inline-flex w-full items-center justify-center gap-2 sm:w-auto"
           >
+            <UserPlus size={17} aria-hidden />
             {adding ? "A adicionar…" : "Adicionar"}
           </button>
-        </div>
+        </form>
         {error ? (
           <p role="alert" className="text-sm text-danger">
             {error}
@@ -142,28 +151,30 @@ export function FriendsPanel({
         ) : null}
       </section>
 
-      <section className="min-w-0">
-        <h2 className="font-display mb-2 text-brand-teal">Amigos</h2>
+      <section className="mt-2 min-w-0 md:col-span-2">
+        <h2 className="font-display mb-3 text-brand-teal">Os teus amigos ({friends.length})</h2>
         {friends.length === 0 ? (
           <div className="empty-state-brand px-5 py-8 text-center">
-            <p className="font-display text-brand-teal">Ainda sem amigos</p>
-            <p className="mt-2 text-sm text-muted">
-              Partilha o teu código em cima para outros te adicionarem e verem a
-              tua coleção.
+            <Users size={32} className="mx-auto mb-3 text-brand-teal" aria-hidden />
+            <p className="font-semibold">Ainda não adicionaste amigos</p>
+            <p className="mt-1 text-sm text-muted">
+              Partilha o teu código ou introduz o de um amigo para começar.
             </p>
           </div>
         ) : (
-          <ul className="space-y-2">
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {friends.map((f) => (
               <li key={f.id} className="min-w-0">
                 <Link
                   href={`/friends/${f.friendId}`}
-                  className="card block min-w-0 px-4 py-3 transition-colors hover:border-brand-teal/40"
+                  className="card flex h-full min-w-0 items-center gap-3 px-4 py-3 transition-colors hover:bg-nav-hover"
                 >
-                  <span className="block break-all font-medium [overflow-wrap:anywhere]">
-                    {f.displayName ?? "Jogador"}
+                  <Avatar name={f.displayName?.trim() || f.friendCode} />
+                  <span className="min-w-0 flex-1 break-all">
+                    <span className="block font-semibold">{f.displayName?.trim() || "Jogador"}</span>
+                    <span className="text-xs text-muted">{f.friendCode}</span>
                   </span>
-                  <span className="text-xs text-muted">({f.friendCode})</span>
+                  <ChevronRight size={18} className="shrink-0 text-brand-teal" aria-hidden />
                 </Link>
               </li>
             ))}

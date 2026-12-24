@@ -13,7 +13,7 @@
   --foreground: var(--brand-dark-teal);
   --muted-foreground: color-mix(in srgb, var(--brand-teal) 55%, var(--brand-dark-teal));
   --border: color-mix(in srgb, var(--brand-teal) 42%, var(--brand-off-white));
-  --input-border: color-mix(in srgb, var(--brand-teal) 48%, var(--brand-off-white));
+  --input-border: color-mix(in srgb, var(--brand-teal) 64%, var(--brand-off-white));
   --surface: #ffffff;
   --surface-elevated: color-mix(in srgb, var(--brand-teal) 6%, var(--brand-off-white));
   --header-bg: var(--brand-off-white);
@@ -35,7 +35,7 @@
 
   --focus-ring: var(--brand-teal);
   --chart-axis: var(--brand-teal);
-  --chart-line: var(--brand-tangerine);
+  --chart-line: var(--brand-teal);
   --chart-tooltip-bg: var(--brand-dark-teal);
   --chart-tooltip-border: var(--brand-teal);
   --chart-tooltip-fg: var(--brand-off-white);
@@ -65,7 +65,6 @@
   --color-brand-amber: var(--brand-amber);
   --color-brand-off-white: var(--brand-off-white);
   --color-header-bg: var(--header-bg);
-  --color-primary-foreground: var(--primary-foreground);
   --font-sans: var(--font-manrope);
   --font-display: var(--font-sofia);
   --font-hero: var(--font-tondu);
@@ -84,23 +83,26 @@ body {
   min-width: 0;
 }
 
-.font-hero,
-.page-title {
-  font-family: var(--font-tondu), var(--font-sofia), system-ui, sans-serif;
-  font-weight: 400;
-  text-transform: uppercase;
-  letter-spacing: 0;
-  font-size: clamp(1.35rem, 4vw, 2rem);
-  line-height: 1.12;
-  color: var(--foreground);
-}
+/* A tipografia herda a cor da superfície, inclusive nas faixas escuras. */
+@layer components {
+  .font-hero,
+  .page-title {
+    font-family: var(--font-tondu), var(--font-sofia), system-ui, sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0;
+    font-size: clamp(1.5rem, 4vw, 2rem);
+    line-height: 1.12;
+    overflow-wrap: anywhere;
+  }
 
-.font-display {
-  font-family: var(--font-sofia), system-ui, sans-serif;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: -0.025em;
-  font-size: 0.9375rem;
+  .font-display {
+    font-family: var(--font-sofia), system-ui, sans-serif;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: -0.015em;
+    font-size: 1.0625rem;
+  }
 }
 
 .app-container {
@@ -113,6 +115,7 @@ body {
 }
 
 .summary-teal-band {
+  --focus-ring: var(--brand-off-white);
   background: linear-gradient(
     120deg,
     var(--brand-dark-teal) 0%,
@@ -120,8 +123,8 @@ body {
   );
   color: var(--on-teal-fg);
   border-radius: var(--radius-card);
-  padding: 1rem 1.25rem;
-  box-shadow: 0 4px 24px color-mix(in srgb, var(--brand-dark-teal) 12%, transparent);
+  padding: clamp(1.25rem, 3vw, 1.75rem);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--brand-dark-teal) 8%, transparent);
 }
 
 .summary-teal-band .summary-label {
@@ -148,12 +151,7 @@ body {
 }
 
 .empty-state-brand {
-  border: 1px dashed color-mix(in srgb, var(--brand-teal) 35%, var(--border));
-  background: linear-gradient(
-    180deg,
-    var(--surface) 0%,
-    var(--surface-elevated) 100%
-  );
+  background: var(--surface-elevated);
   border-radius: var(--radius-card);
 }
 
@@ -186,7 +184,7 @@ body {
   }
 
   .footer-above-tabs {
-    margin-bottom: calc(3.25rem + env(safe-area-inset-bottom));
+    margin-bottom: calc(4rem + env(safe-area-inset-bottom));
   }
 }
 
@@ -221,7 +219,7 @@ body {
 
 @layer components {
   .card {
-    @apply rounded-2xl border border-border bg-surface p-4 shadow-sm;
+    @apply rounded-2xl bg-surface p-4 shadow-sm ring-1 ring-brand-teal/10;
   }
 
   .card-muted {
@@ -233,7 +231,7 @@ body {
   }
 
   .input-field {
-    @apply min-h-11 rounded-xl border-2 bg-surface px-3 py-2.5 text-base text-foreground outline-none focus:border-brand-teal focus:ring-2 focus:ring-brand-teal/35;
+    @apply min-h-11 rounded-xl border bg-surface px-3 py-2.5 text-base text-foreground outline-none placeholder:text-muted/85 focus:border-brand-teal focus:ring-2 focus:ring-brand-teal/35;
     border-color: var(--input-border);
   }
 
@@ -266,7 +264,7 @@ body {
   }
 
   .nav-pill {
-    @apply rounded-full px-3 py-1.5 text-sm text-muted transition-colors hover:bg-nav-hover hover:text-foreground;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-3 py-1.5 text-sm text-muted transition-colors hover:bg-nav-hover hover:text-foreground;
   }
 
   .nav-pill-active {
@@ -274,7 +272,7 @@ body {
   }
 
   .finish-pill-active {
-    @apply bg-brand-dark-teal font-semibold text-brand-off-white ring-2 ring-brand-teal;
+    @apply bg-brand-dark-teal font-semibold text-brand-off-white hover:bg-brand-teal hover:text-brand-off-white;
   }
 
   .link-brand {

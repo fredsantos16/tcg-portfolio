@@ -1,14 +1,16 @@
 "use client";
 
 import Link from "next/link";
+import { ChartNoAxesCombined, ChevronDown, Layers, LogOut, ScanLine, Users } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { signOutAction } from "@/app/actions/auth";
+import { Avatar } from "@/components/avatar";
 
 export const NAV_LINKS = [
-  { href: "/collection", label: "Coleção" },
-  { href: "/portfolio", label: "Valor" },
-  { href: "/friends", label: "Amigos" },
-  { href: "/scan", label: "Scan" },
+  { href: "/collection", label: "Coleção", icon: Layers },
+  { href: "/portfolio", label: "Valor", icon: ChartNoAxesCombined },
+  { href: "/friends", label: "Amigos", icon: Users },
+  { href: "/scan", label: "Scan", icon: ScanLine },
 ] as const;
 
 function isNavActive(pathname: string, href: string): boolean {
@@ -21,12 +23,9 @@ function isNavActive(pathname: string, href: string): boolean {
 function NavLink({
   href,
   label,
+  icon: Icon,
   pathname,
-}: {
-  href: string;
-  label: string;
-  pathname: string;
-}) {
+}: (typeof NAV_LINKS)[number] & { pathname: string }) {
   const active = isNavActive(pathname, href);
   return (
     <Link
@@ -34,6 +33,7 @@ function NavLink({
       className={`nav-pill ${active ? "nav-pill-active" : ""}`}
       aria-current={active ? "page" : undefined}
     >
+      <Icon size={18} aria-hidden />
       {label}
     </Link>
   );
@@ -46,12 +46,7 @@ export function DesktopNav({ pathname }: { pathname: string }) {
       aria-label="Navegação principal"
     >
       {NAV_LINKS.map((link) => (
-        <NavLink
-          key={link.href}
-          href={link.href}
-          label={link.label}
-          pathname={pathname}
-        />
+        <NavLink key={link.href} {...link} pathname={pathname} />
       ))}
     </nav>
   );
@@ -66,11 +61,12 @@ export function MobileTabBar({ pathname }: { pathname: string }) {
       <div className="app-container flex">
         {NAV_LINKS.map((link) => {
           const active = isNavActive(pathname, link.href);
+          const Icon = link.icon;
           return (
             <Link
               key={link.href}
               href={link.href}
-              className={`relative flex min-h-12 flex-1 flex-col items-center justify-center px-1 py-2 text-xs font-semibold uppercase tracking-wide transition-colors ${
+              className={`relative flex min-h-15 flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-xs font-semibold transition-colors ${
                 active
                   ? "text-brand-dark-teal"
                   : "text-muted"
@@ -83,6 +79,7 @@ export function MobileTabBar({ pathname }: { pathname: string }) {
                   aria-hidden
                 />
               ) : null}
+              <Icon size={20} strokeWidth={active ? 2.5 : 1.75} aria-hidden />
               {link.label}
             </Link>
           );
@@ -121,37 +118,39 @@ export function AccountMenu({ email }: { email?: string | null }) {
   }, [open]);
 
   return (
-    <div className="relative shrink-0" ref={ref}>
+    <div
+      className="relative shrink-0"
+      ref={ref}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+    >
       <button
         ref={triggerRef}
         type="button"
-        className="btn-ghost flex max-w-[9rem] items-center gap-1 truncate text-sm sm:max-w-[14rem]"
+        className="btn-ghost flex min-h-11 items-center gap-1 p-1"
         aria-expanded={open}
-        aria-haspopup="menu"
+        aria-label="Conta"
         onClick={() => setOpen((v) => !v)}
       >
-        <span className="truncate">{email ? email : "Conta"}</span>
-        <span aria-hidden className="text-muted">
-          ▾
-        </span>
+        <Avatar name={email} />
+        <ChevronDown size={16} aria-hidden />
       </button>
       {open ? (
         <div
-          className="absolute right-0 top-full z-40 mt-1 min-w-[12rem] rounded-xl border border-border bg-surface py-1 shadow-lg"
-          role="menu"
+          className="absolute right-0 top-full z-40 mt-1 w-64 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-surface p-1 shadow-lg"
         >
           {email ? (
-            <p className="truncate px-3 py-2 text-xs text-muted" role="none">
+            <p className="break-all px-3 py-2 text-sm text-muted">
               {email}
             </p>
           ) : null}
-          <form action={signOutAction} role="none">
+          <form action={signOutAction}>
             <button
               type="submit"
-              className="btn-ghost w-full justify-start rounded-none px-3 py-2 text-left text-sm"
-              role="menuitem"
+              className="btn-ghost flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-2 text-sm"
             >
-              Sair
+              <LogOut size={16} aria-hidden /> Sair
             </button>
           </form>
         </div>

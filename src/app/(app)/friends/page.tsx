@@ -45,7 +45,10 @@ export default async function FriendsPage() {
 
   return (
     <div className="min-w-0 space-y-6">
-      <PageHeader title="Amigos" />
+      <PageHeader
+        title="Amigos"
+        subtitle="Quando adicionas um amigo, ambos podem ver as cartas e o valor da coleção um do outro. Só tu podes editar a tua coleção."
+      />
       <FriendsPanel initialFriends={friends} myFriendCode={profile.friendCode} />
     </div>
   );
