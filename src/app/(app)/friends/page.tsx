@@ -37,6 +37,9 @@ export default async function FriendsPage() {
     );
 
   return (
-    <FriendsPanel initialFriends={friends} myFriendCode={profile.friendCode} />
+    <div className="space-y-6">
+      <h1 className="page-title">Amigos</h1>
+      <FriendsPanel initialFriends={friends} myFriendCode={profile.friendCode} />
+    </div>
   );
 }

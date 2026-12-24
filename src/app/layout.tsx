@@ -17,7 +17,7 @@ const sofiaSans = Sofia_Sans({
 export const metadata: Metadata = {
   title: "Riftbound Portfolio · SealedUp",
   description:
-    "Coleção privada Riftbound com valor EUR e scan multi-carta — SealedUp",
+    "Coleção privada Riftbound com valor EUR, amigos e scan de cartas — SealedUp",
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [
@@ -48,9 +48,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="pt">
+    <html lang="pt-PT">
       <body
-        className={`${manrope.variable} ${sofiaSans.variable} font-sans antialiased`}
+        className={`${manrope.variable} ${sofiaSans.variable} safe-area-x font-sans antialiased`}
       >
         {children}
       </body>

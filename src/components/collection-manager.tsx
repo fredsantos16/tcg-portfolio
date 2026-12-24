@@ -1,7 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { useMemo, useState } from "react";
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
 
 export type CollectionRow = {
   printingId: string;
@@ -21,6 +22,11 @@ type SearchResult = {
   imgUrl: string | null;
 };
 
+const FINISH_LABELS: Record<"normal" | "foil", string> = {
+  normal: "Normal",
+  foil: "Foil",
+};
+
 export function CollectionManager({
   initialRows,
   initialTotalTrend,
@@ -33,29 +39,56 @@ export function CollectionManager({
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [finish, setFinish] = useState<"normal" | "foil">("normal");
+  const [networkError, setNetworkError] = useState<string | null>(null);
+  const [searching, setSearching] = useState(false);
 
   const sortedRows = useMemo(
     () => [...rows].sort((a, b) => a.name.localeCompare(b.name)),
     [rows],
   );
 
-  async function searchCards(value: string) {
-    setQuery(value);
-    if (value.trim().length < 2) {
+  useEffect(() => {
+    if (query.trim().length < 2) {
       setResults([]);
+      setSearching(false);
       return;
     }
-    const res = await fetch(`/api/printings/search?q=${encodeURIComponent(value)}`);
-    const data = (await res.json()) as { results: SearchResult[] };
-    setResults(data.results);
-  }
+    setSearching(true);
+    const handle = window.setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `/api/printings/search?q=${encodeURIComponent(query)}`,
+        );
+        const data = (await res.json()) as { results: SearchResult[] };
+        setResults(data.results);
+      } catch {
+        setResults([]);
+      } finally {
+        setSearching(false);
+      }
+    }, 300);
+    return () => window.clearTimeout(handle);
+  }, [query]);
 
-  async function setQuantity(printingId: string, rowFinish: "normal" | "foil", quantity: number) {
+  async function setQuantity(
+    printingId: string,
+    rowFinish: "normal" | "foil",
+    quantity: number,
+  ) {
+    setNetworkError(null);
     const res = await fetch("/api/collection", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ printingId, finish: rowFinish, quantity }),
     });
+
+    if (!res.ok) {
+      setNetworkError(
+        "Não foi possível atualizar a coleção. Verifica a ligação e tenta outra vez.",
+      );
+      return;
+    }
+
     const data = (await res.json()) as {
       totals?: { totalEurTrend: number };
     };
@@ -103,6 +136,15 @@ export function CollectionManager({
 
   return (
     <div className="space-y-6">
+      {networkError ? (
+        <div
+          role="alert"
+          className="rounded-xl border border-danger/40 bg-danger/10 px-4 py-3 text-sm text-danger"
+        >
+          {networkError}
+        </div>
+      ) : null}
+
       <section className="rounded-2xl border border-border bg-surface/80 p-4">
         <p className="text-sm text-muted">Valor estimado (EUR trend)</p>
         <p className="text-3xl font-semibold tabular-nums">
@@ -118,18 +160,21 @@ export function CollectionManager({
               key={f}
               type="button"
               onClick={() => setFinish(f)}
-              className={`rounded-full px-3 py-1 ${finish === f ? "bg-primary" : "bg-surface-elevated"}`}
+              className={`nav-pill min-h-11 px-4 ${finish === f ? "bg-primary text-brand-off-white" : "bg-surface-elevated"}`}
             >
-              {f}
+              {FINISH_LABELS[f]}
             </button>
           ))}
         </div>
         <input
           value={query}
-          onChange={(e) => searchCards(e.target.value)}
+          onChange={(e) => setQuery(e.target.value)}
           placeholder="Pesquisar nome ou set…"
           className="input-field w-full"
         />
+        {searching ? (
+          <p className="text-xs text-muted">A pesquisar…</p>
+        ) : null}
         {results.length > 0 ? (
           <ul className="max-h-64 space-y-2 overflow-y-auto rounded-xl border border-border p-2">
             {results.map((card) => (
@@ -167,7 +212,15 @@ export function CollectionManager({
       <section className="space-y-3">
         <h2 className="text-lg font-medium">A tua coleção</h2>
         {sortedRows.length === 0 ? (
-          <p className="text-sm text-muted">Ainda sem cartas — usa a pesquisa acima.</p>
+          <div className="card-muted space-y-3 p-6 text-center">
+            <p className="text-sm text-muted">
+              Ainda sem cartas — pesquisa acima ou usa o scan para adicionar
+              várias de uma vez.
+            </p>
+            <Link href="/scan" className="btn-primary inline-block text-sm">
+              Ir para o scan
+            </Link>
+          </div>
         ) : (
           <ul className="space-y-2">
             {sortedRows.map((row) => (
@@ -190,7 +243,7 @@ export function CollectionManager({
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{row.name}</p>
                   <p className="text-xs text-muted">
-                    {row.setCode} · {row.finish}
+                    {row.setCode} · {FINISH_LABELS[row.finish]}
                     {row.eurTrend != null
                       ? ` · €${(row.eurTrend * row.quantity).toFixed(2)}`
                       : ""}
@@ -199,7 +252,8 @@ export function CollectionManager({
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    className="h-9 w-9 rounded-lg bg-surface-elevated"
+                    className="flex h-11 w-11 items-center justify-center rounded-lg bg-surface-elevated text-lg"
+                    aria-label={`Menos uma ${row.name}`}
                     onClick={() =>
                       setQuantity(row.printingId, row.finish, row.quantity - 1)
                     }
@@ -209,7 +263,8 @@ export function CollectionManager({
                   <span className="w-8 text-center tabular-nums">{row.quantity}</span>
                   <button
                     type="button"
-                    className="h-9 w-9 rounded-lg bg-surface-elevated"
+                    className="flex h-11 w-11 items-center justify-center rounded-lg bg-surface-elevated text-lg"
+                    aria-label={`Mais uma ${row.name}`}
                     onClick={() =>
                       setQuantity(row.printingId, row.finish, row.quantity + 1)
                     }

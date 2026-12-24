@@ -28,7 +28,7 @@ export default async function FriendCollectionPage({ params }: Params) {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-semibold">
+      <h1 className="page-title">
         Coleção de {data.friend.displayName ?? "amigo"}
       </h1>
       <p className="text-sm text-muted">

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { API_ERROR_PT, translateSupabaseAuthError } from "@/lib/api-messages-pt";
 import { validateInviteCode } from "@/lib/invites";
 import { createClient } from "@/lib/supabase/server";
 
@@ -14,12 +15,12 @@ export async function POST(request: Request) {
   try {
     json = await request.json();
   } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+    return NextResponse.json({ error: API_ERROR_PT.invalidJson }, { status: 400 });
   }
 
   const parsed = bodySchema.safeParse(json);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+    return NextResponse.json({ error: API_ERROR_PT.invalidRequest }, { status: 400 });
   }
 
   const { email, inviteCode, mode } = parsed.data;
@@ -28,14 +29,14 @@ export async function POST(request: Request) {
   if (mode === "register") {
     if (!inviteCode?.trim()) {
       return NextResponse.json(
-        { error: "Invite code is required" },
+        { error: API_ERROR_PT.inviteRequired },
         { status: 400 },
       );
     }
     const invite = await validateInviteCode(inviteCode);
     if (!invite) {
       return NextResponse.json(
-        { error: "Invalid or expired invite code" },
+        { error: API_ERROR_PT.inviteInvalid },
         { status: 403 },
       );
     }
@@ -52,7 +53,10 @@ export async function POST(request: Request) {
     });
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 400 });
+      return NextResponse.json(
+        { error: translateSupabaseAuthError(error.message) },
+        { status: 400 },
+      );
     }
 
     return NextResponse.json({ ok: true });
@@ -67,7 +71,10 @@ export async function POST(request: Request) {
   });
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 400 });
+    return NextResponse.json(
+      { error: translateSupabaseAuthError(error.message) },
+      { status: 400 },
+    );
   }
 
   return NextResponse.json({ ok: true });

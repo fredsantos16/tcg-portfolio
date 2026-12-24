@@ -41,7 +41,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
       setError(data.error ?? "Não foi possível enviar o link.");
       return;
     }
-    setMessage("Verifica o email — enviámos um magic link.");
+    setMessage("Verifica o email — enviámos um link de acesso. O link expira em poucos minutos.");
   }
 
   return (
@@ -49,7 +49,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
       onSubmit={onSubmit}
       className="card mx-auto flex w-full max-w-md flex-col gap-4 p-6"
     >
-      <h1 className="font-display text-xl">
+      <h1 className="page-title">
         {mode === "register" ? "Registo (convite)" : "Entrar"}
       </h1>
       <label className="flex flex-col gap-1 text-sm">
@@ -77,7 +77,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
       {error ? <p className="text-sm text-danger">{error}</p> : null}
       {message ? <p className="text-sm text-success">{message}</p> : null}
       <button type="submit" disabled={loading} className="btn-primary">
-        {loading ? "A enviar…" : "Enviar magic link"}
+        {loading ? "A enviar…" : "Enviar link de acesso"}
       </button>
     </form>
   );

@@ -20,6 +20,13 @@
   --nav-hover: color-mix(in srgb, var(--brand-teal) 45%, var(--brand-dark-teal));
   --success: var(--brand-aquamarine);
   --danger: #f87171;
+
+  --focus-ring: var(--brand-aquamarine);
+  --chart-axis: var(--brand-aquamarine);
+  --chart-line: var(--brand-tangerine);
+  --chart-tooltip-bg: var(--brand-dark-teal);
+  --chart-tooltip-border: var(--brand-teal);
+  --chart-tooltip-fg: var(--brand-off-white);
 }
 
 @theme inline {
@@ -58,6 +65,71 @@ body {
   letter-spacing: -0.025em;
 }
 
+.page-title {
+  font-family: var(--font-sofia), system-ui, sans-serif;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: -0.025em;
+  font-size: clamp(1.25rem, 3.5vw, 1.75rem);
+  line-height: 1.2;
+}
+
+.safe-area-top {
+  padding-top: env(safe-area-inset-top);
+}
+
+.safe-area-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.safe-area-x {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+.main-with-mobile-nav {
+  padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 768px) {
+  .main-with-mobile-nav {
+    padding-bottom: 1.5rem;
+  }
+}
+
+@media (max-width: 767px) {
+  .main-with-mobile-nav {
+    padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  }
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  z-index: 50;
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  background: var(--primary);
+  color: var(--brand-off-white);
+  font-weight: 600;
+}
+
+.skip-link:focus {
+  left: 0.5rem;
+  top: 0.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 @layer components {
   .card {
     @apply rounded-2xl border border-border bg-surface/80 p-4;
@@ -85,5 +157,22 @@ body {
 
   .link-brand {
     @apply text-link underline-offset-2 hover:underline;
+  }
+
+  .btn-primary:focus-visible,
+  .btn-ghost:focus-visible,
+  .nav-pill:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  .upload-zone {
+    @apply flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border bg-surface/30 px-4 py-8 text-center text-sm text-muted transition-colors hover:border-brand-aquamarine/50 hover:bg-surface/50;
+  }
+
+  .upload-zone:focus-within {
+    border-color: var(--focus-ring);
+    outline: 2px solid color-mix(in srgb, var(--focus-ring) 40%, transparent);
+    outline-offset: 2px;
   }
 }

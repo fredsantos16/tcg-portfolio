@@ -18,7 +18,11 @@ export default async function CollectionPage() {
 
   const profile = await getProfile(user.id);
   if (!profile) {
-    return <p className="text-sm text-red-400">Perfil em falta — usa um convite.</p>;
+    return (
+      <p className="text-sm text-danger">
+        Perfil em falta — usa um convite para te registar.
+      </p>
+    );
   }
 
   const db = getDb();
@@ -48,9 +52,12 @@ export default async function CollectionPage() {
   });
 
   return (
-    <CollectionManager
-      initialRows={rows}
-      initialTotalTrend={totals.totalEurTrend}
-    />
+    <div className="space-y-6">
+      <h1 className="page-title">Coleção</h1>
+      <CollectionManager
+        initialRows={rows}
+        initialTotalTrend={totals.totalEurTrend}
+      />
+    </div>
   );
 }

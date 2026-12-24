@@ -1,6 +1,18 @@
 export function SiteFooter() {
   return (
-    <footer className="border-t border-border bg-background px-4 py-6 text-center text-xs text-muted">
+    <footer className="safe-area-bottom border-t border-border bg-background px-4 py-6 text-center text-xs text-muted">
+      <p className="mb-2">
+        <a
+          href="https://sealedup.pt"
+          className="link-brand font-medium"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Loja SealedUp
+        </a>
+        {" · "}
+        TCG selado e acessórios
+      </p>
       <p>
         Dados de cartas e preços via{" "}
         <a
