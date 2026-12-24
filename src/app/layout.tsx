@@ -38,13 +38,13 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    statusBarStyle: "black-translucent",
+    statusBarStyle: "default",
     title: "SealedUp",
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#002d33",
+  themeColor: "#fffbf3",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",

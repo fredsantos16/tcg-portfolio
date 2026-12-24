@@ -79,7 +79,7 @@ export async function POST(request: Request) {
       .insert(scanCandidates)
       .values({
         sessionId: session.id,
-        imageDataUrl: image.dataUrl.slice(0, 500_000),
+        imageDataUrl: image.dataUrl.slice(0, 2_500_000),
         suggestedName,
         suggestedPrintingId,
         recognitionSource: suggestions[0]?.source ?? "manual",
@@ -148,8 +148,12 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: "Session not found" }, { status: 404 });
   }
 
+  let added = 0;
+  let skipped = 0;
+
   for (const item of parsed.data.items) {
     if (item.skip || !item.printingId) {
+      skipped += 1;
       await db
         .update(scanCandidates)
         .set({ status: "skipped" })
@@ -197,6 +201,7 @@ export async function PUT(request: Request) {
         quantity: item.quantity,
       })
       .where(eq(scanCandidates.id, item.candidateId));
+    added += 1;
   }
 
   await db
@@ -205,5 +210,5 @@ export async function PUT(request: Request) {
     .where(eq(scanSessions.id, session.id));
 
   const totals = await upsertTodayPortfolioSnapshot(profile.id);
-  return NextResponse.json({ ok: true, totals });
+  return NextResponse.json({ ok: true, added, skipped, totals });
 }

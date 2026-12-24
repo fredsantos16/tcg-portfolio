@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { FriendsPanel } from "@/components/friends-panel";
+import { MissingProfileMessage } from "@/components/missing-profile-message";
 import { PageHeader } from "@/components/page-header";
 import { getDb } from "@/db";
 import { friendships, profiles } from "@/db/schema";
@@ -17,7 +18,7 @@ export default async function FriendsPage() {
 
   const profile = await getProfile(user.id);
   if (!profile) {
-    return null;
+    return <MissingProfileMessage />;
   }
 
   const db = getDb();
@@ -38,7 +39,7 @@ export default async function FriendsPage() {
     );
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       <PageHeader title="Amigos" />
       <FriendsPanel initialFriends={friends} myFriendCode={profile.friendCode} />
     </div>

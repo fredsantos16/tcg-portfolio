@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { fetchPrintingSearch } from "@/lib/search-client";
 
 type Candidate = {
   id: string;
@@ -20,6 +21,19 @@ type SearchResult = {
 
 const MIN_FILES = 2;
 const MAX_FILES = 6;
+const ACCEPTED_TYPES = new Set([
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/webp",
+]);
+
+function isAllowedImage(file: File): boolean {
+  if (ACCEPTED_TYPES.has(file.type)) {
+    return true;
+  }
+  return /\.(jpe?g|png|webp)$/i.test(file.name);
+}
 
 export function ScanSessionClient({
   visionEnabled,
@@ -27,8 +41,12 @@ export function ScanSessionClient({
   visionEnabled: boolean;
 }) {
   const [files, setFiles] = useState<File[]>([]);
+  const [filePreviews, setFilePreviews] = useState<string[]>([]);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
+  const [candidatePreviewById, setCandidatePreviewById] = useState<
+    Record<string, string>
+  >({});
   const [selections, setSelections] = useState<
     Record<string, { printingId?: string; quantity: number; skip?: boolean }>
   >({});
@@ -43,9 +61,52 @@ export function ScanSessionClient({
   const debounceRefs = useRef<Record<string, ReturnType<typeof setTimeout>>>(
     {},
   );
+  const searchSeq = useRef<Record<string, number>>({});
 
   const fileCountValid =
     files.length >= MIN_FILES && files.length <= MAX_FILES;
+
+  useEffect(() => {
+    const urls = files.map((f) => URL.createObjectURL(f));
+    setFilePreviews(urls);
+    return () => {
+      for (const u of urls) {
+        URL.revokeObjectURL(u);
+      }
+    };
+  }, [files]);
+
+  function resetConfirmStep() {
+    setCandidates([]);
+    setSessionId(null);
+    setSelections({});
+    setSearchResults({});
+    setSearchDraft({});
+    setCandidatePreviewById({});
+  }
+
+  function appendFiles(incoming: File[]) {
+    const allowed = incoming.filter(isAllowedImage);
+    if (allowed.length < incoming.length) {
+      setStatus("Só imagens JPEG ou PNG são aceites.", true);
+    } else if (messageIsError) {
+      setMessage(null);
+    }
+
+    resetConfirmStep();
+    setFiles((prev) => {
+      const merged = [...prev, ...allowed].slice(0, MAX_FILES);
+      if (prev.length + allowed.length > MAX_FILES) {
+        setStatus(`Máximo de ${MAX_FILES} imagens — as extras foram ignoradas.`, true);
+      }
+      return merged;
+    });
+  }
+
+  function removeFileAt(index: number) {
+    resetConfirmStep();
+    setFiles((prev) => prev.filter((_, i) => i !== index));
+  }
 
   async function fileToDataUrl(file: File): Promise<string> {
     return new Promise((resolve, reject) => {
@@ -71,57 +132,83 @@ export function ScanSessionClient({
     }
     setLoading(true);
     setStatus("");
-    const images = await Promise.all(
-      files.map(async (file) => ({
-        dataUrl: await fileToDataUrl(file),
-        mimeType: file.type || "image/jpeg",
-      })),
-    );
-
-    const res = await fetch("/api/scan/session", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ images }),
-    });
-    const data = (await res.json()) as {
-      sessionId: string;
-      candidates: Candidate[];
-      error?: string;
-    };
-    setLoading(false);
-    if (!res.ok) {
-      setStatus(data.error ?? "Falha ao analisar as imagens.", true);
-      return;
-    }
-    setSessionId(data.sessionId);
-    setCandidates(data.candidates);
-    const initial: typeof selections = {};
-    for (const c of data.candidates) {
-      initial[c.id] = {
-        printingId: c.suggestedPrintingId ?? undefined,
-        quantity: 1,
-      };
-    }
-    setSelections(initial);
-    setSearchResults({});
-    if (!visionEnabled) {
-      setStatus(
-        "Sugestão automática indisponível — pesquisa e escolhe cada carta na lista.",
-        false,
+    try {
+      const images = await Promise.all(
+        files.map(async (file) => ({
+          dataUrl: await fileToDataUrl(file),
+          mimeType: file.type || "image/jpeg",
+        })),
       );
-    } else {
-      setStatus("Confirma ou ajusta cada carta antes de adicionar à coleção.");
+
+      const res = await fetch("/api/scan/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ images }),
+      });
+      let data: {
+        sessionId?: string;
+        candidates?: Candidate[];
+        error?: string;
+      } = {};
+      try {
+        data = await res.json();
+      } catch {
+        setStatus("Resposta inesperada do servidor.", true);
+        return;
+      }
+      if (!res.ok || !data.sessionId || !data.candidates) {
+        setStatus(data.error ?? "Falha ao analisar as imagens.", true);
+        return;
+      }
+      setSessionId(data.sessionId);
+      setCandidates(data.candidates);
+      const previews: Record<string, string> = {};
+      data.candidates.forEach((c, index) => {
+        if (filePreviews[index]) {
+          previews[c.id] = filePreviews[index];
+        }
+      });
+      setCandidatePreviewById(previews);
+      const initial: typeof selections = {};
+      for (const c of data.candidates) {
+        initial[c.id] = {
+          printingId: c.suggestedPrintingId ?? undefined,
+          quantity: 1,
+        };
+      }
+      setSelections(initial);
+      setSearchResults({});
+      if (!visionEnabled) {
+        setStatus(
+          "Sugestão automática indisponível — pesquisa e escolhe cada carta na lista.",
+          false,
+        );
+      } else {
+        setStatus("Confirma ou ajusta cada carta antes de adicionar à coleção.");
+      }
+    } catch {
+      setStatus(
+        "Sem ligação. Verifica a rede e tenta analisar outra vez.",
+        true,
+      );
+    } finally {
+      setLoading(false);
     }
   }
 
   const runSearch = useCallback(async (candidateId: string, q: string) => {
-    if (q.trim().length < 2) {
+    const trimmed = q.trim();
+    if (trimmed.length < 2) {
       setSearchResults((prev) => ({ ...prev, [candidateId]: [] }));
       return;
     }
-    const res = await fetch(`/api/printings/search?q=${encodeURIComponent(q)}`);
-    const data = (await res.json()) as { results: SearchResult[] };
-    setSearchResults((prev) => ({ ...prev, [candidateId]: data.results }));
+    const seq = (searchSeq.current[candidateId] ?? 0) + 1;
+    searchSeq.current[candidateId] = seq;
+    const hits = await fetchPrintingSearch(trimmed);
+    if (searchSeq.current[candidateId] !== seq) {
+      return;
+    }
+    setSearchResults((prev) => ({ ...prev, [candidateId]: hits }));
   }, []);
 
   useEffect(() => {
@@ -149,6 +236,7 @@ export function ScanSessionClient({
       ...prev,
       [candidateId]: { ...prev[candidateId], printingId, skip: false },
     }));
+    setSearchResults((prev) => ({ ...prev, [candidateId]: [] }));
   }
 
   function toggleSkip(candidateId: string) {
@@ -167,39 +255,90 @@ export function ScanSessionClient({
     });
   }
 
+  function clampQuantity(value: number): number {
+    if (!Number.isFinite(value)) {
+      return 1;
+    }
+    return Math.min(99, Math.max(1, Math.round(value)));
+  }
+
   async function confirmAll() {
     if (!sessionId) {
       return;
     }
-    setLoading(true);
+
+    for (const c of candidates) {
+      const q = selections[c.id]?.quantity ?? 1;
+      if (q < 1 || q > 99) {
+        setStatus(
+          "A quantidade tem de ser entre 1 e 99 em cada carta.",
+          true,
+        );
+        return;
+      }
+    }
+
     const items = candidates.map((c) => ({
       candidateId: c.id,
       printingId: selections[c.id]?.printingId,
-      quantity: selections[c.id]?.quantity ?? 1,
+      quantity: clampQuantity(selections[c.id]?.quantity ?? 1),
       skip: selections[c.id]?.skip,
     }));
-    const res = await fetch("/api/scan/session", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sessionId, items }),
-    });
-    setLoading(false);
-    if (res.ok) {
-      setStatus("Cartas adicionadas à coleção.");
-      setMessageIsError(false);
+    const toAdd = items.filter((i) => i.printingId && !i.skip);
+    if (toAdd.length === 0) {
+      setStatus(
+        "Escolhe pelo menos uma carta na pesquisa ou marca as restantes como Ignorar.",
+        true,
+      );
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await fetch("/api/scan/session", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId, items }),
+      });
+      let data: { added?: number; skipped?: number; error?: string } = {};
+      try {
+        data = await res.json();
+      } catch {
+        setStatus("Resposta inesperada ao confirmar.", true);
+        return;
+      }
+      if (!res.ok) {
+        setStatus(data.error ?? "Não foi possível confirmar. Tenta outra vez.", true);
+        return;
+      }
+      const added = data.added ?? toAdd.length;
+      const skipped =
+        data.skipped ?? items.filter((i) => i.skip || !i.printingId).length;
+      if (added === 0) {
+        setStatus(
+          "Nenhuma carta foi adicionada. Verifica as selecções e tenta outra vez.",
+          true,
+        );
+        return;
+      }
+      setStatus(
+        `${added} carta${added === 1 ? "" : "s"} adicionada${added === 1 ? "" : "s"} · ${skipped} ignorada${skipped === 1 ? "" : "s"}.`,
+        false,
+      );
       setFiles([]);
-      setCandidates([]);
-      setSessionId(null);
+      resetConfirmStep();
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
       }
-    } else {
-      setStatus("Não foi possível confirmar. Tenta outra vez.", true);
+    } catch {
+      setStatus("Sem ligação. As tuas selecções foram mantidas — tenta confirmar outra vez.", true);
+    } finally {
+      setLoading(false);
     }
   }
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       {!visionEnabled ? (
         <div className="rounded-xl border border-brand-amber/40 bg-brand-amber/10 px-4 py-3 text-sm text-foreground">
           A identificação automática por foto não está activa neste servidor.
@@ -208,54 +347,70 @@ export function ScanSessionClient({
       ) : null}
 
       <section className="card space-y-3">
-        <h2 className="font-display text-lg">
+        <h2 className="font-display text-brand-teal">
           1. Fotos ou ficheiros ({MIN_FILES}–{MAX_FILES} cartas)
         </h2>
         <p className="text-sm text-muted">
-          Envia uma foto por carta ou vários ficheiros de imagem — uma imagem
-          corresponde a uma carta na confirmação (não há recorte automático de
-          várias cartas numa só foto).
+          Cada imagem corresponde a uma carta. Podes acrescentar várias fotos
+          até ao limite — uma nova seleção junta às anteriores.
         </p>
         <label className="upload-zone">
           <span className="font-medium text-foreground">
             Escolher imagens ou tirar foto
           </span>
-          <span className="text-xs">
-            JPEG ou PNG · {MIN_FILES}–{MAX_FILES} ficheiros
-          </span>
+          <span className="text-xs">JPEG ou PNG · {MIN_FILES}–{MAX_FILES} ficheiros</span>
           <input
             ref={fileInputRef}
             type="file"
-            accept="image/*"
+            accept="image/jpeg,image/png,image/webp"
             capture="environment"
             multiple
             className="sr-only"
             onChange={(e) => {
               const next = Array.from(e.target.files ?? []);
-              setFiles(next);
-              if (
-                next.length > 0 &&
-                (next.length < MIN_FILES || next.length > MAX_FILES)
-              ) {
-                setStatus(
-                  `Precisas de ${MIN_FILES} a ${MAX_FILES} imagens (tens ${next.length}).`,
-                  true,
-                );
-              } else {
-                setMessage(null);
+              if (next.length > 0) {
+                appendFiles(next);
               }
+              e.target.value = "";
             }}
           />
         </label>
         {files.length > 0 ? (
-          <p
-            className={`text-sm ${fileCountValid ? "text-muted" : "text-danger"}`}
-          >
-            {files.length} ficheiro(s) selecionado(s)
-            {!fileCountValid
-              ? ` — escolhe entre ${MIN_FILES} e ${MAX_FILES}.`
-              : null}
-          </p>
+          <>
+            <p
+              className={`text-sm ${fileCountValid ? "text-muted" : "text-danger"}`}
+            >
+              {files.length} ficheiro(s) seleccionado(s)
+              {!fileCountValid
+                ? ` — escolhe entre ${MIN_FILES} e ${MAX_FILES}.`
+                : null}
+            </p>
+            <ul className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+              {files.map((file, index) => (
+                <li key={`${file.name}-${index}`} className="relative">
+                  {filePreviews[index] ? (
+                    <Image
+                      src={filePreviews[index]}
+                      alt=""
+                      width={80}
+                      height={112}
+                      className="h-24 w-full rounded-md object-cover"
+                      unoptimized
+                    />
+                  ) : null}
+                  <p className="mt-1 truncate text-xs text-muted">{file.name}</p>
+                  <button
+                    type="button"
+                    className="absolute right-1 top-1 rounded-full bg-brand-dark-teal/80 px-2 py-0.5 text-xs text-brand-off-white"
+                    onClick={() => removeFileAt(index)}
+                    aria-label={`Remover ${file.name}`}
+                  >
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
         ) : null}
         <button
           type="button"
@@ -269,18 +424,20 @@ export function ScanSessionClient({
 
       {candidates.length > 0 ? (
         <section className="space-y-4">
-          <h2 className="font-display text-lg">2. Confirmar</h2>
+          <h2 className="font-display text-brand-teal">2. Confirmar</h2>
           {candidates.map((c) => {
             const skipped = selections[c.id]?.skip;
+            const preview =
+              candidatePreviewById[c.id] ?? c.imageDataUrl ?? null;
             return (
               <article
                 key={c.id}
-                className={`rounded-2xl border border-border bg-surface/40 p-4 ${skipped ? "opacity-60" : ""}`}
+                className={`card p-4 ${skipped ? "opacity-60" : ""}`}
               >
                 <div className="flex flex-col gap-4 sm:flex-row">
-                  {c.imageDataUrl ? (
+                  {preview ? (
                     <Image
-                      src={c.imageDataUrl}
+                      src={preview}
                       alt=""
                       width={96}
                       height={132}
@@ -288,20 +445,23 @@ export function ScanSessionClient({
                       unoptimized
                     />
                   ) : null}
-                  <div className="flex-1 space-y-2 text-sm">
+                  <div className="min-w-0 flex-1 space-y-2 text-sm">
                     <p>
                       Sugestão:{" "}
-                      <span className="text-foreground/90">
+                      <span className="break-all text-foreground/90">
                         {c.suggestedName ?? "—"}
                       </span>
                     </p>
-                    <input
-                      placeholder="Pesquisar carta manualmente"
-                      className="input-field w-full py-1 text-sm"
-                      value={searchDraft[c.id] ?? ""}
-                      disabled={skipped}
-                      onChange={(e) => onSearchChange(c.id, e.target.value)}
-                    />
+                    <label className="flex flex-col gap-1.5">
+                      <span className="field-label">Pesquisar carta</span>
+                      <input
+                        placeholder="Nome da carta…"
+                        className="input-field w-full min-w-0"
+                        value={searchDraft[c.id] ?? ""}
+                        disabled={skipped}
+                        onChange={(e) => onSearchChange(c.id, e.target.value)}
+                      />
+                    </label>
                     {(searchResults[c.id]?.length ?? 0) > 0 ? (
                       <ul className="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-border p-1">
                         {searchResults[c.id].map((r) => (
@@ -310,9 +470,12 @@ export function ScanSessionClient({
                               type="button"
                               disabled={skipped}
                               onClick={() => pickPrinting(c.id, r.id)}
-                              className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-surface-elevated ${
+                              aria-pressed={
                                 selections[c.id]?.printingId === r.id
-                                  ? "ring-1 ring-brand-aquamarine"
+                              }
+                              className={`flex w-full min-w-0 items-center gap-2 rounded-md border border-transparent px-2 py-1.5 text-left hover:bg-surface-elevated ${
+                                selections[c.id]?.printingId === r.id
+                                  ? "search-result-selected"
                                   : ""
                               }`}
                             >
@@ -322,12 +485,17 @@ export function ScanSessionClient({
                                   alt=""
                                   width={28}
                                   height={40}
-                                  className="h-10 w-7 rounded object-cover"
+                                  className="h-10 w-7 shrink-0 rounded object-cover"
                                   unoptimized
                                 />
                               ) : null}
-                              <span>
-                                <span className="block font-medium">{r.name}</span>
+                              <span className="min-w-0">
+                                <span className="block truncate font-medium">
+                                  {r.name}
+                                  {selections[c.id]?.printingId === r.id
+                                    ? " ✓"
+                                    : ""}
+                                </span>
                                 <span className="text-xs text-muted">
                                   {r.setCode} · {r.setName}
                                 </span>
@@ -337,8 +505,8 @@ export function ScanSessionClient({
                         ))}
                       </ul>
                     ) : null}
-                    <label className="flex items-center gap-2">
-                      Quantidade
+                    <label className="flex flex-col gap-1.5 sm:flex-row sm:items-center">
+                      <span className="field-label">Quantidade</span>
                       <input
                         type="number"
                         min={1}
@@ -350,17 +518,18 @@ export function ScanSessionClient({
                             ...prev,
                             [c.id]: {
                               ...prev[c.id],
-                              quantity: Number(e.target.value),
+                              quantity: clampQuantity(Number(e.target.value)),
                             },
                           }))
                         }
-                        className="input-field w-16 py-1 text-sm"
+                        className="input-field w-20"
                       />
                     </label>
                     <button
                       type="button"
                       onClick={() => toggleSkip(c.id)}
-                      className="btn-ghost text-sm"
+                      className={`btn-ghost text-sm ${skipped ? "ring-2 ring-brand-teal" : ""}`}
+                      aria-pressed={skipped}
                     >
                       {skipped ? "Incluir carta" : "Ignorar"}
                     </button>
@@ -375,7 +544,7 @@ export function ScanSessionClient({
             disabled={loading}
             className="btn-primary w-full"
           >
-            Adicionar à coleção
+            {loading ? "A guardar…" : "Adicionar à coleção"}
           </button>
         </section>
       ) : null}
@@ -383,6 +552,7 @@ export function ScanSessionClient({
       {message ? (
         <p
           role={messageIsError ? "alert" : "status"}
+          aria-live={messageIsError ? "assertive" : "polite"}
           className={`text-sm ${messageIsError ? "text-danger" : "text-muted"}`}
         >
           {message}

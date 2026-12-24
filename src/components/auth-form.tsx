@@ -17,43 +17,51 @@ export function AuthForm({ mode }: { mode: Mode }) {
     setError(null);
     setMessage(null);
 
-    const res = await fetch("/api/auth/magic-link", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        email,
-        inviteCode: mode === "register" ? inviteCode : undefined,
-        mode,
-      }),
-    });
-
-    let data: { error?: string; ok?: boolean };
     try {
-      data = JSON.parse(await res.text()) as { error?: string; ok?: boolean };
-    } catch {
-      setLoading(false);
-      setError("Não foi possível enviar o link. Tenta de novo.");
-      return;
-    }
-    setLoading(false);
+      const res = await fetch("/api/auth/magic-link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email,
+          inviteCode: mode === "register" ? inviteCode : undefined,
+          mode,
+        }),
+      });
 
-    if (!res.ok) {
-      setError(data.error ?? "Não foi possível enviar o link.");
-      return;
+      let data: { error?: string; ok?: boolean };
+      try {
+        data = JSON.parse(await res.text()) as { error?: string; ok?: boolean };
+      } catch {
+        setError("Não foi possível enviar o link. Tenta de novo.");
+        return;
+      }
+
+      if (!res.ok) {
+        setError(data.error ?? "Não foi possível enviar o link.");
+        return;
+      }
+      setMessage(
+        "Verifica o email — enviámos um link de acesso. O link expira em poucos minutos.",
+      );
+    } catch {
+      setError(
+        "Sem ligação à internet. Verifica a rede e tenta enviar o link outra vez.",
+      );
+    } finally {
+      setLoading(false);
     }
-    setMessage("Verifica o email — enviámos um link de acesso. O link expira em poucos minutos.");
   }
 
   return (
     <form
       onSubmit={onSubmit}
-      className="card mx-auto flex w-full max-w-md flex-col gap-4 p-6"
+      className="card flex w-full flex-col gap-4 p-6 shadow-md md:p-8"
     >
       <h1 className="page-title">
         {mode === "register" ? "Registo (convite)" : "Entrar"}
       </h1>
-      <label className="flex flex-col gap-1 text-sm">
-        Email
+      <label className="flex flex-col gap-1.5">
+        <span className="field-label">Email</span>
         <input
           type="email"
           required
@@ -64,8 +72,8 @@ export function AuthForm({ mode }: { mode: Mode }) {
         />
       </label>
       {mode === "register" ? (
-        <label className="flex flex-col gap-1 text-sm">
-          Código de convite
+        <label className="flex flex-col gap-1.5">
+          <span className="field-label">Código de convite</span>
           <input
             required
             value={inviteCode}
@@ -74,8 +82,16 @@ export function AuthForm({ mode }: { mode: Mode }) {
           />
         </label>
       ) : null}
-      {error ? <p className="text-sm text-danger">{error}</p> : null}
-      {message ? <p className="text-sm text-success">{message}</p> : null}
+      {error ? (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      ) : null}
+      {message ? (
+        <p role="status" aria-live="polite" className="text-sm text-success">
+          {message}
+        </p>
+      ) : null}
       <button type="submit" disabled={loading} className="btn-primary">
         {loading ? "A enviar…" : "Enviar link de acesso"}
       </button>

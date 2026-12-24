@@ -6,7 +6,7 @@ export default function ScanPage() {
   const visionEnabled = Boolean(getServerEnv().OPENAI_API_KEY);
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 space-y-4">
       <PageHeader title="Sessão de scan" />
       <p className="text-sm text-muted">
         Adiciona cartas com fotos ou ficheiros de imagem (2–6 de uma vez).

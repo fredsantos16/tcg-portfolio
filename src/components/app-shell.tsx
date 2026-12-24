@@ -20,21 +20,23 @@ export function AppShell({
   const pathname = usePathname();
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background text-foreground">
+    <div className="flex min-h-dvh min-w-0 flex-col overflow-x-clip bg-background text-foreground">
       <a href="#main-content" className="skip-link">
         Saltar para o conteúdo
       </a>
-      <header className="safe-area-top sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
+      <header className="safe-area-top sticky top-0 z-20 border-b border-border bg-header-bg/95 backdrop-blur">
+        <div className="app-container flex items-center justify-between gap-3 py-3">
           <Link href="/collection" className="shrink-0">
             <BrandLogo
               variant="full"
-              className="hidden h-8 w-auto max-w-[9.5rem] md:block"
+              color="dark"
+              className="hidden h-8 w-auto max-w-[10rem] sm:block"
               priority
             />
             <BrandLogo
               variant="mark"
-              className="h-8 w-auto max-w-[10.5rem] md:hidden"
+              color="dark"
+              className="h-8 w-auto max-w-[2.5rem] sm:hidden"
               priority
             />
           </Link>
@@ -46,7 +48,7 @@ export function AppShell({
       </header>
       <main
         id="main-content"
-        className="main-with-mobile-nav mx-auto w-full max-w-3xl flex-1 px-4 py-6"
+        className="main-with-mobile-nav app-container flex-1 py-6 md:py-8"
       >
         {children}
       </main>

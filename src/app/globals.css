@@ -8,25 +8,40 @@
   --brand-amber: #ffb000;
   --brand-off-white: #fffbf3;
 
-  --background: var(--brand-dark-teal);
-  --foreground: var(--brand-off-white);
-  --muted-foreground: color-mix(in srgb, var(--brand-aquamarine) 72%, var(--brand-off-white));
-  --border: color-mix(in srgb, var(--brand-teal) 65%, var(--brand-dark-teal));
-  --surface: color-mix(in srgb, var(--brand-teal) 22%, var(--brand-dark-teal));
-  --surface-elevated: color-mix(in srgb, var(--brand-teal) 32%, var(--brand-dark-teal));
-  --primary: var(--brand-tangerine);
-  --primary-hover: color-mix(in srgb, var(--brand-tangerine) 85%, white);
-  --link: var(--brand-aquamarine);
-  --nav-hover: color-mix(in srgb, var(--brand-teal) 45%, var(--brand-dark-teal));
-  --success: var(--brand-aquamarine);
-  --danger: #f87171;
+  /* Esquema creme (workspace — alinhado com sealedup.pt) */
+  --background: var(--brand-off-white);
+  --foreground: var(--brand-dark-teal);
+  --muted-foreground: color-mix(in srgb, var(--brand-teal) 55%, var(--brand-dark-teal));
+  --border: color-mix(in srgb, var(--brand-teal) 42%, var(--brand-off-white));
+  --input-border: color-mix(in srgb, var(--brand-teal) 48%, var(--brand-off-white));
+  --surface: #ffffff;
+  --surface-elevated: color-mix(in srgb, var(--brand-teal) 6%, var(--brand-off-white));
+  --header-bg: var(--brand-off-white);
+  --nav-hover: color-mix(in srgb, var(--brand-aquamarine) 45%, var(--brand-off-white));
+  --link: var(--brand-teal);
 
-  --focus-ring: var(--brand-aquamarine);
-  --chart-axis: var(--brand-aquamarine);
+  --primary: var(--brand-tangerine);
+  --primary-foreground: var(--brand-dark-teal);
+  --primary-hover: color-mix(in srgb, var(--brand-tangerine) 88%, var(--brand-dark-teal));
+  --cta-mint: var(--brand-aquamarine);
+  --cta-mint-foreground: var(--brand-dark-teal);
+
+  --on-teal-bg: var(--brand-teal);
+  --on-teal-fg: var(--brand-off-white);
+  --on-teal-muted: color-mix(in srgb, var(--brand-aquamarine) 85%, var(--brand-off-white));
+
+  --success: color-mix(in srgb, var(--brand-teal) 70%, #0d9488);
+  --danger: #c2410c;
+
+  --focus-ring: var(--brand-teal);
+  --chart-axis: var(--brand-teal);
   --chart-line: var(--brand-tangerine);
   --chart-tooltip-bg: var(--brand-dark-teal);
   --chart-tooltip-border: var(--brand-teal);
   --chart-tooltip-fg: var(--brand-off-white);
+
+  --app-max-width: 72rem;
+  --radius-card: 1.125rem;
 }
 
 @theme inline {
@@ -37,6 +52,7 @@
   --color-surface: var(--surface);
   --color-surface-elevated: var(--surface-elevated);
   --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
   --color-primary-hover: var(--primary-hover);
   --color-link: var(--link);
   --color-nav-hover: var(--nav-hover);
@@ -48,15 +64,24 @@
   --color-brand-aquamarine: var(--brand-aquamarine);
   --color-brand-amber: var(--brand-amber);
   --color-brand-off-white: var(--brand-off-white);
+  --color-header-bg: var(--header-bg);
+  --color-primary-foreground: var(--primary-foreground);
   --font-sans: var(--font-manrope);
   --font-display: var(--font-sofia);
   --font-hero: var(--font-tondu);
+}
+
+html {
+  overflow-x: clip;
+  scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-manrope), system-ui, sans-serif;
+  overflow-x: clip;
+  min-width: 0;
 }
 
 .font-hero,
@@ -65,8 +90,9 @@ body {
   font-weight: 400;
   text-transform: uppercase;
   letter-spacing: 0;
-  font-size: clamp(1.25rem, 3.5vw, 1.75rem);
-  line-height: 1.15;
+  font-size: clamp(1.35rem, 4vw, 2rem);
+  line-height: 1.12;
+  color: var(--foreground);
 }
 
 .font-display {
@@ -74,22 +100,61 @@ body {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: -0.025em;
+  font-size: 0.9375rem;
 }
 
-.page-hero-band {
+.app-container {
+  width: 100%;
+  max-width: var(--app-max-width);
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
+
+.summary-teal-band {
   background: linear-gradient(
-    135deg,
+    120deg,
     var(--brand-dark-teal) 0%,
-    color-mix(in srgb, var(--brand-teal) 55%, var(--brand-dark-teal)) 100%
+    var(--brand-teal) 100%
   );
-  border-bottom: 1px solid color-mix(in srgb, var(--brand-teal) 40%, transparent);
+  color: var(--on-teal-fg);
+  border-radius: var(--radius-card);
+  padding: 1rem 1.25rem;
+  box-shadow: 0 4px 24px color-mix(in srgb, var(--brand-dark-teal) 12%, transparent);
 }
 
-@media (min-width: 768px) {
-  .page-hero-band {
-    border: 1px solid color-mix(in srgb, var(--brand-teal) 35%, transparent);
-    border-bottom: 1px solid color-mix(in srgb, var(--brand-teal) 35%, transparent);
-  }
+.summary-teal-band .summary-label {
+  color: var(--on-teal-muted);
+  font-size: 0.8125rem;
+}
+
+.auth-hero-panel {
+  background: linear-gradient(
+    165deg,
+    var(--brand-dark-teal) 0%,
+    var(--brand-teal) 55%,
+    color-mix(in srgb, var(--brand-teal) 80%, var(--brand-aquamarine)) 100%
+  );
+  color: var(--on-teal-fg);
+}
+
+.auth-tagline-line {
+  font-family: var(--font-tondu), var(--font-sofia), system-ui, sans-serif;
+  font-size: clamp(1.75rem, 6vw, 2.75rem);
+  line-height: 1.05;
+  text-transform: uppercase;
+  letter-spacing: 0;
+}
+
+.empty-state-brand {
+  border: 1px dashed color-mix(in srgb, var(--brand-teal) 35%, var(--border));
+  background: linear-gradient(
+    180deg,
+    var(--surface) 0%,
+    var(--surface-elevated) 100%
+  );
+  border-radius: var(--radius-card);
 }
 
 .safe-area-top {
@@ -111,13 +176,17 @@ body {
 
 @media (min-width: 768px) {
   .main-with-mobile-nav {
-    padding-bottom: 1.5rem;
+    padding-bottom: 2rem;
   }
 }
 
 @media (max-width: 767px) {
   .main-with-mobile-nav {
-    padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+    padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
+  }
+
+  .footer-above-tabs {
+    margin-bottom: calc(3.25rem + env(safe-area-inset-bottom));
   }
 }
 
@@ -126,15 +195,17 @@ body {
   left: -9999px;
   z-index: 50;
   padding: 0.5rem 1rem;
-  border-radius: 0.5rem;
-  background: var(--primary);
-  color: var(--brand-off-white);
+  border-radius: 9999px;
+  background: var(--cta-mint);
+  color: var(--cta-mint-foreground);
   font-weight: 600;
 }
 
 .skip-link:focus {
   left: 0.5rem;
   top: 0.5rem;
+  outline: 2px solid var(--brand-dark-teal);
+  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -150,19 +221,24 @@ body {
 
 @layer components {
   .card {
-    @apply rounded-2xl border border-border bg-surface/80 p-4;
+    @apply rounded-2xl border border-border bg-surface p-4 shadow-sm;
   }
 
   .card-muted {
-    @apply rounded-2xl border border-border bg-surface/50;
+    @apply rounded-2xl border border-border bg-surface-elevated/80;
+  }
+
+  .field-label {
+    @apply text-sm font-semibold text-foreground;
   }
 
   .input-field {
-    @apply rounded-xl border border-border bg-background px-3 py-2 text-foreground outline-none focus:border-brand-aquamarine focus:ring-1 focus:ring-brand-aquamarine/40;
+    @apply min-h-11 rounded-xl border-2 bg-surface px-3 py-2.5 text-base text-foreground outline-none focus:border-brand-teal focus:ring-2 focus:ring-brand-teal/35;
+    border-color: var(--input-border);
   }
 
   .btn-primary {
-    @apply rounded-xl bg-primary px-4 py-2 text-brand-off-white transition-colors hover:bg-primary-hover disabled:opacity-60;
+    @apply min-h-11 rounded-full bg-primary px-5 py-3 font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:opacity-60;
     font-family: var(--font-sofia), system-ui, sans-serif;
     font-weight: 700;
     text-transform: uppercase;
@@ -170,19 +246,51 @@ body {
     font-size: 0.875rem;
   }
 
+  .btn-mint {
+    @apply min-h-11 rounded-full px-5 py-3 font-semibold transition-colors disabled:opacity-60;
+    background: var(--cta-mint);
+    color: var(--cta-mint-foreground);
+    font-family: var(--font-sofia), system-ui, sans-serif;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: -0.025em;
+    font-size: 0.8125rem;
+  }
+
+  .btn-mint:hover {
+    background: color-mix(in srgb, var(--cta-mint) 88%, var(--brand-dark-teal));
+  }
+
   .btn-ghost {
-    @apply rounded-full px-3 py-1 text-muted transition-colors hover:bg-nav-hover hover:text-foreground;
+    @apply rounded-full px-3 py-1.5 text-muted transition-colors hover:bg-nav-hover hover:text-foreground;
   }
 
   .nav-pill {
-    @apply rounded-full px-3 py-1 text-muted transition-colors hover:bg-nav-hover hover:text-foreground;
+    @apply rounded-full px-3 py-1.5 text-sm text-muted transition-colors hover:bg-nav-hover hover:text-foreground;
+  }
+
+  .nav-pill-active {
+    @apply bg-brand-aquamarine/50 font-semibold text-brand-dark-teal ring-1 ring-brand-teal/25;
+  }
+
+  .finish-pill-active {
+    @apply bg-brand-dark-teal font-semibold text-brand-off-white ring-2 ring-brand-teal;
   }
 
   .link-brand {
-    @apply text-link underline-offset-2 hover:underline;
+    @apply font-semibold text-link underline decoration-brand-teal/70 underline-offset-2;
+  }
+
+  .overflow-safe {
+    @apply min-w-0 max-w-full break-words;
+  }
+
+  .search-result-selected {
+    @apply border-2 border-brand-teal bg-brand-aquamarine/35 font-semibold ring-0;
   }
 
   .btn-primary:focus-visible,
+  .btn-mint:focus-visible,
   .btn-ghost:focus-visible,
   .nav-pill:focus-visible {
     outline: 2px solid var(--focus-ring);
@@ -190,12 +298,12 @@ body {
   }
 
   .upload-zone {
-    @apply flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border bg-surface/30 px-4 py-8 text-center text-sm text-muted transition-colors hover:border-brand-aquamarine/50 hover:bg-surface/50;
+    @apply flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border bg-surface-elevated/50 px-4 py-8 text-center text-sm text-muted transition-colors hover:border-brand-teal/40 hover:bg-surface;
   }
 
   .upload-zone:focus-within {
     border-color: var(--focus-ring);
-    outline: 2px solid color-mix(in srgb, var(--focus-ring) 40%, transparent);
+    outline: 2px solid color-mix(in srgb, var(--focus-ring) 35%, transparent);
     outline-offset: 2px;
   }
 }

@@ -22,18 +22,16 @@ function NavLink({
   href,
   label,
   pathname,
-  className,
 }: {
   href: string;
   label: string;
   pathname: string;
-  className: string;
 }) {
   const active = isNavActive(pathname, href);
   return (
     <Link
       href={href}
-      className={className}
+      className={`nav-pill ${active ? "nav-pill-active" : ""}`}
       aria-current={active ? "page" : undefined}
     >
       {label}
@@ -44,7 +42,7 @@ function NavLink({
 export function DesktopNav({ pathname }: { pathname: string }) {
   return (
     <nav
-      className="hidden items-center gap-1 text-sm md:flex"
+      className="hidden items-center gap-1 md:flex"
       aria-label="Navegação principal"
     >
       {NAV_LINKS.map((link) => (
@@ -53,7 +51,6 @@ export function DesktopNav({ pathname }: { pathname: string }) {
           href={link.href}
           label={link.label}
           pathname={pathname}
-          className={`nav-pill ${isNavActive(pathname, link.href) ? "bg-nav-hover text-foreground" : ""}`}
         />
       ))}
     </nav>
@@ -63,21 +60,29 @@ export function DesktopNav({ pathname }: { pathname: string }) {
 export function MobileTabBar({ pathname }: { pathname: string }) {
   return (
     <nav
-      className="safe-area-bottom fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 backdrop-blur md:hidden"
+      className="safe-area-bottom fixed inset-x-0 bottom-0 z-30 border-t border-border bg-header-bg/98 backdrop-blur md:hidden"
       aria-label="Navegação principal"
     >
-      <div className="mx-auto flex max-w-3xl">
+      <div className="app-container flex">
         {NAV_LINKS.map((link) => {
           const active = isNavActive(pathname, link.href);
           return (
             <Link
               key={link.href}
               href={link.href}
-              className={`flex min-h-11 flex-1 flex-col items-center justify-center px-1 py-2 text-xs font-medium transition-colors ${
-                active ? "text-primary" : "text-muted"
+              className={`relative flex min-h-12 flex-1 flex-col items-center justify-center px-1 py-2 text-xs font-semibold uppercase tracking-wide transition-colors ${
+                active
+                  ? "text-brand-dark-teal"
+                  : "text-muted"
               }`}
               aria-current={active ? "page" : undefined}
             >
+              {active ? (
+                <span
+                  className="absolute inset-x-3 top-0 h-0.5 rounded-full bg-brand-teal"
+                  aria-hidden
+                />
+              ) : null}
               {link.label}
             </Link>
           );
@@ -90,6 +95,7 @@ export function MobileTabBar({ pathname }: { pathname: string }) {
 export function AccountMenu({ email }: { email?: string | null }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) {
@@ -100,15 +106,26 @@ export function AccountMenu({ email }: { email?: string | null }) {
         setOpen(false);
       }
     }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    }
     document.addEventListener("mousedown", onPointerDown);
-    return () => document.removeEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
   }, [open]);
 
   return (
     <div className="relative shrink-0" ref={ref}>
       <button
+        ref={triggerRef}
         type="button"
-        className="btn-ghost flex max-w-[10rem] items-center gap-1 truncate text-sm md:max-w-[14rem]"
+        className="btn-ghost flex max-w-[9rem] items-center gap-1 truncate text-sm sm:max-w-[14rem]"
         aria-expanded={open}
         aria-haspopup="menu"
         onClick={() => setOpen((v) => !v)}
@@ -120,7 +137,7 @@ export function AccountMenu({ email }: { email?: string | null }) {
       </button>
       {open ? (
         <div
-          className="absolute right-0 top-full z-40 mt-1 min-w-[12rem] rounded-xl border border-border bg-surface-elevated py-1 shadow-lg"
+          className="absolute right-0 top-full z-40 mt-1 min-w-[12rem] rounded-xl border border-border bg-surface py-1 shadow-lg"
           role="menu"
         >
           {email ? (

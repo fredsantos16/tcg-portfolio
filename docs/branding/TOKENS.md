@@ -4,64 +4,56 @@ Resumo operacional do **Manual de Marca** (`3. Manual de Marca/ManualMarca_Seale
 
 ## Cores (RGB / HEX)
 
-| Nome | HEX | Uso na app (dark UI) |
-|------|-----|----------------------|
-| **Dark Teal** | `#002D33` | Fundo principal (`--background`), `themeColor` |
-| **Teal** | `#036360` | Bordas, superfícies elevadas, navegação hover |
-| **Aquamarine** | `#AEEDD5` | Texto secundário, links, estados de sucesso |
-| **Off-White** | `#FFFBF3` | Texto principal (`--foreground`) |
-| **Tangerine** | `#FF7748` | Botões primários (CTA), destaques |
-| **Amber Flame** | `#FFB000` | Acentos pontuais (badges, gráficos) |
+| Nome | HEX | Uso na app (esquema creme — alinhado com sealedup.pt) |
+|------|-----|------------------------------------------------------|
+| **Off-White** | `#FFFBF3` | Fundo workspace (`--background`), `themeColor` PWA |
+| **Dark Teal** | `#002D33` | Texto principal (`--foreground`), texto em CTAs tangerina/menta |
+| **Teal** | `#036360` | Bordas fortes, links, foco, logótipo no header creme |
+| **Aquamarine** | `#AEEDD5` | CTAs «menta» (`.btn-mint`), estados seleccionados, destaques sobre teal |
+| **Tangerine** | `#FF7748` | Botões primários (`.btn-primary`) — **sempre** com texto Dark Teal |
+| **Amber Flame** | `#FFB000` | Avisos (ex. scan sem visão), acentos pontuais |
 
 Usar **apenas** estes valores em UI. Não substituir por cinzas genéricos (`zinc`) nem violeta de protótipo.
 
+### Contraste (WCAG 2.2 AA)
+
+- **Não** usar Off-White sobre Tangerine em texto de botão — usar **Dark Teal** (`--primary-foreground`).
+- Campos: borda `--input-border` (teal ~48% mix) + foco `ring` teal.
+- Links (`.link-brand`): teal + **sublinhado** por defeito.
+- Faixas resumo (`.summary-teal-band`): texto creme/menta sobre gradiente teal.
+
 ### Combinações aprovadas (extrato)
 
-- Logótipo **branco** sobre fundo **Dark Teal** — cabeçalho da app.
-- Logótipo **Aquamarine** ou **branco** sobre **Dark Teal** / navy.
-- Evitar logótipo sobre fundos ruidosos ou que prejudiquem leitura.
+- Logótipo **Dark Teal** sobre fundo **Off-White** — header da app autenticada.
+- Logótipo **branco** sobre **Dark Teal** — painel auth / marketing.
+- Faixa compacta teal + CTA menta para resumos (coleção, valor).
 
 ## Tipografia
 
 | Papel | Fonte (manual) | Implementação web |
 |-------|----------------|-------------------|
-| Primária (impacto) | **Tondu** (maiúsculas, tracking 0) | `next/font/local` — `public/fonts/tondu.woff2`, variável `--font-tondu`, classes `.font-hero` / `.page-title` |
-| Secundária | **Sofia Sans Bold** (maiúsculas, tracking −25) | `next/font/google` — classe `.font-display` |
-| Corpo | **Manrope Regular** (minúsculas, tracking 0) | `next/font/google` — corpo e formulários |
+| Primária (impacto) | **Tondu** (maiúsculas, tracking 0) | `next/font/local` — `public/fonts/tondu.woff2`, `.font-hero` / `.page-title` |
+| Secundária | **Sofia Sans Bold** (maiúsculas, tracking −25) | `next/font/google` — `.font-display` |
+| Corpo | **Manrope** | `next/font/google` — corpo e formulários |
 
-Pacote local de referência: `docs/branding/11. Fontes Gratuitas/` (OFL). **Tondu** servida em `public/fonts/tondu.woff2` (licença de marca).
+### Tagline (login / registo)
 
-### Tagline (login / auth)
-
-Variante sticker do manual: **«Abre. Coleciona. Protege.»** — aquamarine sob o logótipo nas páginas de entrada.
+**«Abre. Coleciona. Protege.»** — três linhas Tondu no painel teal; formulário em creme ao lado (desktop) ou abaixo (mobile).
 
 ## Logótipos
 
-| Contexto | Ficheiro em `public/brand/` | Origem |
-|----------|------------------------------|--------|
-| Cabeçalho (fundo escuro) | `logo-white.svg` | `1. Logos/.../Logo Principal/Branco/` |
-| Marca compacta | `logo-mark-white.svg` | `1. Logos/.../Variacao_01/Branco/` |
-
-### Fazer
-
-- Usar SVG/PNG oficiais sem alterar proporções.
-- Respeitar zona de segurança (margem ≈ altura da letra “S”).
-- Escolher variante de cor conforme contraste do fundo.
-
-### Não fazer
-
-- Esticar, rodar, sombras ou efeitos não aprovados.
-- Mudar cores do logótipo fora da paleta.
-- Colocar sobre imagens que impeçam leitura.
+| Contexto | Ficheiro em `public/brand/` |
+|----------|------------------------------|
+| Header creme | `logo-dark-teal.svg`, `logo-mark-dark-teal.svg` |
+| Painel auth (fundo teal) | `logo-white.svg`, `logo-mark-white.svg` |
 
 ## Favicon / PWA
 
-Conjunto **Favicon_02** em `public/icons/` + `public/favicon.ico` + `public/apple-touch-icon.png`.  
-`manifest.webmanifest` e metadados em `src/app/layout.tsx` devem apontar para estes paths.
+Conjunto **Favicon_02** em `public/icons/`. `manifest.webmanifest`: `background_color` / `theme_color` **`#fffbf3`** (creme).
 
 ## Variáveis CSS
 
-Definidas em `src/app/globals.css` (`--brand-*`, `--background`, `--primary`, etc.). Componentes devem preferir tokens Tailwind (`bg-background`, `text-link`, `bg-primary`, `border-border`, …) em vez de cores hardcoded.
+Definidas em `src/app/globals.css`. Largura máxima conteúdo: `--app-max-width: 72rem`. Preferir tokens Tailwind e classes utilitárias (`.btn-mint`, `.summary-teal-band`, `.field-label`).
 
 ## Atualização
 

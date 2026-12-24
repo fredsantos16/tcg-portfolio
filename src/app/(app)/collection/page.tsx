@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { CollectionManager, type CollectionRow } from "@/components/collection-manager";
-import { PageHeader } from "@/components/page-header";
+import { MissingProfileMessage } from "@/components/missing-profile-message";
 import { getDb } from "@/db";
 import { collectionEntries, printings } from "@/db/schema";
 import { computePortfolioTotals } from "@/lib/portfolio";
@@ -19,11 +19,7 @@ export default async function CollectionPage() {
 
   const profile = await getProfile(user.id);
   if (!profile) {
-    return (
-      <p className="text-sm text-danger">
-        Perfil em falta — usa um convite para te registar.
-      </p>
-    );
+    return <MissingProfileMessage />;
   }
 
   const db = getDb();
@@ -53,12 +49,9 @@ export default async function CollectionPage() {
   });
 
   return (
-    <div className="space-y-6">
-      <PageHeader title="Coleção" />
-      <CollectionManager
-        initialRows={rows}
-        initialTotalTrend={totals.totalEurTrend}
-      />
-    </div>
+    <CollectionManager
+      initialRows={rows}
+      initialTotalTrend={totals.totalEurTrend}
+    />
   );
 }

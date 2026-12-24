@@ -46,7 +46,7 @@ Ficheiro `manifest.webmanifest` + ícone: no telemóvel podes “adicionar ao ec
 
 ### Identidade visual (SealedUp)
 
-Cores, tipografia e logótipos vêm do **manual de marca** em `docs/branding/`. Para desenvolver UI, usa o resumo **`docs/branding/TOKENS.md`** e as variáveis CSS em `src/app/globals.css` (tokens `--brand-*`). Logótipos servidos em `public/brand/`; favicons em `public/icons/`. Fontes: **Manrope** (corpo) e **Sofia Sans** (títulos) via `next/font/google`, alinhadas com `11. Fontes Gratuitas`.
+Cores, tipografia e logótipos vêm do **manual de marca** em `docs/branding/`. Para desenvolver UI, usa **`docs/branding/TOKENS.md`** e `src/app/globals.css` (esquema **creme** + faixas teal, tokens `--brand-*`). Logótipos em `public/brand/` (variante **dark teal** no header, branco no auth); favicons em `public/icons/`. Fontes: **Tondu** (`public/fonts/tondu.woff2`), **Sofia Sans** (secções) e **Manrope** (corpo) via `next/font`.
 
 ### Scan (opcional OpenAI)
 

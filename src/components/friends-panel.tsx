@@ -21,23 +21,36 @@ export function FriendsPanel({
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [copyMessage, setCopyMessage] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
 
   async function addFriend() {
     setError(null);
-    const res = await fetch("/api/friends", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ friendCode: code }),
-    });
-    const data = (await res.json()) as { error?: string };
-    if (!res.ok) {
-      setError(data.error ?? "Não foi possível adicionar o amigo.");
-      return;
+    setAdding(true);
+    try {
+      const res = await fetch("/api/friends", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ friendCode: code }),
+      });
+      let data: { error?: string } = {};
+      try {
+        data = (await res.json()) as { error?: string };
+      } catch {
+        /* ignore */
+      }
+      if (!res.ok) {
+        setError(data.error ?? "Não foi possível adicionar o amigo.");
+        return;
+      }
+      const refreshed = await fetch("/api/friends");
+      const list = (await refreshed.json()) as { friends: Friend[] };
+      setFriends(list.friends);
+      setCode("");
+    } catch {
+      setError("Sem ligação. Verifica a rede e tenta outra vez.");
+    } finally {
+      setAdding(false);
     }
-    const refreshed = await fetch("/api/friends");
-    const list = (await refreshed.json()) as { friends: Friend[] };
-    setFriends(list.friends);
-    setCode("");
   }
 
   async function copyFriendCode() {
@@ -67,15 +80,21 @@ export function FriendsPanel({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       <section className="card space-y-3">
-        <p className="text-sm text-muted">O teu código de amigo</p>
-        <p className="text-2xl font-mono tracking-widest">{myFriendCode}</p>
-        <div className="flex flex-wrap gap-2">
+        <p className="field-label">O teu código de amigo</p>
+        <p className="overflow-safe break-all font-mono text-2xl tracking-widest">
+          {myFriendCode}
+        </p>
+        <p className="text-sm text-muted">
+          Quem adicionar este código vê a tua coleção em só leitura (valor e
+          cartas).
+        </p>
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
           <button
             type="button"
             onClick={copyFriendCode}
-            className="btn-ghost border border-border text-sm"
+            className="btn-ghost min-h-11 border border-border text-sm"
           >
             Copiar código
           </button>
@@ -88,46 +107,62 @@ export function FriendsPanel({
           </button>
         </div>
         {copyMessage ? (
-          <p className="text-xs text-success">{copyMessage}</p>
+          <p role="status" aria-live="polite" className="text-xs font-medium text-success">
+            {copyMessage}
+          </p>
         ) : null}
-        <p className="text-xs text-muted">
-          Partilha este código para outros te adicionarem e verem a tua coleção
-          (só leitura).
-        </p>
       </section>
 
-      <section className="space-y-2">
-        <h2 className="font-display text-lg">Adicionar amigo</h2>
-        <div className="flex gap-2">
-          <input
-            value={code}
-            onChange={(e) => setCode(e.target.value.toUpperCase())}
-            placeholder="CÓDIGO"
-            className="input-field flex-1 font-mono"
-          />
-          <button type="button" onClick={addFriend} className="btn-primary text-sm">
-            Adicionar
+      <section className="space-y-3">
+        <h2 className="font-display text-brand-teal">Adicionar amigo</h2>
+        <div className="flex min-w-0 flex-col gap-3">
+          <label className="flex min-w-0 flex-col gap-1.5">
+            <span className="field-label">Código do amigo</span>
+            <input
+              value={code}
+              onChange={(e) => setCode(e.target.value.toUpperCase())}
+              placeholder="Ex.: ABC123"
+              className="input-field w-full font-mono"
+              autoComplete="off"
+            />
+          </label>
+          <button
+            type="button"
+            onClick={addFriend}
+            disabled={adding}
+            className="btn-primary w-full min-w-0 text-sm sm:w-auto sm:self-start"
+          >
+            {adding ? "A adicionar…" : "Adicionar"}
           </button>
         </div>
-        {error ? <p className="text-sm text-danger">{error}</p> : null}
+        {error ? (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        ) : null}
       </section>
 
-      <section>
-        <h2 className="font-display mb-2 text-lg">Amigos</h2>
+      <section className="min-w-0">
+        <h2 className="font-display mb-2 text-brand-teal">Amigos</h2>
         {friends.length === 0 ? (
-          <p className="text-sm text-muted">
-            Ainda sem amigos — partilha o teu código acima para começarem a ver
-            a tua coleção.
-          </p>
+          <div className="empty-state-brand px-5 py-8 text-center">
+            <p className="font-display text-brand-teal">Ainda sem amigos</p>
+            <p className="mt-2 text-sm text-muted">
+              Partilha o teu código em cima para outros te adicionarem e verem a
+              tua coleção.
+            </p>
+          </div>
         ) : (
           <ul className="space-y-2">
             {friends.map((f) => (
-              <li key={f.id}>
+              <li key={f.id} className="min-w-0">
                 <Link
                   href={`/friends/${f.friendId}`}
-                  className="block rounded-xl border border-border bg-surface/40 px-4 py-3 transition-colors hover:bg-nav-hover"
+                  className="card block min-w-0 px-4 py-3 transition-colors hover:border-brand-teal/40"
                 >
-                  {f.displayName ?? "Jogador"}{" "}
+                  <span className="block break-all font-medium [overflow-wrap:anywhere]">
+                    {f.displayName ?? "Jogador"}
+                  </span>
                   <span className="text-xs text-muted">({f.friendCode})</span>
                 </Link>
               </li>
