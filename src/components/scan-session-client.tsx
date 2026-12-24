@@ -1,7 +1,9 @@
 "use client";
 
 import Image from "next/image";
+import { FolderOpen, Video } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ScanLiveCamera } from "@/components/scan-live-camera";
 import { fetchPrintingSearch } from "@/lib/search-client";
 
 type Candidate = {
@@ -19,8 +21,11 @@ type SearchResult = {
   imgUrl: string | null;
 };
 
-const MIN_FILES = 2;
+const MIN_FILES_GALLERY = 2;
+const MIN_FILES_CAMERA = 1;
 const MAX_FILES = 6;
+
+type ScanInputMode = "camera" | "gallery";
 const ACCEPTED_TYPES = new Set([
   "image/jpeg",
   "image/jpg",
@@ -40,6 +45,7 @@ export function ScanSessionClient({
 }: {
   visionEnabled: boolean;
 }) {
+  const [inputMode, setInputMode] = useState<ScanInputMode>("camera");
   const [files, setFiles] = useState<File[]>([]);
   const [filePreviews, setFilePreviews] = useState<string[]>([]);
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -63,8 +69,10 @@ export function ScanSessionClient({
   );
   const searchSeq = useRef<Record<string, number>>({});
 
+  const minFiles =
+    inputMode === "camera" ? MIN_FILES_CAMERA : MIN_FILES_GALLERY;
   const fileCountValid =
-    files.length >= MIN_FILES && files.length <= MAX_FILES;
+    files.length >= minFiles && files.length <= MAX_FILES;
 
   useEffect(() => {
     const urls = files.map((f) => URL.createObjectURL(f));
@@ -125,7 +133,9 @@ export function ScanSessionClient({
   async function startSession() {
     if (!fileCountValid) {
       setStatus(
-        `Escolhe entre ${MIN_FILES} e ${MAX_FILES} fotos ou ficheiros de imagem.`,
+        inputMode === "camera"
+          ? `Captura entre ${MIN_FILES_CAMERA} e ${MAX_FILES} cartas antes de analisar.`
+          : `Escolhe entre ${MIN_FILES_GALLERY} e ${MAX_FILES} fotos ou ficheiros de imagem.`,
         true,
       );
       return;
@@ -347,34 +357,89 @@ export function ScanSessionClient({
       ) : null}
 
       <section className="card space-y-3">
-        <h2 className="font-display text-brand-teal">
-          1. Fotos ou ficheiros ({MIN_FILES}–{MAX_FILES} cartas)
-        </h2>
-        <p className="text-sm text-muted">
-          Cada imagem corresponde a uma carta. Podes acrescentar várias fotos
-          até ao limite — uma nova seleção junta às anteriores.
-        </p>
-        <label className="upload-zone">
-          <span className="font-medium text-foreground">
-            Escolher imagens ou tirar foto
-          </span>
-          <span className="text-xs">JPEG ou PNG · {MIN_FILES}–{MAX_FILES} ficheiros</span>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            capture="environment"
-            multiple
-            className="sr-only"
-            onChange={(e) => {
-              const next = Array.from(e.target.files ?? []);
-              if (next.length > 0) {
-                appendFiles(next);
-              }
-              e.target.value = "";
-            }}
-          />
-        </label>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-display text-brand-teal">
+            1. Imagens ({minFiles}–{MAX_FILES} cartas)
+          </h2>
+          <div
+            className="flex gap-1 rounded-full bg-surface-elevated p-1 text-sm"
+            role="tablist"
+            aria-label="Origem das imagens"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={inputMode === "camera"}
+              className={`nav-pill ${inputMode === "camera" ? "bg-surface font-semibold shadow-sm" : "text-muted"}`}
+              onClick={() => {
+                setInputMode("camera");
+                resetConfirmStep();
+              }}
+            >
+              <Video size={16} aria-hidden />
+              Câmara ao vivo
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={inputMode === "gallery"}
+              className={`nav-pill ${inputMode === "gallery" ? "bg-surface font-semibold shadow-sm" : "text-muted"}`}
+              onClick={() => {
+                setInputMode("gallery");
+                resetConfirmStep();
+              }}
+            >
+              <FolderOpen size={16} aria-hidden />
+              Ficheiros
+            </button>
+          </div>
+        </div>
+        {inputMode === "camera" ? (
+          <>
+            <p className="text-sm text-muted">
+              Ideal para abrir boosters: mantém a câmara aberta, captura cada
+              carta e analisa o lote quando quiseres (até {MAX_FILES} de cada
+              vez).
+            </p>
+            <ScanLiveCamera
+              disabled={loading || candidates.length > 0}
+              capturesInBatch={files.length}
+              maxCaptures={MAX_FILES}
+              onCapture={(file) => appendFiles([file])}
+              onError={(text) => setStatus(text, true)}
+            />
+          </>
+        ) : (
+          <>
+            <p className="text-sm text-muted">
+              Cada imagem corresponde a uma carta. Podes acrescentar várias
+              fotos até ao limite — uma nova seleção junta às anteriores.
+            </p>
+            <label className="upload-zone">
+              <span className="font-medium text-foreground">
+                Escolher imagens ou tirar foto
+              </span>
+              <span className="text-xs">
+                JPEG ou PNG · {MIN_FILES_GALLERY}–{MAX_FILES} ficheiros
+              </span>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                capture="environment"
+                multiple
+                className="sr-only"
+                onChange={(e) => {
+                  const next = Array.from(e.target.files ?? []);
+                  if (next.length > 0) {
+                    appendFiles(next);
+                  }
+                  e.target.value = "";
+                }}
+              />
+            </label>
+          </>
+        )}
         {files.length > 0 ? (
           <>
             <p
@@ -382,7 +447,7 @@ export function ScanSessionClient({
             >
               {files.length} ficheiro(s) seleccionado(s)
               {!fileCountValid
-                ? ` — escolhe entre ${MIN_FILES} e ${MAX_FILES}.`
+                ? ` — precisas de entre ${minFiles} e ${MAX_FILES}.`
                 : null}
             </p>
             <ul className="grid grid-cols-3 gap-2 sm:grid-cols-6">

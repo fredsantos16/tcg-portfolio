@@ -14,8 +14,9 @@ export default function ScanPage() {
     <div className="min-w-0 space-y-4">
       <PageHeader title="Sessão de scan" />
       <p className="text-sm text-muted">
-        Adiciona cartas com fotos ou ficheiros de imagem (2–6 de uma vez).
-        Confirma cada carta na pesquisa antes de guardar na coleção.
+        Usa a câmara ao vivo para ir capturando cartas ao abrir boosters, ou
+        escolhe ficheiros (2–6). Na câmara podes analisar a partir de 1 carta
+        (até 6 por lote). Confirma cada carta antes de guardar na coleção.
       </p>
       <ScanSessionClient visionEnabled={visionEnabled} />
     </div>
