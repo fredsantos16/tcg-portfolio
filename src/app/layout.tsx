@@ -1,23 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Manrope, Sofia_Sans } from "next/font/google";
+import { manrope, sofiaSans, tondu } from "@/lib/fonts";
 import "./globals.css";
-
-const manrope = Manrope({
-  variable: "--font-manrope",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-});
-
-const sofiaSans = Sofia_Sans({
-  variable: "--font-sofia",
-  subsets: ["latin"],
-  weight: ["400", "600", "700"],
-});
 
 export const metadata: Metadata = {
   title: "Riftbound Portfolio · SealedUp",
   description:
-    "Coleção privada Riftbound com valor EUR e scan multi-carta — SealedUp",
+    "Coleção privada Riftbound com valor EUR, amigos e scan de cartas — SealedUp",
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [
@@ -30,13 +18,13 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    statusBarStyle: "black-translucent",
+    statusBarStyle: "default",
     title: "SealedUp",
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#002d33",
+  themeColor: "#fffbf3",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -48,9 +36,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="pt">
+    <html lang="pt-PT">
       <body
-        className={`${manrope.variable} ${sofiaSans.variable} font-sans antialiased`}
+        className={`${manrope.variable} ${sofiaSans.variable} ${tondu.variable} safe-area-x font-sans antialiased`}
       >
         {children}
       </body>

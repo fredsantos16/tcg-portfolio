@@ -1,0 +1,30 @@
+export type PrintingSearchHit = {
+  id: string;
+  oracleId: string | null;
+  name: string;
+  setCode: string;
+  setName: string;
+  imgUrl: string | null;
+};
+
+/** Resposta segura de `/api/printings/search` (nunca lança). */
+export async function fetchPrintingSearch(
+  query: string,
+): Promise<PrintingSearchHit[]> {
+  const q = query.trim();
+  if (q.length < 2) {
+    return [];
+  }
+  try {
+    const res = await fetch(
+      `/api/printings/search?q=${encodeURIComponent(q)}`,
+    );
+    if (!res.ok) {
+      return [];
+    }
+    const data = (await res.json()) as { results?: PrintingSearchHit[] };
+    return Array.isArray(data.results) ? data.results : [];
+  } catch {
+    return [];
+  }
+}

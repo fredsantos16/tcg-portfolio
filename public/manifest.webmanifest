@@ -1,11 +1,11 @@
 {
-  "name": "Riftbound Portfolio · SealedUp",
-  "short_name": "SealedUp",
-  "description": "Coleção privada Riftbound — valor, amigos e scan",
+  "name": "Coleção Riftbound · SealedUp",
+  "short_name": "Riftbound",
+  "description": "Coleção privada Riftbound — valor, amigos e scan (PT)",
   "start_url": "/collection",
   "display": "standalone",
-  "background_color": "#002d33",
-  "theme_color": "#002d33",
+  "background_color": "#fffbf3",
+  "theme_color": "#fffbf3",
   "lang": "pt-PT",
   "icons": [
     {

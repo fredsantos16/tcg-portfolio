@@ -1,7 +1,13 @@
-import { PortfolioChart } from "@/components/portfolio-chart";
-import { computePortfolioTotals, getPortfolioHistory } from "@/lib/portfolio";
+import type { Metadata } from "next";
+import { MissingProfileMessage } from "@/components/missing-profile-message";
+import { PortfolioOverview } from "@/components/portfolio-overview";
+import { getPortfolioValuation, getPortfolioHistory } from "@/lib/portfolio";
 import { getProfile } from "@/lib/profiles";
 import { createClient } from "@/lib/supabase/server";
+
+export const metadata: Metadata = {
+  title: "Valor · Riftbound | SealedUp",
+};
 
 export default async function PortfolioPage() {
   const supabase = await createClient();
@@ -14,32 +20,18 @@ export default async function PortfolioPage() {
 
   const profile = await getProfile(user.id);
   if (!profile) {
-    return null;
+    return <MissingProfileMessage />;
   }
 
-  const totals = await computePortfolioTotals(profile.id);
-  const history = await getPortfolioHistory(profile.id);
+  const [{ totals }, history] = await Promise.all([
+    getPortfolioValuation(profile.id),
+    getPortfolioHistory(profile.id),
+  ]);
 
   const points = history.map((row) => ({
     date: String(row.snapshotDate),
     totalEurTrend: Number(row.totalEurTrend),
   }));
 
-  return (
-    <div className="space-y-6">
-      <section className="card">
-        <p className="text-sm text-muted">Valor actual (EUR trend)</p>
-        <p className="text-4xl font-semibold tabular-nums">
-          €{totals.totalEurTrend.toFixed(2)}
-        </p>
-        <p className="mt-1 text-sm text-muted">
-          Low: €{totals.totalEurLow.toFixed(2)} · {totals.holdingsCount} linhas
-        </p>
-      </section>
-      <section>
-        <h2 className="mb-3 text-lg font-medium">Histórico</h2>
-        <PortfolioChart points={points} />
-      </section>
-    </div>
-  );
+  return <PortfolioOverview totals={totals} points={points} />;
 }

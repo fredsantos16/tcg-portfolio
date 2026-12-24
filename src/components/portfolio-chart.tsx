@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  CartesianGrid,
   Line,
   LineChart,
   ResponsiveContainer,
@@ -8,41 +9,70 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import type { PortfolioPoint } from "@/lib/collection-summary";
+import { formatChartDatePt, formatEurPt } from "@/lib/format";
 
 export function PortfolioChart({
   points,
 }: {
-  points: { date: string; totalEurTrend: number }[];
+  points: PortfolioPoint[];
 }) {
-  if (points.length === 0) {
-    return (
-      <p className="text-sm text-muted">
-        Sem histórico ainda — corre o sync de preços e adiciona cartas.
-      </p>
-    );
-  }
-
-  const data = [...points].reverse();
+  const axisStyle = { fill: "var(--chart-axis)", fontSize: 12 };
 
   return (
-    <div className="h-64 w-full rounded-2xl border border-border bg-surface/50 p-2">
+    <div className="h-64 w-full min-w-0 sm:h-72">
+      <p className="sr-only" id="portfolio-chart-desc">
+        Gráfico do valor estimado da coleção em euros ao longo do tempo.
+      </p>
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data}>
-          <XAxis dataKey="date" tick={{ fill: "#aeedd5", fontSize: 11 }} />
-          <YAxis tick={{ fill: "#aeedd5", fontSize: 11 }} width={50} />
+        <LineChart
+          data={points}
+          margin={{ top: 12, right: 16, left: 0, bottom: 0 }}
+          accessibilityLayer
+          aria-describedby="portfolio-chart-desc"
+        >
+          <CartesianGrid vertical={false} stroke="var(--border)" strokeOpacity={0.45} />
+          <XAxis
+            tickLine={false}
+            axisLine={false}
+            dataKey="date"
+            tick={axisStyle}
+            tickFormatter={(v: string) => formatChartDatePt(v)}
+          />
+          <YAxis
+            tickLine={false}
+            axisLine={false}
+            tick={axisStyle}
+            width={56}
+            tickFormatter={(v: number) =>
+              new Intl.NumberFormat("pt-PT", {
+                notation: "compact",
+                maximumFractionDigits: 1,
+              }).format(v)
+            }
+          />
           <Tooltip
+            labelFormatter={(label) => `Data: ${formatChartDatePt(String(label))}`}
+            formatter={(value) => [
+              formatEurPt(Number(value ?? 0)),
+              "Valor estimado",
+            ]}
             contentStyle={{
-              background: "#002d33",
-              border: "1px solid #036360",
-              color: "#fffbf3",
+              background: "var(--chart-tooltip-bg)",
+              border: "1px solid var(--chart-tooltip-border)",
+              color: "var(--chart-tooltip-fg)",
+              borderRadius: "12px",
             }}
+            itemStyle={{ color: "var(--chart-tooltip-fg)" }}
           />
           <Line
             type="monotone"
             dataKey="totalEurTrend"
-            stroke="#ff7748"
-            strokeWidth={2}
-            dot={false}
+            name="Valor estimado"
+            stroke="var(--chart-line)"
+            strokeWidth={3}
+            dot={points.length <= 14 ? { r: 4, fill: "var(--surface)", strokeWidth: 2 } : false}
+            isAnimationActive={false}
           />
         </LineChart>
       </ResponsiveContainer>

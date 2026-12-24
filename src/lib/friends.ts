@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
+import { summarizeCollection } from "@/lib/collection-summary";
 import {
   collectionEntries,
   friendships,
@@ -55,18 +56,14 @@ export async function getFriendCollection(viewerId: string, friendId: string) {
   const printingIds = holdings.map((h) => h.printingId);
   const prices = await getLatestPricesForPrintings(printingIds);
 
-  let totalTrend = 0;
   const entries = holdings.map((row) => {
     const price = pickPrice(prices, row.printingId, row.finish);
-    if (price.eurTrend != null) {
-      totalTrend += price.eurTrend * row.quantity;
-    }
     return { ...row, eurTrend: price.eurTrend };
   });
 
   return {
     friend: friendProfile,
     entries,
-    totalEurTrend: Math.round(totalTrend * 100) / 100,
+    totals: summarizeCollection(entries),
   };
 }

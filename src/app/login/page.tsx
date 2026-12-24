@@ -1,24 +1,34 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { AuthForm } from "@/components/auth-form";
-import { BrandLogo } from "@/components/brand-logo";
-import { SiteFooter } from "@/components/site-footer";
+import { AuthMarketingPanel } from "@/components/auth-marketing-panel";
+import { AuthPageShell } from "@/components/auth-page-shell";
+import { AuthQueryAlert } from "@/components/auth-query-alert";
 
-export default function LoginPage() {
+export const metadata: Metadata = {
+  title: "Entrar · Riftbound | SealedUp",
+};
+
+type Props = { searchParams: Promise<{ error?: string }> };
+
+export default async function LoginPage({ searchParams }: Props) {
+  const { error } = await searchParams;
+
   return (
-    <div className="flex min-h-dvh flex-col bg-background text-foreground">
-      <div className="flex flex-1 flex-col justify-center px-4 py-10">
-        <div className="mb-8 flex justify-center">
-          <BrandLogo className="h-10 w-auto" priority />
+    <AuthPageShell>
+      <AuthMarketingPanel />
+      <div className="flex flex-col justify-center bg-background px-5 py-8 safe-area-top md:px-10 md:py-12">
+        <div className="mx-auto w-full max-w-md space-y-4">
+          <AuthQueryAlert errorCode={error} />
+          <AuthForm mode="login" />
+          <p className="text-center text-sm text-muted">
+            Novo?{" "}
+            <Link href="/register" className="link-brand">
+              Registo com convite
+            </Link>
+          </p>
         </div>
-        <AuthForm mode="login" />
-        <p className="mx-auto mt-4 max-w-md text-center text-sm text-muted">
-          Novo?{" "}
-          <Link href="/register" className="link-brand">
-            Registo com convite
-          </Link>
-        </p>
       </div>
-      <SiteFooter />
-    </div>
+    </AuthPageShell>
   );
 }

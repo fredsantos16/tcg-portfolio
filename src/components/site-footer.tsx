@@ -1,8 +1,18 @@
 export function SiteFooter() {
   return (
-    <footer className="border-t border-border bg-background px-4 py-6 text-center text-xs text-muted">
+    <footer className="footer-above-tabs app-container flex flex-wrap items-center justify-center gap-x-4 gap-y-2 py-5 text-center text-xs leading-relaxed text-muted md:justify-between">
       <p>
-        Dados de cartas e preços via{" "}
+        <a
+          href="https://sealedup.pt"
+          className="link-brand"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Loja SealedUp
+        </a>
+      </p>
+      <p className="overflow-safe">
+        Dados via{" "}
         <a
           href="https://rifthunt.com"
           className="link-brand"
@@ -10,9 +20,8 @@ export function SiteFooter() {
           rel="noreferrer"
         >
           RiftHunt
-        </a>{" "}
-        (bulk API). Preços EUR Cardmarket em cache local — não é afiliação oficial
-        Riot.
+        </a>
+        {" · "}Preços Cardmarket em EUR · Sem afiliação à Riot Games
       </p>
     </footer>
   );

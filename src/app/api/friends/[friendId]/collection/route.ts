@@ -8,6 +8,7 @@ import {
   profiles,
 } from "@/db/schema";
 import { getLatestPricesForPrintings, pickPrice } from "@/lib/pricing";
+import { API_ERROR_PT } from "@/lib/api-messages-pt";
 import { getProfile } from "@/lib/profiles";
 import { createClient } from "@/lib/supabase/server";
 
@@ -20,12 +21,12 @@ export async function GET(_request: Request, { params }: Params) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: API_ERROR_PT.unauthorized }, { status: 401 });
   }
 
   const profile = await getProfile(user.id);
   if (!profile) {
-    return NextResponse.json({ error: "Profile missing" }, { status: 403 });
+    return NextResponse.json({ error: API_ERROR_PT.profileMissing }, { status: 403 });
   }
 
   const db = getDb();
@@ -42,7 +43,7 @@ export async function GET(_request: Request, { params }: Params) {
     .limit(1);
 
   if (!link) {
-    return NextResponse.json({ error: "Not friends" }, { status: 403 });
+    return NextResponse.json({ error: API_ERROR_PT.notFriends }, { status: 403 });
   }
 
   const [friendProfile] = await db
@@ -55,7 +56,7 @@ export async function GET(_request: Request, { params }: Params) {
     .limit(1);
 
   if (!friendProfile) {
-    return NextResponse.json({ error: "Friend not found" }, { status: 404 });
+    return NextResponse.json({ error: API_ERROR_PT.friendNotFound }, { status: 404 });
   }
 
   const holdings = await db

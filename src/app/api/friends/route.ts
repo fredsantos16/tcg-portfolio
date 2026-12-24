@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { friendships, profiles } from "@/db/schema";
+import { API_ERROR_PT } from "@/lib/api-messages-pt";
 import { getProfile } from "@/lib/profiles";
 import { createClient } from "@/lib/supabase/server";
 
@@ -12,12 +13,12 @@ export async function GET() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: API_ERROR_PT.unauthorized }, { status: 401 });
   }
 
   const profile = await getProfile(user.id);
   if (!profile) {
-    return NextResponse.json({ error: "Profile missing" }, { status: 403 });
+    return NextResponse.json({ error: API_ERROR_PT.profileMissing }, { status: 403 });
   }
 
   const db = getDb();
@@ -50,24 +51,24 @@ export async function POST(request: Request) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: API_ERROR_PT.unauthorized }, { status: 401 });
   }
 
   const profile = await getProfile(user.id);
   if (!profile) {
-    return NextResponse.json({ error: "Profile missing" }, { status: 403 });
+    return NextResponse.json({ error: API_ERROR_PT.profileMissing }, { status: 403 });
   }
 
   let json: unknown;
   try {
     json = await request.json();
   } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+    return NextResponse.json({ error: API_ERROR_PT.invalidJson }, { status: 400 });
   }
 
   const parsed = postSchema.safeParse(json);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+    return NextResponse.json({ error: API_ERROR_PT.invalidRequest }, { status: 400 });
   }
 
   const code = parsed.data.friendCode.trim().toUpperCase();
@@ -79,10 +80,10 @@ export async function POST(request: Request) {
     .limit(1);
 
   if (!friend) {
-    return NextResponse.json({ error: "Friend code not found" }, { status: 404 });
+    return NextResponse.json({ error: API_ERROR_PT.friendCodeNotFound }, { status: 404 });
   }
   if (friend.id === profile.id) {
-    return NextResponse.json({ error: "Cannot add yourself" }, { status: 400 });
+    return NextResponse.json({ error: API_ERROR_PT.cannotAddSelf }, { status: 400 });
   }
 
   const existing = await db

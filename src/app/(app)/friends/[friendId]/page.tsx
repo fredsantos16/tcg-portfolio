@@ -1,6 +1,10 @@
 import Image from "next/image";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { isUuid } from "@/lib/uuid";
+import { PageHeader } from "@/components/page-header";
 import { getFriendCollection } from "@/lib/friends";
+import { formatEurPt } from "@/lib/format";
 import { getProfile } from "@/lib/profiles";
 import { createClient } from "@/lib/supabase/server";
 
@@ -8,6 +12,9 @@ type Params = { params: Promise<{ friendId: string }> };
 
 export default async function FriendCollectionPage({ params }: Params) {
   const { friendId } = await params;
+  if (!isUuid(friendId)) {
+    notFound();
+  }
   const supabase = await createClient();
   const {
     data: { user },
@@ -26,39 +33,71 @@ export default async function FriendCollectionPage({ params }: Params) {
     notFound();
   }
 
+  const displayName = data.friend.displayName ?? "amigo";
+  const { cardCount, pricedCount, totalEurTrend } = data.totals;
+
   return (
-    <div className="space-y-4">
-      <h1 className="text-xl font-semibold">
-        Coleção de {data.friend.displayName ?? "amigo"}
-      </h1>
-      <p className="text-sm text-muted">
-        Valor trend: €{data.totalEurTrend.toFixed(2)} (só leitura)
+    <div className="min-w-0 space-y-6">
+      <PageHeader
+        title={`Coleção de ${displayName}`}
+        subtitle="Só leitura — vês o que este amigo partilhou contigo."
+      />
+      <section className="summary-teal-band">
+        <p className="summary-label font-display">Valor estimado</p>
+        <p className="font-hero mt-1">
+          {!cardCount
+            ? "Coleção vazia"
+            : pricedCount
+              ? formatEurPt(totalEurTrend)
+              : "Preços indisponíveis"}
+        </p>
+        {pricedCount > 0 && pricedCount < cardCount && (
+          <p className="summary-label mt-1">
+            {pricedCount} de {cardCount} com preço
+          </p>
+        )}
+      </section>
+      <p>
+        <Link href="/friends" className="link-brand text-sm">
+          ← Voltar aos amigos
+        </Link>
       </p>
-      <ul className="space-y-2">
-        {data.entries.map((row) => (
-          <li
-            key={`${row.printingId}-${row.finish}`}
-            className="flex items-center gap-3 rounded-xl border border-border p-3"
-          >
-            {row.imgUrl ? (
-              <Image
-                src={row.imgUrl}
-                alt=""
-                width={40}
-                height={56}
-                className="h-14 w-10 rounded object-cover"
-                unoptimized
-              />
-            ) : null}
-            <div>
-              <p className="font-medium">{row.name}</p>
-              <p className="text-xs text-muted">
-                {row.setCode} · {row.finish} × {row.quantity}
-              </p>
-            </div>
-          </li>
-        ))}
-      </ul>
+      {data.entries.length === 0 ? (
+        <div className="empty-state-brand px-5 py-8 text-center">
+          <p className="font-display text-brand-teal">Ainda sem cartas</p>
+          <p className="mt-2 text-sm text-muted">
+            Este amigo ainda não adicionou cartas à coleção partilhada.
+          </p>
+        </div>
+      ) : (
+        <ul className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {data.entries.map((row) => (
+            <li
+              key={`${row.printingId}-${row.finish}`}
+              className="card flex min-w-0 gap-3 p-3"
+            >
+              {row.imgUrl ? (
+                <Image
+                  src={row.imgUrl}
+                  alt=""
+                  width={48}
+                  height={68}
+                  className="h-[68px] w-12 shrink-0 rounded-md object-cover shadow-sm"
+                  unoptimized
+                />
+              ) : (
+                <div className="h-[68px] w-12 shrink-0 rounded-md bg-surface-elevated" />
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="line-clamp-2 text-sm font-semibold leading-snug">{row.name}</p>
+                <p className="text-xs text-muted">
+                  {row.setCode} · {row.finish} × {row.quantity}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

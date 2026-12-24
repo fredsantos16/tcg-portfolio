@@ -8,18 +8,40 @@
   --brand-amber: #ffb000;
   --brand-off-white: #fffbf3;
 
-  --background: var(--brand-dark-teal);
-  --foreground: var(--brand-off-white);
-  --muted-foreground: color-mix(in srgb, var(--brand-aquamarine) 72%, var(--brand-off-white));
-  --border: color-mix(in srgb, var(--brand-teal) 65%, var(--brand-dark-teal));
-  --surface: color-mix(in srgb, var(--brand-teal) 22%, var(--brand-dark-teal));
-  --surface-elevated: color-mix(in srgb, var(--brand-teal) 32%, var(--brand-dark-teal));
+  /* Esquema creme (workspace — alinhado com sealedup.pt) */
+  --background: var(--brand-off-white);
+  --foreground: var(--brand-dark-teal);
+  --muted-foreground: color-mix(in srgb, var(--brand-teal) 55%, var(--brand-dark-teal));
+  --border: color-mix(in srgb, var(--brand-teal) 42%, var(--brand-off-white));
+  --input-border: color-mix(in srgb, var(--brand-teal) 64%, var(--brand-off-white));
+  --surface: #ffffff;
+  --surface-elevated: color-mix(in srgb, var(--brand-teal) 6%, var(--brand-off-white));
+  --header-bg: var(--brand-off-white);
+  --nav-hover: color-mix(in srgb, var(--brand-aquamarine) 45%, var(--brand-off-white));
+  --link: var(--brand-teal);
+
   --primary: var(--brand-tangerine);
-  --primary-hover: color-mix(in srgb, var(--brand-tangerine) 85%, white);
-  --link: var(--brand-aquamarine);
-  --nav-hover: color-mix(in srgb, var(--brand-teal) 45%, var(--brand-dark-teal));
-  --success: var(--brand-aquamarine);
-  --danger: #f87171;
+  --primary-foreground: var(--brand-dark-teal);
+  --primary-hover: color-mix(in srgb, var(--brand-tangerine) 88%, var(--brand-dark-teal));
+  --cta-mint: var(--brand-aquamarine);
+  --cta-mint-foreground: var(--brand-dark-teal);
+
+  --on-teal-bg: var(--brand-teal);
+  --on-teal-fg: var(--brand-off-white);
+  --on-teal-muted: color-mix(in srgb, var(--brand-aquamarine) 85%, var(--brand-off-white));
+
+  --success: color-mix(in srgb, var(--brand-teal) 70%, #0d9488);
+  --danger: #c2410c;
+
+  --focus-ring: var(--brand-teal);
+  --chart-axis: var(--brand-teal);
+  --chart-line: var(--brand-teal);
+  --chart-tooltip-bg: var(--brand-dark-teal);
+  --chart-tooltip-border: var(--brand-teal);
+  --chart-tooltip-fg: var(--brand-off-white);
+
+  --app-max-width: 72rem;
+  --radius-card: 1.125rem;
 }
 
 @theme inline {
@@ -30,6 +52,7 @@
   --color-surface: var(--surface);
   --color-surface-elevated: var(--surface-elevated);
   --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
   --color-primary-hover: var(--primary-hover);
   --color-link: var(--link);
   --color-nav-hover: var(--nav-hover);
@@ -41,49 +64,244 @@
   --color-brand-aquamarine: var(--brand-aquamarine);
   --color-brand-amber: var(--brand-amber);
   --color-brand-off-white: var(--brand-off-white);
+  --color-header-bg: var(--header-bg);
   --font-sans: var(--font-manrope);
   --font-display: var(--font-sofia);
+  --font-hero: var(--font-tondu);
+}
+
+html {
+  overflow-x: clip;
+  scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-manrope), system-ui, sans-serif;
+  overflow-x: clip;
+  min-width: 0;
 }
 
-.font-display {
-  font-family: var(--font-sofia), system-ui, sans-serif;
-  font-weight: 700;
+/* A tipografia herda a cor da superfície, inclusive nas faixas escuras. */
+@layer components {
+  .font-hero,
+  .page-title {
+    font-family: var(--font-tondu), var(--font-sofia), system-ui, sans-serif;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0;
+    font-size: clamp(1.5rem, 4vw, 2rem);
+    line-height: 1.12;
+    overflow-wrap: anywhere;
+  }
+
+  .font-display {
+    font-family: var(--font-sofia), system-ui, sans-serif;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: -0.025em;
+    font-size: 1.0625rem;
+  }
+}
+
+.app-container {
+  width: 100%;
+  max-width: var(--app-max-width);
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
+
+.summary-teal-band {
+  --focus-ring: var(--brand-off-white);
+  background: linear-gradient(
+    120deg,
+    var(--brand-dark-teal) 0%,
+    var(--brand-teal) 100%
+  );
+  color: var(--on-teal-fg);
+  border-radius: var(--radius-card);
+  padding: clamp(1.25rem, 3vw, 1.75rem);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--brand-dark-teal) 8%, transparent);
+}
+
+.summary-teal-band .summary-label {
+  color: var(--on-teal-muted);
+  font-size: 0.8125rem;
+}
+
+.auth-hero-panel {
+  background: linear-gradient(
+    165deg,
+    var(--brand-dark-teal) 0%,
+    var(--brand-teal) 55%,
+    color-mix(in srgb, var(--brand-teal) 80%, var(--brand-aquamarine)) 100%
+  );
+  color: var(--on-teal-fg);
+}
+
+.auth-tagline-line {
+  font-family: var(--font-tondu), var(--font-sofia), system-ui, sans-serif;
+  font-size: clamp(1.75rem, 6vw, 2.75rem);
+  line-height: 1.05;
   text-transform: uppercase;
-  letter-spacing: -0.025em;
+  letter-spacing: 0;
+}
+
+.empty-state-brand {
+  background: var(--surface-elevated);
+  border-radius: var(--radius-card);
+}
+
+.safe-area-top {
+  padding-top: env(safe-area-inset-top);
+}
+
+.safe-area-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.safe-area-x {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+.main-with-mobile-nav {
+  padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 768px) {
+  .main-with-mobile-nav {
+    padding-bottom: 2rem;
+  }
+}
+
+@media (max-width: 767px) {
+  .main-with-mobile-nav {
+    padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
+  }
+
+  .footer-above-tabs {
+    margin-bottom: calc(4rem + env(safe-area-inset-bottom));
+  }
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  z-index: 50;
+  padding: 0.5rem 1rem;
+  border-radius: 9999px;
+  background: var(--cta-mint);
+  color: var(--cta-mint-foreground);
+  font-weight: 600;
+}
+
+.skip-link:focus {
+  left: 0.5rem;
+  top: 0.5rem;
+  outline: 2px solid var(--brand-dark-teal);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 @layer components {
   .card {
-    @apply rounded-2xl border border-border bg-surface/80 p-4;
+    @apply rounded-2xl bg-surface p-4 shadow-sm ring-1 ring-brand-teal/10;
   }
 
   .card-muted {
-    @apply rounded-2xl border border-border bg-surface/50;
+    @apply rounded-2xl border border-border bg-surface-elevated/80;
+  }
+
+  .field-label {
+    @apply text-sm font-semibold text-foreground;
   }
 
   .input-field {
-    @apply rounded-xl border border-border bg-background px-3 py-2 text-foreground outline-none focus:border-brand-aquamarine focus:ring-1 focus:ring-brand-aquamarine/40;
+    @apply min-h-11 rounded-xl border bg-surface px-3 py-2.5 text-base text-foreground outline-none placeholder:text-muted/85 focus:border-brand-teal focus:ring-2 focus:ring-brand-teal/35;
+    border-color: var(--input-border);
   }
 
   .btn-primary {
-    @apply rounded-xl bg-primary px-4 py-2 font-semibold text-brand-off-white transition-colors hover:bg-primary-hover disabled:opacity-60;
+    @apply min-h-11 rounded-full bg-primary px-5 py-3 font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-surface-elevated disabled:text-muted;
+    font-family: var(--font-sofia), system-ui, sans-serif;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: -0.025em;
+    font-size: 0.875rem;
+  }
+
+  .btn-mint {
+    @apply min-h-11 rounded-full px-5 py-3 font-semibold transition-colors disabled:opacity-60;
+    background: var(--cta-mint);
+    color: var(--cta-mint-foreground);
+    font-family: var(--font-sofia), system-ui, sans-serif;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: -0.025em;
+    font-size: 0.8125rem;
+  }
+
+  .btn-mint:hover {
+    background: color-mix(in srgb, var(--cta-mint) 88%, var(--brand-dark-teal));
   }
 
   .btn-ghost {
-    @apply rounded-full px-3 py-1 text-muted transition-colors hover:bg-nav-hover hover:text-foreground;
+    @apply rounded-full px-3 py-1.5 text-muted transition-colors hover:bg-nav-hover hover:text-foreground;
   }
 
   .nav-pill {
-    @apply rounded-full px-3 py-1 text-muted transition-colors hover:bg-nav-hover hover:text-foreground;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-3 py-1.5 text-sm text-muted transition-colors hover:bg-nav-hover hover:text-foreground;
+  }
+
+  .nav-pill-active {
+    @apply bg-brand-aquamarine/50 font-semibold text-brand-dark-teal ring-1 ring-brand-teal/25;
+  }
+
+  .finish-pill-active {
+    @apply bg-brand-dark-teal font-semibold text-brand-off-white hover:bg-brand-teal hover:text-brand-off-white;
   }
 
   .link-brand {
-    @apply text-link underline-offset-2 hover:underline;
+    @apply font-semibold text-link underline decoration-brand-teal/70 underline-offset-2;
+  }
+
+  .overflow-safe {
+    @apply min-w-0 max-w-full break-words;
+  }
+
+  .search-result-selected {
+    @apply border-2 border-brand-teal bg-brand-aquamarine/35 font-semibold ring-0;
+  }
+
+  .btn-primary:focus-visible,
+  .btn-mint:focus-visible,
+  .btn-ghost:focus-visible,
+  .nav-pill:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  .upload-zone {
+    @apply flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border bg-surface-elevated/50 px-4 py-8 text-center text-sm text-muted transition-colors hover:border-brand-teal/40 hover:bg-surface;
+  }
+
+  .upload-zone:focus-within {
+    border-color: var(--focus-ring);
+    outline: 2px solid color-mix(in srgb, var(--focus-ring) 35%, transparent);
+    outline-offset: 2px;
   }
 }
