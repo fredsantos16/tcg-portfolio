@@ -22,6 +22,12 @@ const MAX_UPSCALE = 5;
 /** Margem branca à volta do texto — o Tesseract lê pior junto às bordas. */
 const OCR_PADDING = 16;
 const EMPTY_CHECK_WIDTH = 100;
+/** Faixa (fração da altura) da caixa de texto clara numa carta ao alto. */
+const ORIENTATION_TEXT_BOX_BAND: [number, number] = [0.66, 0.9];
+const ORIENTATION_CONTRAST_RATIO = 1.25;
+/** Limites do pedido à API (`/api/scan/session`). */
+const MAX_NAME_TEXTS = 4;
+const MAX_NUMBER_TEXTS = 6;
 
 const NAME_WHITELIST =
   "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz',-.! ";
@@ -153,9 +159,95 @@ async function recognizeLine(
   return (data.text ?? "").replace(/\s+/g, " ").trim();
 }
 
+type Orientation = "upright" | "flipped";
+
+function rotate180(card: HTMLCanvasElement): HTMLCanvasElement {
+  const { canvas, ctx } = create2d(card.width, card.height);
+  ctx.translate(card.width, card.height);
+  ctx.rotate(Math.PI);
+  ctx.drawImage(card, 0, 0);
+  return canvas;
+}
+
+/** Média da «brancura» de uma faixa horizontal (fração da altura). */
+function bandWhiteness(pixels: RgbaPixels, y0: number, y1: number): number {
+  const white = toWhiteness(pixels);
+  const from = Math.round(y0 * pixels.height) * pixels.width;
+  const to = Math.round(y1 * pixels.height) * pixels.width;
+  let sum = 0;
+  for (let i = from; i < to; i++) {
+    sum += white[i];
+  }
+  return sum / Math.max(1, to - from);
+}
+
 /**
- * Lê uma carta já recortada (Mesa / câmara) ou uma foto de uma carta
- * (ficheiros): OCR separado da faixa do nome e do número de coleção.
+ * A carta rectificada pode estar de pernas para o ar. A caixa de texto clara
+ * fica na metade de baixo de uma carta ao alto e a arte na de cima; se a
+ * diferença não for clara (full-art), tenta as duas orientações.
+ */
+function likelyOrientations(card: HTMLCanvasElement): Orientation[] {
+  const w = EMPTY_CHECK_WIDTH;
+  const h = Math.round((card.height / card.width) * w);
+  const { ctx } = create2d(w, h);
+  ctx.drawImage(card, 0, 0, w, h);
+  const pixels = ctx.getImageData(0, 0, w, h);
+  const lower = bandWhiteness(pixels, ORIENTATION_TEXT_BOX_BAND[0], ORIENTATION_TEXT_BOX_BAND[1]);
+  const upper = bandWhiteness(pixels, 1 - ORIENTATION_TEXT_BOX_BAND[1], 1 - ORIENTATION_TEXT_BOX_BAND[0]);
+  if (lower > upper * ORIENTATION_CONTRAST_RATIO) {
+    return ["upright"];
+  }
+  if (upper > lower * ORIENTATION_CONTRAST_RATIO) {
+    return ["flipped"];
+  }
+  return ["upright", "flipped"];
+}
+
+async function readCollectorNumber(
+  worker: Worker,
+  card: HTMLCanvasElement,
+  psm: PSM,
+  quick: boolean,
+): Promise<{ texts: string[]; found: boolean }> {
+  const regions = quick ? COLLECTOR_NUMBER_REGIONS.slice(0, 1) : COLLECTOR_NUMBER_REGIONS;
+  const channels = quick ? CHANNELS.slice(0, 1) : CHANNELS;
+  const texts: string[] = [];
+  for (const region of regions) {
+    for (const channel of channels) {
+      const text = await recognizeLine(
+        worker,
+        prepareRegion(card, region, NUMBER_REGION_TARGET_HEIGHT, channel),
+        { psm, whitelist: NUMBER_WHITELIST },
+      );
+      if (text) {
+        texts.push(text.slice(0, 80));
+      }
+      if (parseCollectorNumber(text)) {
+        return { texts, found: true };
+      }
+    }
+  }
+  return { texts, found: false };
+}
+
+async function readNameBanner(worker: Worker, card: HTMLCanvasElement, psm: PSM): Promise<string[]> {
+  const texts: string[] = [];
+  for (const channel of CHANNELS) {
+    const text = await recognizeLine(
+      worker,
+      prepareRegion(card, NAME_BANNER_REGION, NAME_REGION_TARGET_HEIGHT, channel),
+      { psm, whitelist: NAME_WHITELIST },
+    );
+    if (countLetters(text) >= 2) {
+      texts.push(text.slice(0, 200));
+    }
+  }
+  return texts;
+}
+
+/**
+ * Lê uma carta já recortada (rectificada pela deteção, ou recorte simples):
+ * OCR separado da faixa do nome e do número de coleção, na orientação certa.
  */
 export async function readCardFromFile(file: Blob): Promise<ScanOcrReading> {
   const [tesseract, worker, img] = await Promise.all([
@@ -163,48 +255,39 @@ export async function readCardFromFile(file: Blob): Promise<ScanOcrReading> {
     getOcrWorker(),
     loadImage(file),
   ]);
-  const card = toCardCanvas(img);
-  const empty = looksEmpty(card);
+  const upright = toCardCanvas(img);
+  const empty = looksEmpty(upright);
+  const orientations: Orientation[] = empty ? ["upright"] : likelyOrientations(upright);
+  const cards = orientations.map((o) => (o === "upright" ? upright : rotate180(upright)));
+
   // Célula aparentemente vazia: uma só leitura rápida do número para confirmar,
   // em vez de todas as tentativas (o OCR é a parte lenta no telemóvel).
-  const numberRegions = empty ? COLLECTOR_NUMBER_REGIONS.slice(0, 1) : COLLECTOR_NUMBER_REGIONS;
-  const numberChannels = empty ? CHANNELS.slice(0, 1) : CHANNELS;
-
   const numberTexts: string[] = [];
-  numberSearch: for (const region of numberRegions) {
-    for (const channel of numberChannels) {
-      const text = await recognizeLine(
-        worker,
-        prepareRegion(card, region, NUMBER_REGION_TARGET_HEIGHT, channel),
-        { psm: tesseract.PSM.SINGLE_LINE, whitelist: NUMBER_WHITELIST },
-      );
-      if (text) {
-        numberTexts.push(text.slice(0, 80));
-      }
-      if (parseCollectorNumber(text)) {
-        break numberSearch;
-      }
+  let readable = cards;
+  for (const card of cards) {
+    const result = await readCollectorNumber(worker, card, tesseract.PSM.SINGLE_LINE, empty);
+    numberTexts.push(...result.texts);
+    if (result.found) {
+      readable = [card];
+      break;
     }
   }
 
   const numberFound = numberTexts.some((t) => parseCollectorNumber(t));
   if (empty && !numberFound) {
-    return { nameTexts: [], numberTexts, looksEmpty: true };
+    return { nameTexts: [], numberTexts: numberTexts.slice(0, MAX_NUMBER_TEXTS), looksEmpty: true };
   }
 
   // O nome só é decisivo no servidor (contra o catálogo), por isso envia todas
   // as leituras com texto suficiente.
   const nameTexts: string[] = [];
-  for (const channel of CHANNELS) {
-    const text = await recognizeLine(
-      worker,
-      prepareRegion(card, NAME_BANNER_REGION, NAME_REGION_TARGET_HEIGHT, channel),
-      { psm: tesseract.PSM.SINGLE_BLOCK, whitelist: NAME_WHITELIST },
-    );
-    if (countLetters(text) >= 2) {
-      nameTexts.push(text.slice(0, 200));
-    }
+  for (const card of readable) {
+    nameTexts.push(...(await readNameBanner(worker, card, tesseract.PSM.SINGLE_BLOCK)));
   }
 
-  return { nameTexts, numberTexts, looksEmpty: empty };
+  return {
+    nameTexts: nameTexts.slice(0, MAX_NAME_TEXTS),
+    numberTexts: numberTexts.slice(0, MAX_NUMBER_TEXTS),
+    looksEmpty: empty,
+  };
 }

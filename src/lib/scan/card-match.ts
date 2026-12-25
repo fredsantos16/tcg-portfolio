@@ -72,16 +72,49 @@ export type CatalogIndex = {
   byRiftboundId: Map<string, CatalogCard>;
   names: IndexedName[];
   setCodes: Set<string>;
+  /**
+   * Set «dono» de cada total impresso (p.ex. 167 → RAD): as promos reutilizam
+   * o número/total do set original (`opp-083-167` ≡ `rad-083-167`).
+   */
+  homeSetByTotal: Map<string, string>;
 };
 
-const BASE_PRINTING_ID = /^[a-z]+-\d{3}-\d{3}$/;
+const BASE_PRINTING_ID = /^([a-z]+)-(\d{3})-(\d{3})$/;
 
-function printingPreference(card: CatalogCard): number {
+/** Para cada total, o set com mais impressões base com esse total. */
+function computeHomeSets(cards: CatalogCard[]): Map<string, string> {
+  const counts = new Map<string, Map<string, number>>();
+  for (const card of cards) {
+    const m = BASE_PRINTING_ID.exec(card.riftboundId.toLowerCase());
+    if (!m) {
+      continue;
+    }
+    const bySet = counts.get(m[3]) ?? new Map<string, number>();
+    bySet.set(m[1], (bySet.get(m[1]) ?? 0) + 1);
+    counts.set(m[3], bySet);
+  }
+  const home = new Map<string, string>();
+  for (const [total, bySet] of counts) {
+    const [best] = [...bySet.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    home.set(total, best[0]);
+  }
+  return home;
+}
+
+function isHomePrinting(homeSetByTotal: Map<string, string>, card: CatalogCard): boolean {
+  const m = BASE_PRINTING_ID.exec(card.riftboundId.toLowerCase());
+  return m !== null && homeSetByTotal.get(m[3]) === m[1];
+}
+
+function printingPreference(homeSetByTotal: Map<string, string>, card: CatalogCard): number {
   let score = 0;
   if (stripVariantSuffix(card.name) === card.name) {
+    score += 4;
+  }
+  if (BASE_PRINTING_ID.test(card.riftboundId.toLowerCase())) {
     score += 2;
   }
-  if (BASE_PRINTING_ID.test(card.riftboundId)) {
+  if (isHomePrinting(homeSetByTotal, card)) {
     score += 1;
   }
   return score;
@@ -104,16 +137,17 @@ export function buildCatalogIndex(cards: CatalogCard[]): CatalogIndex {
     byName.set(normalized, list);
   }
 
+  const homeSetByTotal = computeHomeSets(cards);
   const names: IndexedName[] = [...byName.entries()].map(([normalized, list]) => ({
     normalized,
     cards: [...list].sort(
       (a, b) =>
-        printingPreference(b) - printingPreference(a) ||
+        printingPreference(homeSetByTotal, b) - printingPreference(homeSetByTotal, a) ||
         a.riftboundId.localeCompare(b.riftboundId),
     ),
   }));
 
-  return { cards, byRiftboundId, names, setCodes };
+  return { cards, byRiftboundId, names, setCodes, homeSetByTotal };
 }
 
 const NONE: CardMatch = {
@@ -207,8 +241,10 @@ export function matchByCollectorNumber(
         score:
           (parsed.setCode ? similarityRatio(parsed.setCode, c.setCode.toUpperCase()) : 0) +
           (nameScore(c) ?? 0),
+        home: isHomePrinting(index.homeSetByTotal, c),
       }))
-      .sort((a, b) => b.score - a.score);
+      // Empate (mesma carta no set original e numa promo): fica o set original.
+      .sort((a, b) => b.score - a.score || Number(b.home) - Number(a.home));
     card = ranked[0].card;
     confidence = ranked[0].score - (ranked[1]?.score ?? 0) >= 0.2 ? 0.88 : 0.75;
   }
