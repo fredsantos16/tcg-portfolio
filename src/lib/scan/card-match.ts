@@ -1,0 +1,341 @@
+import {
+  type ParsedCollectorNumber,
+  parseCollectorNumber,
+  riftboundIdSuffix,
+  toRiftboundId,
+} from "@/lib/scan/collector-number";
+import {
+  countLetters,
+  nameSimilarity,
+  normalizeCardName,
+  similarityRatio,
+  stripVariantSuffix,
+} from "@/lib/scan/fuzzy-name";
+
+/** Semelhança mínima para aceitar automaticamente um nome lido. */
+export const NAME_ACCEPT_THRESHOLD = 0.85;
+/** Semelhança mínima para propor um nome (o utilizador confirma). */
+export const NAME_SUGGEST_THRESHOLD = 0.7;
+/** Diferença mínima para o 2.º nome mais parecido; abaixo disto é ambíguo. */
+export const NAME_AMBIGUITY_MARGIN = 0.04;
+/** Letras mínimas no texto OCR para tentar comparar nomes. */
+export const MIN_NAME_LETTERS = 4;
+/** Confiança mínima para aceitar automaticamente pelo número de coleção. */
+export const NUMBER_ACCEPT_THRESHOLD = 0.85;
+/** Abaixo disto o nome lido contradiz a carta encontrada pelo número. */
+const NAME_CONTRADICTION_THRESHOLD = 0.5;
+
+export type CatalogCard = {
+  id: string;
+  name: string;
+  riftboundId: string;
+  setCode: string;
+  imgUrl: string | null;
+};
+
+export type ScanOcrReading = {
+  /** Leituras da faixa do nome (uma por pré-processamento tentado). */
+  nameTexts: string[];
+  /** Leituras da zona do número de coleção. */
+  numberTexts: string[];
+  /** A célula parece não ter carta (pouco detalhe na imagem). */
+  looksEmpty: boolean;
+};
+
+/**
+ * - `number`: identificada pelo número de coleção (impressão exacta);
+ * - `name`: nome reconhecido com confiança (a impressão pode precisar de revisão);
+ * - `uncertain`: há uma sugestão, mas o utilizador tem de confirmar;
+ * - `none`: há carta mas não foi reconhecida;
+ * - `empty`: célula sem carta.
+ */
+export type CardMatchKind = "number" | "name" | "uncertain" | "none" | "empty";
+
+export type CardMatch = {
+  kind: CardMatchKind;
+  card: CatalogCard | null;
+  /** 0–1. */
+  confidence: number;
+  /** Em que leitura se baseia a sugestão. */
+  basis: "number" | "name" | null;
+  /** Outras impressões com o mesmo nome (para avisar que convém rever). */
+  otherPrintings: number;
+};
+
+type IndexedName = {
+  normalized: string;
+  cards: CatalogCard[];
+};
+
+export type CatalogIndex = {
+  cards: CatalogCard[];
+  byRiftboundId: Map<string, CatalogCard>;
+  names: IndexedName[];
+  setCodes: Set<string>;
+};
+
+const BASE_PRINTING_ID = /^[a-z]+-\d{3}-\d{3}$/;
+
+function printingPreference(card: CatalogCard): number {
+  let score = 0;
+  if (stripVariantSuffix(card.name) === card.name) {
+    score += 2;
+  }
+  if (BASE_PRINTING_ID.test(card.riftboundId)) {
+    score += 1;
+  }
+  return score;
+}
+
+export function buildCatalogIndex(cards: CatalogCard[]): CatalogIndex {
+  const byRiftboundId = new Map<string, CatalogCard>();
+  const byName = new Map<string, CatalogCard[]>();
+  const setCodes = new Set<string>();
+
+  for (const card of cards) {
+    byRiftboundId.set(card.riftboundId.toLowerCase(), card);
+    setCodes.add(card.setCode.toUpperCase());
+    const normalized = normalizeCardName(stripVariantSuffix(card.name));
+    if (!normalized) {
+      continue;
+    }
+    const list = byName.get(normalized) ?? [];
+    list.push(card);
+    byName.set(normalized, list);
+  }
+
+  const names: IndexedName[] = [...byName.entries()].map(([normalized, list]) => ({
+    normalized,
+    cards: [...list].sort(
+      (a, b) =>
+        printingPreference(b) - printingPreference(a) ||
+        a.riftboundId.localeCompare(b.riftboundId),
+    ),
+  }));
+
+  return { cards, byRiftboundId, names, setCodes };
+}
+
+const NONE: CardMatch = {
+  kind: "none",
+  card: null,
+  confidence: 0,
+  basis: null,
+  otherPrintings: 0,
+};
+
+type NameResult = {
+  entry: IndexedName;
+  score: number;
+  ambiguous: boolean;
+};
+
+export function matchByName(index: CatalogIndex, text: string): NameResult | null {
+  const normalized = normalizeCardName(text);
+  if (countLetters(normalized) < MIN_NAME_LETTERS) {
+    return null;
+  }
+  let best: { entry: IndexedName; score: number } | null = null;
+  let secondScore = 0;
+  for (const entry of index.names) {
+    const score = nameSimilarity(normalized, entry.normalized);
+    if (!best || score > best.score) {
+      if (best) {
+        secondScore = Math.max(secondScore, best.score);
+      }
+      best = { entry, score };
+    } else if (score > secondScore) {
+      secondScore = score;
+    }
+  }
+  if (!best || best.score < NAME_SUGGEST_THRESHOLD) {
+    return null;
+  }
+  return {
+    entry: best.entry,
+    score: best.score,
+    ambiguous: best.score - secondScore < NAME_AMBIGUITY_MARGIN,
+  };
+}
+
+type NumberResult = {
+  card: CatalogCard;
+  confidence: number;
+  candidates: CatalogCard[];
+};
+
+export function matchByCollectorNumber(
+  index: CatalogIndex,
+  parsed: ParsedCollectorNumber,
+  nameText: string,
+): NumberResult | null {
+  const suffix = riftboundIdSuffix(parsed);
+  const candidates = index.cards.filter((c) =>
+    c.riftboundId.toLowerCase().endsWith(suffix),
+  );
+  if (candidates.length === 0) {
+    return null;
+  }
+
+  const normalizedName = normalizeCardName(nameText);
+  const nameReadable = countLetters(normalizedName) >= MIN_NAME_LETTERS;
+  const nameScore = (card: CatalogCard) =>
+    nameReadable
+      ? nameSimilarity(normalizedName, normalizeCardName(stripVariantSuffix(card.name)))
+      : null;
+
+  let card: CatalogCard;
+  let confidence: number;
+
+  const exact =
+    parsed.setCode && index.setCodes.has(parsed.setCode)
+      ? index.byRiftboundId.get(toRiftboundId(parsed.setCode, parsed))
+      : undefined;
+
+  if (exact) {
+    card = exact;
+    confidence = 0.97;
+  } else if (candidates.length === 1) {
+    card = candidates[0];
+    confidence = 0.92;
+  } else {
+    // Mesmo número/total em vários sets (p.ex. promos): desempata pelo código
+    // de set lido e pelo nome.
+    const ranked = candidates
+      .map((c) => ({
+        card: c,
+        score:
+          (parsed.setCode ? similarityRatio(parsed.setCode, c.setCode.toUpperCase()) : 0) +
+          (nameScore(c) ?? 0),
+      }))
+      .sort((a, b) => b.score - a.score);
+    card = ranked[0].card;
+    confidence = ranked[0].score - (ranked[1]?.score ?? 0) >= 0.2 ? 0.88 : 0.75;
+  }
+
+  const agreement = nameScore(card);
+  if (agreement !== null) {
+    if (agreement >= NAME_SUGGEST_THRESHOLD) {
+      confidence = Math.max(confidence, 0.99);
+    } else if (agreement < NAME_CONTRADICTION_THRESHOLD) {
+      confidence = Math.min(confidence, 0.8);
+    }
+  }
+
+  return { card, confidence, candidates };
+}
+
+function fromNameResult(result: NameResult): CardMatch {
+  const card = result.entry.cards[0];
+  const accepted = result.score >= NAME_ACCEPT_THRESHOLD && !result.ambiguous;
+  return {
+    kind: accepted ? "name" : "uncertain",
+    card,
+    confidence: round2(result.score),
+    basis: "name",
+    otherPrintings: result.entry.cards.length - 1,
+  };
+}
+
+/**
+ * Decide a carta a partir das leituras OCR da faixa do nome e do número de
+ * coleção. O número tem prioridade quando é lido; o nome confirma-o ou,
+ * quando o contradiz com força, passa a sugestão a confirmar.
+ */
+export function resolveCardMatch(index: CatalogIndex, reading: ScanOcrReading): CardMatch {
+  const byName = bestNameMatch(index, reading.nameTexts);
+  const nameText = byName?.text ?? reading.nameTexts[0] ?? "";
+
+  let parsed: ParsedCollectorNumber | null = null;
+  let byNumber: NumberResult | null = null;
+  for (const numberText of reading.numberTexts) {
+    const candidate = parseCollectorNumber(numberText);
+    const result = candidate ? matchByCollectorNumber(index, candidate, nameText) : null;
+    if (result && (!byNumber || result.confidence > byNumber.confidence)) {
+      parsed = candidate;
+      byNumber = result;
+    }
+  }
+
+  if (byNumber && byNumber.confidence >= NUMBER_ACCEPT_THRESHOLD) {
+    return {
+      kind: "number",
+      card: byNumber.card,
+      confidence: round2(byNumber.confidence),
+      basis: "number",
+      otherPrintings: 0,
+    };
+  }
+
+  if (byNumber && byName) {
+    // Número com dúvidas, mas uma das impressões com esse número tem o nome lido.
+    const agreeing = byNumber.candidates.find((c) =>
+      byName.entry.cards.some((n) => n.id === c.id),
+    );
+    if (agreeing) {
+      return {
+        kind: "number",
+        card: agreeing,
+        confidence: 0.95,
+        basis: "number",
+        otherPrintings: 0,
+      };
+    }
+  }
+
+  if (byName && byName.score >= NAME_ACCEPT_THRESHOLD && !byName.ambiguous) {
+    const matchInSet = parsed
+      ? byName.entry.cards.find((c) =>
+          c.riftboundId.toLowerCase().endsWith(`-${parsed.total}`),
+        )
+      : undefined;
+    const result = fromNameResult(byName);
+    return matchInSet ? { ...result, card: matchInSet } : result;
+  }
+
+  if (byNumber || byName) {
+    const numberConfidence = byNumber?.confidence ?? 0;
+    const nameConfidence = byName?.score ?? 0;
+    if (byNumber && numberConfidence >= nameConfidence) {
+      return {
+        kind: "uncertain",
+        card: byNumber.card,
+        confidence: round2(numberConfidence),
+        basis: "number",
+        otherPrintings: 0,
+      };
+    }
+    if (byName) {
+      return { ...fromNameResult(byName), kind: "uncertain" };
+    }
+  }
+
+  if (reading.looksEmpty) {
+    return { ...NONE, kind: "empty" };
+  }
+  return NONE;
+}
+
+function bestNameMatch(
+  index: CatalogIndex,
+  texts: string[],
+): (NameResult & { text: string }) | null {
+  let best: (NameResult & { text: string }) | null = null;
+  for (const text of texts) {
+    const result = matchByName(index, text);
+    if (result && (!best || result.score > best.score)) {
+      best = { ...result, text };
+    }
+  }
+  return best;
+}
+
+/** Aplica os mesmos limiares a nomes vindos de outra fonte (visão). */
+export function resolveNameCandidates(index: CatalogIndex, names: string[]): CardMatch {
+  const best = bestNameMatch(index, names);
+  return best ? fromNameResult(best) : NONE;
+}
+
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
+}
