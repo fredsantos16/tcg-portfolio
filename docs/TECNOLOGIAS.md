@@ -78,7 +78,7 @@ Se existir `OPENAI_API_KEY`, o servidor ainda pode sugerir por visão quando nã
 
 ### Vercel (hosting)
 
-A Vercel compila o projeto (`npm run build`) e serve cada push/PR. **Não** agendamos sync na Vercel (o cron nativo não envia o segredo `x-sync-secret`). Configuração detalhada: **`docs/DEPLOY_VERCEL.md`**.
+A Vercel compila o projeto (`npm run build`) e serve cada push/PR. **Não** agendamos sync na Vercel (o cron nativo não envia o segredo `x-sync-secret`). O **scan** em produção usa a câmara do telemóvel e OCR **no browser** (Tesseract) — sem API extra na Vercel; só `OPENAI_API_KEY` se quiseres fallback por visão. Configuração detalhada: **`docs/DEPLOY_VERCEL.md`**.
 
 ### GitHub Actions (grátis)
 

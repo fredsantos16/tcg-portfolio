@@ -84,8 +84,9 @@ Opcional: `OPENAI_API_KEY` para sugestões de visão no ecrã de confirmação d
 Para testar no telemóvel (HTTPS, câmara, PWA) sem depender de `localhost`:
 
 1. Segue o guia **[`docs/DEPLOY_VERCEL.md`](docs/DEPLOY_VERCEL.md)** — import do GitHub, variáveis de ambiente (espelho de `.env.example`), Supabase Auth (produção + wildcard preview), secrets `APP_URL` / `SYNC_SECRET` no GitHub.
-2. **Preview sem merge:** faz deploy de um branch (ex. `cursor/scan-mesa-grid-ocr-04f1`) via PR ou deployment manual na Vercel; ver secção 5 do guia.
-3. O sync diário mantém-se no **GitHub Actions** — não uses Vercel Cron para `/api/sync`.
+2. **Preview sem merge:** faz deploy de um branch de scan via PR ou deployment manual na Vercel; ver secção 5 do guia.
+3. **Scan em produção:** câmara (HTTPS) + **OCR no browser** (Tesseract.js) — **não** precisas de variáveis novas na Vercel; `OPENAI_API_KEY` continua opcional para hints de visão.
+4. O sync diário mantém-se no **GitHub Actions** — não uses Vercel Cron para `/api/sync`.
 
 ## Sync automático do catálogo
 
