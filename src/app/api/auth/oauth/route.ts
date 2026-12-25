@@ -9,7 +9,6 @@ import { validateInviteCode } from "@/lib/invites";
 import { createClient } from "@/lib/supabase/server";
 
 const bodySchema = z.object({
-  provider: z.enum(["google", "apple"]),
   mode: z.enum(["login", "register"]).default("login"),
   inviteCode: z.string().optional(),
 });
@@ -27,7 +26,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: API_ERROR_PT.invalidRequest }, { status: 400 });
   }
 
-  const { provider, mode, inviteCode } = parsed.data;
+  const { mode, inviteCode } = parsed.data;
   const appOrigin = resolveAppOrigin(request);
 
   if (!appOrigin) {
@@ -60,14 +59,10 @@ export async function POST(request: Request) {
   const supabase = await createClient();
 
   const { data, error } = await supabase.auth.signInWithOAuth({
-    provider,
+    provider: "google",
     options: {
       redirectTo,
-      ...(provider === "apple" ? { scopes: "name email" } : {}),
-      queryParams:
-        provider === "google"
-          ? { prompt: "select_account", access_type: "online" }
-          : undefined,
+      queryParams: { prompt: "select_account", access_type: "online" },
     },
   });
 

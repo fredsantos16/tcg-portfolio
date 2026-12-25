@@ -4,8 +4,6 @@ import { useState } from "react";
 
 type Mode = "login" | "register";
 
-type Provider = "google" | "apple";
-
 function GoogleIcon() {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden>
@@ -29,21 +27,6 @@ function GoogleIcon() {
   );
 }
 
-function AppleIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      width="20"
-      height="20"
-      viewBox="0 0 24 24"
-      aria-hidden
-      className={className}
-      fill="currentColor"
-    >
-      <path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.53 4.08zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z" />
-    </svg>
-  );
-}
-
 export function AuthOAuthButtons({
   mode,
   inviteCode,
@@ -51,19 +34,19 @@ export function AuthOAuthButtons({
   mode: Mode;
   inviteCode?: string;
 }) {
-  const [loadingProvider, setLoadingProvider] = useState<Provider | null>(null);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const registerBlocked =
     mode === "register" && !inviteCode?.trim();
 
-  async function startOAuth(provider: Provider) {
+  async function startGoogleOAuth() {
     if (registerBlocked) {
-      setError("Indica o código de convite antes de continuar com Google ou Apple.");
+      setError("Indica o código de convite antes de continuar com Google.");
       return;
     }
 
-    setLoadingProvider(provider);
+    setLoading(true);
     setError(null);
 
     try {
@@ -71,7 +54,6 @@ export function AuthOAuthButtons({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          provider,
           mode,
           inviteCode: mode === "register" ? inviteCode?.trim() : undefined,
         }),
@@ -81,12 +63,12 @@ export function AuthOAuthButtons({
       try {
         data = JSON.parse(await res.text()) as { error?: string; url?: string };
       } catch {
-        setError("Não foi possível iniciar o início de sessão. Tenta de novo.");
+        setError("Não foi possível iniciar sessão com Google. Tenta de novo.");
         return;
       }
 
       if (!res.ok || !data.url) {
-        setError(data.error ?? "Não foi possível continuar com este fornecedor.");
+        setError(data.error ?? "Não foi possível continuar com Google.");
         return;
       }
 
@@ -96,7 +78,7 @@ export function AuthOAuthButtons({
         "Sem ligação à internet. Verifica a rede e tenta outra vez.",
       );
     } finally {
-      setLoadingProvider(null);
+      setLoading(false);
     }
   }
 
@@ -104,25 +86,16 @@ export function AuthOAuthButtons({
     <div className="flex w-full flex-col gap-3">
       <button
         type="button"
-        disabled={loadingProvider !== null || registerBlocked}
-        onClick={() => startOAuth("google")}
+        disabled={loading || registerBlocked}
+        onClick={startGoogleOAuth}
         className="btn-oauth-google"
       >
         <GoogleIcon />
-        {loadingProvider === "google" ? "A redirecionar…" : "Continuar com Google"}
-      </button>
-      <button
-        type="button"
-        disabled={loadingProvider !== null || registerBlocked}
-        onClick={() => startOAuth("apple")}
-        className="btn-oauth-apple"
-      >
-        <AppleIcon />
-        {loadingProvider === "apple" ? "A redirecionar…" : "Continuar com Apple"}
+        {loading ? "A redirecionar…" : "Continuar com Google"}
       </button>
       {registerBlocked ? (
         <p className="text-center text-xs text-muted">
-          Preenche o código de convite abaixo para activar Google ou Apple no registo.
+          Preenche o código de convite acima para usar Google no registo.
         </p>
       ) : null}
       {error ? (
@@ -139,7 +112,7 @@ export function AuthDivider() {
     <div className="flex items-center gap-3 py-1">
       <span className="h-px flex-1 bg-surface-elevated" aria-hidden />
       <span className="text-xs font-medium uppercase tracking-wide text-muted">
-        ou
+        ou com email
       </span>
       <span className="h-px flex-1 bg-surface-elevated" aria-hidden />
     </div>

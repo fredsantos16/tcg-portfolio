@@ -15,7 +15,7 @@ Branch principal: **`main`** (MVP fundacional). Branch de feature histórica: **
 
 ## O que já funciona
 
-- **Stack:** Next.js 15 (App Router), TypeScript, Tailwind, ESLint, Drizzle + Postgres, Supabase Auth (magic link, Google e Apple OAuth com convite no registo).
+- **Stack:** Next.js 15 (App Router), TypeScript, Tailwind, ESLint, Drizzle + Postgres, Supabase Auth (magic link, Google OAuth com convite no registo).
 - **Catálogo:** script/API de sync com [RiftHunt bulk API](https://api.rifthunt.com/bulk/cards) + preços EUR Cardmarket em cache (`price_snapshots`).
 - **Convites:** registo só com código (`invites`); login para utilizadores existentes.
 - **Coleção:** pesquisa e scan, grelha/lista, quantidades, valor estimado e cartas únicas. Versões Normal/Foil e edições com o mesmo `oracleId` contam uma vez nas únicas; sem esse identificador, usa-se `printingId`.
@@ -37,7 +37,7 @@ Branch principal: **`main`** (MVP fundacional). Branch de feature histórica: **
 3. Aplicar migrações: `npm run db:migrate` (ou `db:push` em dev).
 4. Criar convites: `npx tsx scripts/seed-invite.ts [CODE] [maxUses] [note]`.
 5. Sync inicial: `npm run sync:catalog` (ou `POST /api/sync` com header `x-sync-secret`).
-6. Supabase Auth: activar Email (magic link), Google e Apple — ver [`docs/OAUTH_GOOGLE_APPLE.md`](docs/OAUTH_GOOGLE_APPLE.md).
+6. Supabase Auth: activar Email (magic link) e Google — ver [`docs/OAUTH_GOOGLE.md`](docs/OAUTH_GOOGLE.md).
 7. Agendar sync diário — ver secção [Sync automático do catálogo](#sync-automático-do-catálogo) (GitHub Actions recomendado).
 
 ## Setup local (passo a passo)

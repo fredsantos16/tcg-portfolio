@@ -91,18 +91,17 @@ O `<team-or-account-slug>` é o **slug da conta ou equipa** na Vercel (não o no
 
 Documentação oficial: [Supabase — Redirect URLs (Vercel previews)](https://supabase.com/docs/guides/auth/redirect-urls#vercel-preview-urls).
 
-### Google e Apple OAuth
+### Google OAuth
 
-A app expõe OAuth em `/api/auth/oauth` e volta a `/auth/callback` com `mode` e `invite` (registo).
+A app expõe Google em `/api/auth/oauth` e volta a `/auth/callback` com `mode` e `invite` (registo).
 
 | Onde | O que configurar |
 |------|------------------|
-| **Supabase** | Activar Google + Apple; Redirect URLs da secção acima |
+| **Supabase** | Activar Google; Redirect URLs da secção acima |
 | **Google Cloud** | OAuth client Web → redirect `https://<project-ref>.supabase.co/auth/v1/callback` |
-| **Apple Developer** | Services ID + chave Sign in with Apple → Return URL = callback Supabase; domínio = URL Vercel |
 | **Vercel** | `NEXT_PUBLIC_APP_URL` em Production = `https://tcg-portfolio-ebon.vercel.app` |
 
-Guia completo passo a passo (PT): **[`docs/OAUTH_GOOGLE_APPLE.md`](OAUTH_GOOGLE_APPLE.md)** — inclui checklist dashboard e notas sobre Apple na web.
+Guia completo passo a passo (PT): **[`docs/OAUTH_GOOGLE.md`](OAUTH_GOOGLE.md)** (Apple só como anexo futuro — sem botão na UI).
 
 ---
 
