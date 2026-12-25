@@ -37,7 +37,7 @@ Em **Project → Settings → Environment Variables**, espelha [`.env.example`](
 |----------|-------------|----------|--------|
 | `NEXT_PUBLIC_SUPABASE_URL` | Production, Preview | não | Só a raiz do projeto (ex. `https://xyz.supabase.co`), **sem** `/rest/v1`. |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Production, Preview | não | Supabase → Project Settings → API. |
-| `DATABASE_URL` | Production, Preview | **sim** | URI Postgres (pooling ou direct) para Drizzle no servidor. |
+| `DATABASE_URL` | Production, Preview | **sim** | URI Postgres para Drizzle no servidor — ver **secção 2.1** (Supabase pooler ou Neon). |
 | `SYNC_SECRET` | Production, Preview | **sim** | Mesmo valor que no secret GitHub `SYNC_SECRET`. Gera com `openssl rand -base64 32`. |
 | `NEXT_PUBLIC_APP_URL` | **Production apenas** | não | URL pública **sem** barra final, ex. `https://tcg-portfolio.vercel.app`. |
 | `OPENAI_API_KEY` | Production, Preview (opcional) | **sim** | Só se quiseres hints de visão no scan; a app funciona sem. |
@@ -58,6 +58,27 @@ emailRedirectTo = NEXT_PUBLIC_APP_URL ?? origin do pedido
 ### Build na Vercel
 
 O `npm run build` precisa das variáveis acima no momento do build (como no CI). Sem `NEXT_PUBLIC_SUPABASE_*`, o build falha ao pré-renderizar páginas que usam o cliente Supabase.
+
+### 2.1 `DATABASE_URL` (Postgres / Drizzle) — checklist Frederico
+
+A app usa **Drizzle + `postgres` (postgres.js)** em funções serverless na Vercel (`src/db/index.ts`). O **login Google** pode funcionar (Supabase Auth) e mesmo assim a app falhar ao carregar `profiles` se `DATABASE_URL` estiver errada ou em falta — vês nos logs Vercel `Failed query: select … from profiles` e, sem este PR, o digest opaco do Next.
+
+| Passo | Acção |
+|-------|--------|
+| 1 | Vercel → **Project → Settings → Environment Variables** → confirma **`DATABASE_URL`** em **Production** e **Preview** (sensível). |
+| 2 | **Supabase (recomendado para este MVP):** Dashboard → **Project Settings → Database → Connection string** → escolhe **URI**. Para Vercel usa o **Transaction pooler** (porta **6543**), não a ligação directa `:5432` em serverless. |
+| 3 | Cola a URI com **`?pgbouncer=true`** (modo transaction) no fim. Exemplo de forma (substitui password e host reais): `postgresql://postgres.PROJECT_REF:PASSWORD@aws-0-eu-central-1.pooler.supabase.com:6543/postgres?pgbouncer=true` |
+| 4 | Se a URI não incluir `sslmode=`, a app força SSL para hosts `*.supabase.co` / `*.supabase.com` — mantém a password correcta na string. |
+| 5 | **Migrações:** na máquina local (ou CI) com a mesma base, corre `npm run db:migrate` apontando a essa `DATABASE_URL` — a tabela `profiles` tem de existir. |
+| 6 | **Neon (alternativa):** usa a connection string **pooled** do dashboard Neon (não a directa de desenvolvimento), com SSL. O mesmo cliente Drizzle funciona; evita pooler session mode em lambdas. |
+| 7 | Depois do deploy: login Google → `/collection` deve carregar a grelha (ou “Perfil em falta” se contas novas). Se a DB falhar, a UI mostra **Base de dados indisponível** (não digest) e o URL pode ter `?db=unavailable`. |
+
+**Não confundir:**
+
+- `NEXT_PUBLIC_SUPABASE_URL` → API Auth (OAuth, cookies).
+- `DATABASE_URL` → Postgres para perfis, coleção, preços, etc.
+
+**Teste rápido após alterar env:** novo deployment (redeploy) na Vercel — variáveis só aplicam em builds/deployments novos.
 
 ---
 
@@ -170,7 +191,7 @@ Branch de feature exemplo: **`cursor/scan-mesa-grid-ocr-04f1`** (Mesa 2×3 + câ
 ## 8. Verificação rápida pós-deploy
 
 1. Abre `/login` — sem erro `config` na query (middleware precisa de `NEXT_PUBLIC_SUPABASE_*`).
-2. Magic link ou OAuth → volta a `/auth/callback` → `/collection`.
+2. Magic link ou OAuth → volta a `/auth/callback` → `/collection` (sem digest; se a DB falhar, mensagem explícita e `?db=unavailable`).
 3. `POST /api/sync` com `x-sync-secret` (workflow GitHub ou `curl`) → HTTP 2xx.
 4. `/scan` no telemóvel com HTTPS — permissão de câmara.
 

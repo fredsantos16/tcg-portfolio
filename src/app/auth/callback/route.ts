@@ -1,17 +1,20 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { validateInviteCode, redeemInvite } from "@/lib/invites";
-import { ensureProfile, getProfile } from "@/lib/profiles";
+import { ensureProfile, lookupProfile } from "@/lib/profiles";
 import { upsertTodayPortfolioSnapshot } from "@/lib/portfolio";
 import { createRouteHandlerClient } from "@/lib/supabase/route-handler";
 
-function redirectWithSnapshotFlag(
+function redirectAfterAuth(
   redirect: (url: URL | string) => NextResponse,
   origin: string,
-  snapshotFailed: boolean,
+  flags: { snapshotFailed?: boolean; dbUnavailable?: boolean },
 ): NextResponse {
   const destination = new URL("/collection", origin);
-  if (snapshotFailed) {
+  if (flags.snapshotFailed) {
     destination.searchParams.set("snapshot", "failed");
+  }
+  if (flags.dbUnavailable) {
+    destination.searchParams.set("db", "unavailable");
   }
   return redirect(destination);
 }
@@ -65,24 +68,26 @@ export async function GET(request: NextRequest) {
   const inviteToUse = inviteCode ?? userMeta.invite_code ?? undefined;
 
   if (mode === "register") {
-    try {
-      const existingProfile = await getProfile(user.id);
-      if (existingProfile) {
-        let snapshotFailed = false;
-        try {
-          await upsertTodayPortfolioSnapshot(existingProfile.id);
-        } catch (snapshotErr) {
-          snapshotFailed = true;
-          console.error(
-            "[auth/callback] register-existing snapshot failed:",
-            snapshotErr,
-          );
-        }
-        return redirectWithSnapshotFlag(redirect, url.origin, snapshotFailed);
+    const existingLookup = await lookupProfile(user.id);
+    if (!existingLookup.ok) {
+      console.error(
+        "[auth/callback] register profile lookup failed:",
+        existingLookup.failure.logMessage,
+      );
+      return redirectAfterAuth(redirect, url.origin, { dbUnavailable: true });
+    }
+    if (existingLookup.profile) {
+      let snapshotFailed = false;
+      try {
+        await upsertTodayPortfolioSnapshot(existingLookup.profile.id);
+      } catch (snapshotErr) {
+        snapshotFailed = true;
+        console.error(
+          "[auth/callback] register-existing snapshot failed:",
+          snapshotErr,
+        );
       }
-    } catch (err) {
-      console.error("[auth/callback] register profile lookup failed:", err);
-      return redirect(new URL("/register?error=callback", url.origin));
+      return redirectAfterAuth(redirect, url.origin, { snapshotFailed });
     }
 
     if (!inviteToUse) {
@@ -98,10 +103,14 @@ export async function GET(request: NextRequest) {
         return redirect(new URL("/register?error=invite", url.origin));
       }
 
-      const profile = await ensureProfile(
+      const ensured = await ensureProfile(
         user.id,
         userMeta.display_name ?? user.email?.split("@")[0],
       );
+      if (!ensured.ok) {
+        throw new Error(ensured.failure.logMessage);
+      }
+      const profile = ensured.profile;
       await redeemInvite(invite.id);
       try {
         await upsertTodayPortfolioSnapshot(profile.id);
@@ -119,27 +128,30 @@ export async function GET(request: NextRequest) {
       return redirect(new URL("/register?error=callback", url.origin));
     }
 
-    return redirectWithSnapshotFlag(redirect, url.origin, snapshotFailed);
+    return redirectAfterAuth(redirect, url.origin, { snapshotFailed });
   }
 
   let snapshotFailed = false;
-  try {
-    const profile = await getProfile(user.id);
-    if (!profile) {
-      await supabase.auth.signOut();
-      return redirect(new URL("/register?error=no_profile", url.origin));
-    }
-
-    try {
-      await upsertTodayPortfolioSnapshot(profile.id);
-    } catch (snapshotErr) {
-      snapshotFailed = true;
-      console.error("[auth/callback] login snapshot failed:", snapshotErr);
-    }
-  } catch (err) {
-    console.error("[auth/callback] login post-auth failed:", err);
-    return redirectWithSnapshotFlag(redirect, url.origin, true);
+  const loginLookup = await lookupProfile(user.id);
+  if (!loginLookup.ok) {
+    console.error(
+      "[auth/callback] login post-auth failed:",
+      loginLookup.failure.logMessage,
+    );
+    return redirectAfterAuth(redirect, url.origin, { dbUnavailable: true });
   }
 
-  return redirectWithSnapshotFlag(redirect, url.origin, snapshotFailed);
+  if (!loginLookup.profile) {
+    await supabase.auth.signOut();
+    return redirect(new URL("/register?error=no_profile", url.origin));
+  }
+
+  try {
+    await upsertTodayPortfolioSnapshot(loginLookup.profile.id);
+  } catch (snapshotErr) {
+    snapshotFailed = true;
+    console.error("[auth/callback] login snapshot failed:", snapshotErr);
+  }
+
+  return redirectAfterAuth(redirect, url.origin, { snapshotFailed });
 }

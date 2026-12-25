@@ -4,7 +4,7 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { friendships, profiles } from "@/db/schema";
 import { API_ERROR_PT } from "@/lib/api-messages-pt";
-import { getProfile } from "@/lib/profiles";
+import { requireProfileForApi } from "@/lib/require-profile-api";
 import { createClient } from "@/lib/supabase/server";
 
 export async function GET() {
@@ -16,10 +16,11 @@ export async function GET() {
     return NextResponse.json({ error: API_ERROR_PT.unauthorized }, { status: 401 });
   }
 
-  const profile = await getProfile(user.id);
-  if (!profile) {
-    return NextResponse.json({ error: API_ERROR_PT.profileMissing }, { status: 403 });
+  const profileGate = await requireProfileForApi(user.id);
+  if (!profileGate.ok) {
+    return profileGate.response;
   }
+  const profile = profileGate.profile;
 
   const db = getDb();
   const rows = await db
@@ -54,10 +55,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: API_ERROR_PT.unauthorized }, { status: 401 });
   }
 
-  const profile = await getProfile(user.id);
-  if (!profile) {
-    return NextResponse.json({ error: API_ERROR_PT.profileMissing }, { status: 403 });
+  const profileGate = await requireProfileForApi(user.id);
+  if (!profileGate.ok) {
+    return profileGate.response;
   }
+  const profile = profileGate.profile;
 
   let json: unknown;
   try {

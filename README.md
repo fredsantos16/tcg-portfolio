@@ -73,7 +73,7 @@ Variáveis mínimas no `.env.local`:
 |----------|------------|
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase → Project Settings → API |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Idem |
-| `DATABASE_URL` | Supabase → Database → Connection string (URI para Drizzle) |
+| `DATABASE_URL` | Supabase → Database → **Transaction pooler** `:6543?pgbouncer=true` na Vercel; ver [`docs/DEPLOY_VERCEL.md`](docs/DEPLOY_VERCEL.md#21-database_url-postgres--drizzle--checklist-frederico) |
 | `NEXT_PUBLIC_APP_URL` | `http://localhost:3000` em dev |
 | `SYNC_SECRET` | Output de `openssl rand -base64 32` |
 

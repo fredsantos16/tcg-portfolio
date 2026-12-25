@@ -1,18 +1,24 @@
 import type { Metadata } from "next";
 import { eq } from "drizzle-orm";
 import { CollectionManager, type CollectionRow } from "@/components/collection-manager";
-import { MissingProfileMessage } from "@/components/missing-profile-message";
+import { DatabaseUnavailableMessage } from "@/components/database-unavailable-message";
 import { getDb } from "@/db";
 import { collectionEntries, printings } from "@/db/schema";
+import { runDbSafe } from "@/lib/db-errors";
 import { getLatestPricesForPrintings, pickPrice } from "@/lib/pricing";
-import { getProfile } from "@/lib/profiles";
+import { requireProfileForPage } from "@/lib/require-profile-page";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
   title: "Coleção · Riftbound | SealedUp",
 };
 
-export default async function CollectionPage() {
+type Props = {
+  searchParams: Promise<{ db?: string; snapshot?: string }>;
+};
+
+export default async function CollectionPage({ searchParams }: Props) {
+  const { db: dbQuery } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -21,25 +27,39 @@ export default async function CollectionPage() {
     return null;
   }
 
-  const profile = await getProfile(user.id);
-  if (!profile) {
-    return <MissingProfileMessage />;
+  const profileGate = await requireProfileForPage(user.id, {
+    fromCallback: dbQuery === "unavailable",
+  });
+  if (!profileGate.ok) {
+    return profileGate.element;
   }
+  const profile = profileGate.profile;
 
-  const db = getDb();
-  const holdings = await db
-    .select({
-      printingId: collectionEntries.printingId,
-      oracleId: printings.oracleId,
-      finish: collectionEntries.finish,
-      quantity: collectionEntries.quantity,
-      name: printings.name,
-      setCode: printings.setCode,
-      imgUrl: printings.imgUrl,
-    })
-    .from(collectionEntries)
-    .innerJoin(printings, eq(printings.id, collectionEntries.printingId))
-    .where(eq(collectionEntries.userId, profile.id));
+  const holdingsResult = await runDbSafe("collection.holdings", async () => {
+    const db = getDb();
+    return db
+      .select({
+        printingId: collectionEntries.printingId,
+        oracleId: printings.oracleId,
+        finish: collectionEntries.finish,
+        quantity: collectionEntries.quantity,
+        name: printings.name,
+        setCode: printings.setCode,
+        imgUrl: printings.imgUrl,
+      })
+      .from(collectionEntries)
+      .innerJoin(printings, eq(printings.id, collectionEntries.printingId))
+      .where(eq(collectionEntries.userId, profile.id));
+  });
+  if (!holdingsResult.ok) {
+    return (
+      <DatabaseUnavailableMessage
+        hint={holdingsResult.failure.userHint}
+        fromCallback={dbQuery === "unavailable"}
+      />
+    );
+  }
+  const holdings = holdingsResult.value;
 
   const printingIds = holdings.map((h) => h.printingId);
   const prices = await getLatestPricesForPrintings(printingIds);

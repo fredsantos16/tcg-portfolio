@@ -9,7 +9,7 @@ import {
 } from "@/db/schema";
 import { getLatestPricesForPrintings, pickPrice } from "@/lib/pricing";
 import { API_ERROR_PT } from "@/lib/api-messages-pt";
-import { getProfile } from "@/lib/profiles";
+import { requireProfileForApi } from "@/lib/require-profile-api";
 import { createClient } from "@/lib/supabase/server";
 
 type Params = { params: Promise<{ friendId: string }> };
@@ -24,10 +24,11 @@ export async function GET(_request: Request, { params }: Params) {
     return NextResponse.json({ error: API_ERROR_PT.unauthorized }, { status: 401 });
   }
 
-  const profile = await getProfile(user.id);
-  if (!profile) {
-    return NextResponse.json({ error: API_ERROR_PT.profileMissing }, { status: 403 });
+  const profileGate = await requireProfileForApi(user.id);
+  if (!profileGate.ok) {
+    return profileGate.response;
   }
+  const profile = profileGate.profile;
 
   const db = getDb();
   const [link] = await db
