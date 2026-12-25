@@ -9,7 +9,7 @@ import {
 } from "@/db/schema";
 import { upsertTodayPortfolioSnapshot } from "@/lib/portfolio";
 import { requireProfileForApi } from "@/lib/require-profile-api";
-import { suggestCardForScanImage } from "@/lib/recognition";
+import { recognizeScanImage } from "@/lib/recognition";
 import { createClient } from "@/lib/supabase/server";
 
 const createSchema = z.object({
@@ -18,7 +18,13 @@ const createSchema = z.object({
       z.object({
         dataUrl: z.string().min(32),
         mimeType: z.string().default("image/jpeg"),
-        ocrHint: z.string().min(1).max(400).optional(),
+        ocr: z
+          .object({
+            nameTexts: z.array(z.string().max(200)).max(4).default([]),
+            numberTexts: z.array(z.string().max(80)).max(6).default([]),
+            looksEmpty: z.boolean().default(false),
+          })
+          .optional(),
       }),
     )
     .min(1)
@@ -60,28 +66,29 @@ export async function POST(request: Request) {
 
   const candidates = [];
   for (const image of parsed.data.images) {
-    const suggestions = await suggestCardForScanImage({
+    const recognition = await recognizeScanImage({
       imageDataUrl: image.dataUrl,
       mimeType: image.mimeType,
-      ocrHint: image.ocrHint ?? null,
+      ocr: image.ocr ?? null,
     });
-    const top = suggestions[0];
-    const suggestedName = top?.cardName ?? null;
-    const suggestedPrintingId = top?.printingId ?? null;
 
     const [candidate] = await db
       .insert(scanCandidates)
       .values({
         sessionId: session.id,
         imageDataUrl: image.dataUrl.slice(0, 2_500_000),
-        suggestedName,
-        suggestedPrintingId,
-        recognitionSource: top?.source ?? "manual",
+        suggestedName: recognition.cardName,
+        suggestedPrintingId: recognition.printingId,
+        recognitionSource: recognition.source,
         status: "pending",
       })
-      .returning();
+      .returning({
+        id: scanCandidates.id,
+        suggestedName: scanCandidates.suggestedName,
+        suggestedPrintingId: scanCandidates.suggestedPrintingId,
+      });
 
-    candidates.push({ ...candidate, suggestions });
+    candidates.push({ ...candidate, recognition });
   }
 
   await db

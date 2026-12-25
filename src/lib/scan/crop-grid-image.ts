@@ -1,12 +1,19 @@
 import {
   computeTableGridCells,
-  normalizedRectToPixels,
-  TABLE_GRID_SLOTS,
+  type NormalizedRect,
+  TABLE_PREVIEW_ASPECT_RATIO,
 } from "@/lib/scan/grid-layout";
+import {
+  mapPreviewRectToSource,
+  mapRectForStillImage,
+  type PixelRect,
+} from "@/lib/scan/preview-mapping";
 
-function loadImageFromFile(file: File): Promise<HTMLImageElement> {
+const JPEG_QUALITY = 0.92;
+
+function loadImageFromBlob(blob: Blob): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
+    const url = URL.createObjectURL(blob);
     const img = new Image();
     img.onload = () => {
       URL.revokeObjectURL(url);
@@ -20,10 +27,7 @@ function loadImageFromFile(file: File): Promise<HTMLImageElement> {
   });
 }
 
-function canvasToJpegFile(
-  canvas: HTMLCanvasElement,
-  fileName: string,
-): Promise<File> {
+function canvasToJpegFile(canvas: HTMLCanvasElement, fileName: string): Promise<File> {
   return new Promise((resolve, reject) => {
     canvas.toBlob(
       (blob) => {
@@ -31,40 +35,22 @@ function canvasToJpegFile(
           reject(new Error("Falha ao exportar recorte."));
           return;
         }
-        resolve(
-          new File([blob], fileName, {
-            type: "image/jpeg",
-            lastModified: Date.now(),
-          }),
-        );
+        resolve(new File([blob], fileName, { type: "image/jpeg", lastModified: Date.now() }));
       },
       "image/jpeg",
-      0.92,
+      JPEG_QUALITY,
     );
   });
 }
 
-/**
- * Recorta uma foto de mesa nas 6 células da grelha 2×3.
- */
-export async function cropTableGridFromFile(
-  source: File | Blob,
-  baseName = "mesa",
+async function cropRects(
+  source: CanvasImageSource,
+  rects: PixelRect[],
+  fileNameForIndex: (index: number) => string,
 ): Promise<File[]> {
-  const file =
-    source instanceof File
-      ? source
-      : new File([source], "mesa.jpg", { type: "image/jpeg" });
-  const img = await loadImageFromFile(file);
-  const cells = computeTableGridCells();
   const files: File[] = [];
-
-  for (let i = 0; i < TABLE_GRID_SLOTS; i++) {
-    const { sx, sy, sw, sh } = normalizedRectToPixels(
-      cells[i],
-      img.naturalWidth,
-      img.naturalHeight,
-    );
+  for (let i = 0; i < rects.length; i++) {
+    const { sx, sy, sw, sh } = rects[i];
     const canvas = document.createElement("canvas");
     canvas.width = sw;
     canvas.height = sh;
@@ -72,23 +58,41 @@ export async function cropTableGridFromFile(
     if (!ctx) {
       throw new Error("Canvas indisponível.");
     }
-    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
-    const slot = i + 1;
-    files.push(await canvasToJpegFile(canvas, `${baseName}-slot-${slot}.jpg`));
+    ctx.drawImage(source, sx, sy, sw, sh, 0, 0, sw, sh);
+    files.push(await canvasToJpegFile(canvas, fileNameForIndex(i)));
   }
-
   return files;
 }
 
-export async function cropTableGridFromCanvas(
-  canvas: HTMLCanvasElement,
-  baseName = "mesa",
+/**
+ * Recorta do frame actual da câmara exactamente as zonas das guias desenhadas
+ * por cima do `<video>` (que usa `object-fit: cover`).
+ *
+ * As dimensões são lidas no momento da captura: `videoWidth/Height` mudam
+ * quando o iPhone roda (a stream passa a 9:16 em retrato).
+ */
+export async function captureGuidesFromVideo(
+  video: HTMLVideoElement,
+  guides: NormalizedRect[],
+  baseName: string,
 ): Promise<File[]> {
-  const blob = await new Promise<Blob | null>((resolve) => {
-    canvas.toBlob(resolve, "image/jpeg", 0.92);
-  });
-  if (!blob) {
-    throw new Error("Não foi possível capturar a mesa.");
-  }
-  return cropTableGridFromFile(blob, baseName);
+  const source = { width: video.videoWidth, height: video.videoHeight };
+  const box = { width: video.clientWidth, height: video.clientHeight };
+  const rects = guides.map((guide) => mapPreviewRectToSource(guide, box, source, "cover"));
+  return cropRects(video, rects, (i) =>
+    guides.length === 1 ? `${baseName}.jpg` : `${baseName}-slot-${i + 1}.jpg`,
+  );
+}
+
+/**
+ * Recorta uma foto de mesa enviada como ficheiro nas 6 células, como se a foto
+ * fosse mostrada na mesma caixa da pré-visualização da Mesa 2×3.
+ */
+export async function cropTableGridFromFile(source: Blob, baseName = "mesa"): Promise<File[]> {
+  const img = await loadImageFromBlob(source);
+  const size = { width: img.naturalWidth, height: img.naturalHeight };
+  const rects = computeTableGridCells().map((cell) =>
+    mapRectForStillImage(cell, size, TABLE_PREVIEW_ASPECT_RATIO),
+  );
+  return cropRects(img, rects, (i) => `${baseName}-slot-${i + 1}.jpg`);
 }

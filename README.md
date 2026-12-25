@@ -21,7 +21,11 @@ Branch principal: **`main`** (MVP fundacional). Branch de feature histórica: **
 - **Coleção:** pesquisa e scan, grelha/lista, quantidades, valor estimado e cartas únicas. Versões Normal/Foil e edições com o mesmo `oracleId` contam uma vez nas únicas; sem esse identificador, usa-se `printingId`.
 - **Valor:** distingue coleção vazia, preços indisponíveis e estimativa parcial. O histórico começa no primeiro valor positivo; compara os dois últimos registos diários quando ambos têm valor positivo. A variação inclui alterações de quantidade, não só de preço.
 - **Amigos:** copiar ou partilhar o código e consultar mutuamente as coleções em modo de leitura. O menu de conta está no avatar.
-- **Scan:** modo **Mesa 2×3** (uma foto → 6 recortes), câmara ao vivo no browser (1–6 por lote), ou ficheiros (2–6); **OCR gratuito** (Tesseract no browser) + pesquisa no catálogo; OpenAI opcional (`OPENAI_API_KEY`) como fallback; confirmação em lote.
+- **Scan:** modo **Mesa 2×3** (uma foto → 6 cartas), câmara ao vivo carta a carta (1–6 por lote), ou ficheiros (2–6); confirmação em lote. **Fase 1 de precisão (concluída):**
+  - o recorte é exactamente o que o contorno mostra no ecrã (mapeamento `object-fit: cover` + dimensões reais da câmara, incluindo iPhone em retrato) e as guias têm a forma de uma carta;
+  - **OCR gratuito** no browser (Tesseract) só nas zonas úteis: faixa do nome e número de coleção («OGN · 124/298»), ampliadas e binarizadas;
+  - reconhecimento no servidor: **número de coleção primeiro** (impressão exacta), depois **nome aproximado com confiança** e limiares; OpenAI opcional (`OPENAI_API_KEY`) como último recurso;
+  - estados honestos por carta: reconhecida pelo número / pelo nome (com %) / possível — confirma / não reconhecida / célula vazia (ignorada automaticamente). Texto ilegível nunca aparece como sugestão.
 - **Docs PT:** `docs/TECNOLOGIAS.md`, `docs/project-context.md`, `docs/DEPLOY_VERCEL.md` (deploy HTTPS).
 - **Marca SealedUp:** esquema UI **creme** (workspace) + faixas teal, Tondu/Sofia/Manrope; **`docs/branding/TOKENS.md`** e `src/app/globals.css`.
 
@@ -29,6 +33,12 @@ Branch principal: **`main`** (MVP fundacional). Branch de feature histórica: **
 
 - Confirmar a partilha nativa e a barra inferior num iPhone físico.
 - Comparar os totais de uma coleção real antes e depois da sincronização diária, incluindo cartas sem preço.
+- **Scan Fase 1 no iPhone:** testar Mesa 2×3 e câmara ao vivo com cartas reais em sleeves e afinar os limiares (`src/lib/scan/card-match.ts`, `src/lib/scan/card-regions.ts`) com os resultados.
+
+## Próximos passos
+
+- **Scan Fase 2 — detecção automática da carta:** encontrar os contornos de cada carta na foto (OpenCV.js) e corrigir a perspectiva, para não depender de encaixar as cartas nos contornos; ajuda também cartas full-art, onde o nome não está na faixa habitual.
+- **Scan Fase 3 (opcional):** comparar a imagem com as imagens do catálogo (hash perceptual ou embeddings) para foils e cartas com texto ilegível.
 
 ## Configuração inicial
 
@@ -121,7 +131,7 @@ Em cada push/PR para `main`, [`.github/workflows/ci.yml`](.github/workflows/ci.y
 |--------|-----|
 | `npm run dev` | Desenvolvimento |
 | `npm run lint` / `typecheck` | Qualidade |
-| `npm test` | Totais, cartas únicas e histórico, sem precisar de base de dados |
+| `npm test` | Totais, cartas únicas, histórico e scan (geometria, leitura OCR, limiares de matching), sem precisar de base de dados |
 | `npm run sync:catalog` | Import RiftHunt → DB |
 | `npm run db:migrate` | Migrações Drizzle |
 
