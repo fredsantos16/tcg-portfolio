@@ -74,6 +74,26 @@ export function mapRectForStillImage(
   return mapPreviewRectToSource(rect, box, source, "cover");
 }
 
+/**
+ * Alarga um rectângulo `margin` (fração da sua largura/altura) para cada lado,
+ * sem sair da fonte. Devolve o rectângulo alargado e a posição do original
+ * dentro dele.
+ */
+export function expandPixelRect(
+  rect: PixelRect,
+  margin: number,
+  source: Size,
+): { outer: PixelRect; inner: PixelRect } {
+  const x0 = clamp(Math.round(rect.sx - rect.sw * margin), 0, rect.sx);
+  const y0 = clamp(Math.round(rect.sy - rect.sh * margin), 0, rect.sy);
+  const x1 = clamp(Math.round(rect.sx + rect.sw * (1 + margin)), rect.sx + rect.sw, source.width);
+  const y1 = clamp(Math.round(rect.sy + rect.sh * (1 + margin)), rect.sy + rect.sh, source.height);
+  return {
+    outer: { sx: x0, sy: y0, sw: x1 - x0, sh: y1 - y0 },
+    inner: { sx: rect.sx - x0, sy: rect.sy - y0, sw: rect.sw, sh: rect.sh },
+  };
+}
+
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
