@@ -56,21 +56,30 @@ Ficheiro `manifest.webmanifest` + ícone: no telemóvel podes “adicionar ao ec
 
 Cores, tipografia e logótipos vêm do **manual de marca** em `docs/branding/`. Para desenvolver UI, usa **`docs/branding/TOKENS.md`** e `src/app/globals.css` (esquema **creme** + faixas teal, tokens `--brand-*`). Logótipos em `public/brand/` (variante **dark teal** no header, branco no auth); favicons em `public/icons/`. Fontes locais em `public/fonts/`: **Tondu**, **Sofia Sans**, **Manrope** (via `next/font/local` em `src/lib/fonts.ts`; compatível com `npm run dev` / Turbopack).
 
-### Scan (mesa 2×3, câmara, OCR gratuito, OpenAI opcional)
+### Scan (foto da mesa, câmara, deteção de cartas, OCR gratuito, OpenAI opcional)
 
 Na página **Scan**:
 
-- **Mesa 2×3:** contornos em forma de carta por cima da câmara; cada disparo gera **6 recortes** — exactamente o que está dentro de cada contorno. Ideal para inventário rápido com cartas separadas na mesa.
+- **Mesa:** o botão «Fotografar mesa» abre a **câmara nativa** do telemóvel (foto em resolução máxima, ~12 MP). Espalhas até 6 cartas, com um pequeno espaço entre elas, e a app encontra-as sozinha. Alternativa: câmara ao vivo com grelha 2×3.
 - **Câmara ao vivo:** `getUserMedia` com um contorno de carta; captura carta a carta (1–6 por lote), útil ao abrir boosters.
 - **Ficheiros:** galeria (2–6 imagens, uma carta por imagem).
 
-**Como o recorte bate certo com o ecrã:** a imagem da câmara é maior do que a caixa que vês (o browser corta as margens — `object-fit: cover`) e, no iPhone em retrato, vem «ao alto» (9:16). No momento da foto, `src/lib/scan/preview-mapping.ts` converte cada contorno do ecrã para píxeis reais da câmara com essas dimensões.
+**Deteção automática das cartas — OpenCV.js, gratuito, no telemóvel:** OpenCV é a biblioteca de referência de visão computacional; a versão JavaScript (`@techstark/opencv-js`, ~3,4 MB) só é descarregada na página de scan. Em `src/lib/scan/card-detection.ts`:
 
-**Leitura (OCR) — Tesseract.js, gratuito, no telemóvel:** em cada carta lê só duas zonas (`src/lib/scan/card-regions.ts`): a **faixa do nome** e o **número de coleção** no canto inferior esquerdo («OGN · 124/298»). Cada zona é ampliada e passada a preto e branco (`src/lib/scan/image-preprocess.ts`); o número é lido como uma linha com só letras, dígitos e «/». Uma célula com pouco detalhe é marcada como vazia.
+1. reduz a foto, realça o contraste local (CLAHE — ajuda nas mesas escuras) e encontra as arestas (Canny);
+2. procura contornos com 4 cantos e a proporção de uma carta (744×1039); cartas encostadas que aparecem como um bloco são divididas;
+3. se encontrou só a moldura dourada interior (borda preta da carta sobre mesa escura), alarga até ao bordo real;
+4. **endireita** cada carta (transformação de perspectiva) para o formato oficial — a partir daqui as zonas do nome e do número estão sempre no mesmo sítio.
+
+A geometria pura (cantos, perspetiva, divisão, ordem de leitura) está em `src/lib/scan/card-quad.ts`. Na câmara ao vivo, cada contorno é recortado com 15 % de margem e a carta é procurada lá dentro; se não houver carta (célula vazia), fica o recorte simples. A foto da mesa aparece com as cartas encontradas contornadas e numeradas.
+
+**Nota técnica:** o OpenCV.js menciona módulos só de Node (`fs`, `path`, `crypto`); `next.config.ts` substitui-os por um módulo vazio no browser.
+
+**Leitura (OCR) — Tesseract.js, gratuito, no telemóvel:** em cada carta lê só duas zonas (`src/lib/scan/card-regions.ts`): a **faixa do nome** e o **número de coleção** no canto inferior esquerdo («OGN · 124/298»). Cada zona é ampliada e passada a preto e branco (`src/lib/scan/image-preprocess.ts`); o número é lido como uma linha com só letras, dígitos e «/». Uma célula com pouco detalhe é marcada como vazia. Se a carta estiver de pernas para o ar (a caixa de texto clara fica em cima), é rodada antes de ler.
 
 **Reconhecimento no servidor** (`src/lib/scan/card-match.ts`):
 
-1. **Número de coleção** → impressão exacta (no catálogo RiftHunt, `OGN 124/298` = `ogn-124-298`).
+1. **Número de coleção** → impressão exacta (no catálogo RiftHunt, `OGN 124/298` = `ogn-124-298`). Promos que repetem o número de outro set (`opp-083-167` ≡ `rad-083-167`) só ganham se o código do set lido for o da promo.
 2. **Nome aproximado** → compara com os ~1 500 nomes do catálogo (distância de edição). ≥ 85 % = reconhecida; 70–85 % = «possível, confirma»; abaixo disso não sugere nada.
 3. **OpenAI** (só se existir `OPENAI_API_KEY`) → último recurso, com os mesmos limiares.
 
