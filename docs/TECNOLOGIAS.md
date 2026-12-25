@@ -12,6 +12,8 @@ Este documento descreve **com que ferramentas** a app é feita e **para quê**, 
 
 É o “motor” do site. Organiza as páginas (coleção, amigos, scan) e os pedidos ao servidor. Corre num servidor Node ou num hosting compatível (ex.: Vercel).
 
+Em produção e nos **deployments preview** da Vercel, o site ganha **HTTPS** — necessário para a câmara no telemóvel e para instalar a PWA. O passo-a-passo (variáveis, Supabase Auth, testes em branch sem merge) está em **`docs/DEPLOY_VERCEL.md`**.
+
 ### TypeScript
 
 JavaScript com tipos — ajuda a evitar erros quando o projeto cresce. Todo o código da app está em TypeScript.
@@ -65,9 +67,13 @@ Se existir `OPENAI_API_KEY`, o servidor tenta sugerir nomes de cartas a partir d
 4. `npm run sync:catalog` — actualiza cartas e preços (ou `POST /api/sync` em produção).
 5. `npm test` — usa o executor de testes do Node.js com `tsx` para verificar os cálculos com exemplos conhecidos, sem tocar em contas ou cartas reais.
 
+### Vercel (hosting)
+
+A Vercel compila o projeto (`npm run build`) e serve cada push/PR. **Não** agendamos sync na Vercel (o cron nativo não envia o segredo `x-sync-secret`). Configuração detalhada: **`docs/DEPLOY_VERCEL.md`**.
+
 ### GitHub Actions (grátis)
 
 - **CI:** nos pedidos de integração para `main` e alterações nessa branch, corre lint, typecheck, testes e build (sem secrets reais).
-- **Sync diário:** chama a app em produção com o header `x-sync-secret` — ver `README.md`.
+- **Sync diário:** chama a app em produção (`APP_URL` nos secrets) com o header `x-sync-secret` — ver `README.md` e `docs/DEPLOY_VERCEL.md`.
 
 Mais contexto de produto: `docs/project-context.md`.
