@@ -202,3 +202,31 @@ describe("resolveNameCandidates (vision)", () => {
     assert.equal(resolveNameCandidates(CATALOG, ["Totally Unknown Card"]).kind, "none");
   });
 });
+
+describe("buildCatalogIndex — main set over promo reprints", () => {
+  const index = buildCatalogIndex([
+    card("opp-083-167", "Stalwart Goatherd"),
+    card("rad-083-167", "Stalwart Goatherd"),
+    card("rad-084-167", "Other Rad Card"),
+    card("rad-085-167", "Third Rad Card"),
+  ]);
+
+  it("knows which set owns each printed total", () => {
+    assert.equal(index.homeSetByTotal.get("167"), "rad");
+  });
+
+  it("a name match suggests the original set, not the promo", () => {
+    const m = resolveCardMatch(index, read({ nameText: "Stalwart Goatherd" }));
+    assert.equal(m.card?.riftboundId, "rad-083-167");
+  });
+
+  it("a number without a readable set code also prefers the original set", () => {
+    const m = resolveCardMatch(index, read({ numberText: "083/167", nameText: "Stalwart Goatherd" }));
+    assert.equal(m.card?.riftboundId, "rad-083-167");
+  });
+
+  it("a readable promo set code still picks the promo", () => {
+    const m = resolveCardMatch(index, read({ numberText: "OPP • 083/167" }));
+    assert.equal(m.card?.riftboundId, "opp-083-167");
+  });
+});

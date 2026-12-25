@@ -1,72 +1,15 @@
 import {
-  computeTableGridCells,
-  type NormalizedRect,
-  TABLE_PREVIEW_ASPECT_RATIO,
-} from "@/lib/scan/grid-layout";
-import {
-  mapPreviewRectToSource,
-  mapRectForStillImage,
-  type PixelRect,
-} from "@/lib/scan/preview-mapping";
-
-const JPEG_QUALITY = 0.92;
-
-function loadImageFromBlob(blob: Blob): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(blob);
-    const img = new Image();
-    img.onload = () => {
-      URL.revokeObjectURL(url);
-      resolve(img);
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error("Não foi possível carregar a imagem."));
-    };
-    img.src = url;
-  });
-}
-
-function canvasToJpegFile(canvas: HTMLCanvasElement, fileName: string): Promise<File> {
-  return new Promise((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => {
-        if (!blob) {
-          reject(new Error("Falha ao exportar recorte."));
-          return;
-        }
-        resolve(new File([blob], fileName, { type: "image/jpeg", lastModified: Date.now() }));
-      },
-      "image/jpeg",
-      JPEG_QUALITY,
-    );
-  });
-}
-
-async function cropRects(
-  source: CanvasImageSource,
-  rects: PixelRect[],
-  fileNameForIndex: (index: number) => string,
-): Promise<File[]> {
-  const files: File[] = [];
-  for (let i = 0; i < rects.length; i++) {
-    const { sx, sy, sw, sh } = rects[i];
-    const canvas = document.createElement("canvas");
-    canvas.width = sw;
-    canvas.height = sh;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) {
-      throw new Error("Canvas indisponível.");
-    }
-    ctx.drawImage(source, sx, sy, sw, sh, 0, 0, sw, sh);
-    files.push(await canvasToJpegFile(canvas, fileNameForIndex(i)));
-  }
-  return files;
-}
+  GUIDE_CAPTURE_MARGIN,
+  type GuideCrop,
+  straightenGuideCrops,
+} from "@/lib/scan/card-extraction";
+import type { NormalizedRect } from "@/lib/scan/grid-layout";
+import { expandPixelRect, mapPreviewRectToSource } from "@/lib/scan/preview-mapping";
 
 /**
- * Recorta do frame actual da câmara exactamente as zonas das guias desenhadas
- * por cima do `<video>` (que usa `object-fit: cover`).
+ * Captura o frame actual da câmara nas zonas das guias desenhadas por cima do
+ * `<video>` (que usa `object-fit: cover`), com margem à volta de cada guia, e
+ * rectifica a carta encontrada em cada uma.
  *
  * As dimensões são lidas no momento da captura: `videoWidth/Height` mudam
  * quando o iPhone roda (a stream passa a 9:16 em retrato).
@@ -78,21 +21,21 @@ export async function captureGuidesFromVideo(
 ): Promise<File[]> {
   const source = { width: video.videoWidth, height: video.videoHeight };
   const box = { width: video.clientWidth, height: video.clientHeight };
-  const rects = guides.map((guide) => mapPreviewRectToSource(guide, box, source, "cover"));
-  return cropRects(video, rects, (i) =>
-    guides.length === 1 ? `${baseName}.jpg` : `${baseName}-slot-${i + 1}.jpg`,
-  );
-}
-
-/**
- * Recorta uma foto de mesa enviada como ficheiro nas 6 células, como se a foto
- * fosse mostrada na mesma caixa da pré-visualização da Mesa 2×3.
- */
-export async function cropTableGridFromFile(source: Blob, baseName = "mesa"): Promise<File[]> {
-  const img = await loadImageFromBlob(source);
-  const size = { width: img.naturalWidth, height: img.naturalHeight };
-  const rects = computeTableGridCells().map((cell) =>
-    mapRectForStillImage(cell, size, TABLE_PREVIEW_ASPECT_RATIO),
-  );
-  return cropRects(img, rects, (i) => `${baseName}-slot-${i + 1}.jpg`);
+  const crops: GuideCrop[] = guides.map((guide) => {
+    const { outer, inner } = expandPixelRect(
+      mapPreviewRectToSource(guide, box, source, "cover"),
+      GUIDE_CAPTURE_MARGIN,
+      source,
+    );
+    const canvas = document.createElement("canvas");
+    canvas.width = outer.sw;
+    canvas.height = outer.sh;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) {
+      throw new Error("Canvas indisponível.");
+    }
+    ctx.drawImage(video, outer.sx, outer.sy, outer.sw, outer.sh, 0, 0, outer.sw, outer.sh);
+    return { canvas, guide: inner };
+  });
+  return straightenGuideCrops(crops, baseName);
 }
