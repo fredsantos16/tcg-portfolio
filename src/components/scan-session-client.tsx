@@ -5,14 +5,59 @@ import { FolderOpen, LayoutGrid, Video } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ScanLiveCamera } from "@/components/scan-live-camera";
 import { ScanTableGridCamera } from "@/components/scan-table-grid-camera";
+import type { ScanRecognition } from "@/lib/recognition";
+import type { ScanOcrReading } from "@/lib/scan/card-match";
+import { formatCollectorLabel } from "@/lib/scan/collector-number";
 import { TABLE_GRID_SLOTS } from "@/lib/scan/grid-layout";
 import { fetchPrintingSearch } from "@/lib/search-client";
 
 type Candidate = {
   id: string;
-  imageDataUrl: string | null;
   suggestedName: string | null;
   suggestedPrintingId: string | null;
+  recognition: ScanRecognition;
+};
+
+type CandidateStatus = {
+  label: string;
+  tone: "ok" | "warn" | "muted";
+};
+
+function describeCandidate(
+  recognition: ScanRecognition,
+  selection: { printingId?: string; skip?: boolean } | undefined,
+): CandidateStatus {
+  if (selection?.skip) {
+    return recognition.kind === "empty"
+      ? { label: "Célula vazia — ignorada", tone: "muted" }
+      : { label: "Ignorada", tone: "muted" };
+  }
+  if (selection?.printingId && selection.printingId !== recognition.printingId) {
+    return { label: "Escolhida por ti", tone: "ok" };
+  }
+  const pct = `${Math.round(recognition.confidence * 100)}%`;
+  switch (recognition.kind) {
+    case "number":
+      return { label: "Reconhecida pelo número", tone: "ok" };
+    case "name":
+      return { label: `Reconhecida pelo nome · ${pct}`, tone: "ok" };
+    case "uncertain":
+      return selection?.printingId
+        ? { label: "Confirmada por ti", tone: "ok" }
+        : { label: `Possível correspondência · ${pct} — confirma`, tone: "warn" };
+    case "empty":
+      return { label: "Célula vazia", tone: "muted" };
+    default:
+      return selection?.printingId
+        ? { label: "Escolhida por ti", tone: "ok" }
+        : { label: "Não reconhecida — pesquisa ou ignora", tone: "warn" };
+  }
+}
+
+const STATUS_TONE_CLASS: Record<CandidateStatus["tone"], string> = {
+  ok: "bg-brand-teal/15 text-brand-teal",
+  warn: "bg-brand-amber/15 text-foreground",
+  muted: "bg-surface-elevated text-muted",
 };
 
 type SearchResult = {
@@ -34,6 +79,35 @@ const ACCEPTED_TYPES = new Set([
   "image/png",
   "image/webp",
 ]);
+
+function plural(n: number, singular: string, pluralForm: string): string {
+  return `${n} ${n === 1 ? singular : pluralForm}`;
+}
+
+function summarizeRecognition(candidates: Candidate[], visionEnabled: boolean): string {
+  const count = (kinds: ScanRecognition["kind"][]) =>
+    candidates.filter((c) => kinds.includes(c.recognition.kind)).length;
+  const recognized = count(["number", "name"]);
+  const uncertain = count(["uncertain"]);
+  const unknown = count(["none"]);
+  const empty = count(["empty"]);
+
+  const parts = [`${plural(recognized, "reconhecida", "reconhecidas")}`];
+  if (uncertain > 0) {
+    parts.push(plural(uncertain, "a confirmar", "a confirmar"));
+  }
+  if (unknown > 0) {
+    parts.push(plural(unknown, "sem leitura", "sem leitura"));
+  }
+  if (empty > 0) {
+    parts.push(plural(empty, "célula vazia ignorada", "células vazias ignoradas"));
+  }
+  const hint =
+    unknown > 0 && !visionEnabled
+      ? " Pesquisa as cartas sem leitura ou marca-as como Ignorar."
+      : " Revê o lote antes de adicionar.";
+  return `${parts.join(" · ")}.${hint}`;
+}
 
 function isAllowedImage(file: File): boolean {
   if (ACCEPTED_TYPES.has(file.type)) {
@@ -62,6 +136,7 @@ export function ScanSessionClient({
     Record<string, SearchResult[]>
   >({});
   const [searchDraft, setSearchDraft] = useState<Record<string, string>>({});
+  const [pickedById, setPickedById] = useState<Record<string, SearchResult>>({});
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [messageIsError, setMessageIsError] = useState(false);
@@ -97,6 +172,7 @@ export function ScanSessionClient({
     setSelections({});
     setSearchResults({});
     setSearchDraft({});
+    setPickedById({});
     setCandidatePreviewById({});
   }
 
@@ -172,22 +248,23 @@ export function ScanSessionClient({
     setLoading(true);
     setStatus("");
     try {
-      const { recognizeCardNameFromFile } = await import(
-        "@/lib/scan/ocr-browser"
-      );
-      const ocrHints: (string | undefined)[] = [];
+      const { readCardFromFile } = await import("@/lib/scan/ocr-browser");
+      const readings: (ScanOcrReading | undefined)[] = [];
       for (let i = 0; i < files.length; i++) {
-        setStatus(`A ler texto nas cartas (${i + 1}/${files.length})…`);
-        const { name, raw } = await recognizeCardNameFromFile(files[i]);
-        const hint = (name ?? raw.trim()) || "";
-        ocrHints.push(hint.length >= 2 ? hint : undefined);
+        setStatus(`A ler nome e número das cartas (${i + 1}/${files.length})…`);
+        try {
+          readings.push(await readCardFromFile(files[i]));
+        } catch {
+          // Sem leitura OCR o servidor ainda pode tentar a visão (se activa).
+          readings.push(undefined);
+        }
       }
 
       const images = await Promise.all(
         files.map(async (file, index) => ({
           dataUrl: await fileToDataUrl(file),
           mimeType: file.type || "image/jpeg",
-          ocrHint: ocrHints[index],
+          ocr: readings[index],
         })),
       );
 
@@ -221,30 +298,23 @@ export function ScanSessionClient({
       });
       setCandidatePreviewById(previews);
       const initial: typeof selections = {};
-      for (const c of data.candidates) {
-        initial[c.id] = {
-          printingId: c.suggestedPrintingId ?? undefined,
-          quantity: 1,
-        };
-      }
-      setSelections(initial);
       const draft: Record<string, string> = {};
       for (const c of data.candidates) {
-        if (c.suggestedName) {
-          draft[c.id] = c.suggestedName;
+        const { kind, printingId, cardName } = c.recognition;
+        const accepted = kind === "number" || kind === "name";
+        initial[c.id] = {
+          printingId: accepted ? (printingId ?? undefined) : undefined,
+          quantity: 1,
+          skip: kind === "empty",
+        };
+        if (kind === "uncertain" && cardName) {
+          draft[c.id] = cardName;
         }
       }
+      setSelections(initial);
       setSearchDraft(draft);
       setSearchResults({});
-      const linked = data.candidates.filter((c) => c.suggestedPrintingId).length;
-      setStatus(
-        linked > 0
-          ? `Revê o lote abaixo — ${linked} carta${linked === 1 ? "" : "s"} com correspondência no catálogo. Ajusta o resto ou ignora células vazias.`
-          : visionEnabled
-            ? "Revê as sugestões abaixo ou pesquisa manualmente cada carta."
-            : "Revê o lote abaixo. Usa a pesquisa em cada linha ou marca Ignorar nas células vazias.",
-        false,
-      );
+      setStatus(summarizeRecognition(data.candidates, visionEnabled), false);
     } catch {
       setStatus(
         "Sem ligação. Verifica a rede e tenta analisar outra vez.",
@@ -290,12 +360,24 @@ export function ScanSessionClient({
     }, 300);
   }
 
-  function pickPrinting(candidateId: string, printingId: string) {
+  function pickPrinting(candidateId: string, hit: SearchResult) {
+    setSelections((prev) => ({
+      ...prev,
+      [candidateId]: { ...prev[candidateId], printingId: hit.id, skip: false },
+    }));
+    setPickedById((prev) => ({ ...prev, [candidateId]: hit }));
+    setSearchResults((prev) => ({ ...prev, [candidateId]: [] }));
+  }
+
+  function acceptSuggestion(candidateId: string, recognition: ScanRecognition) {
+    if (!recognition.printingId) {
+      return;
+    }
+    const printingId = recognition.printingId;
     setSelections((prev) => ({
       ...prev,
       [candidateId]: { ...prev[candidateId], printingId, skip: false },
     }));
-    setSearchResults((prev) => ({ ...prev, [candidateId]: [] }));
   }
 
   function toggleSkip(candidateId: string) {
@@ -409,7 +491,9 @@ export function ScanSessionClient({
       <section className="card space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-display text-brand-teal">
-            1. Imagens ({minFiles}–{MAX_FILES} cartas)
+            {inputMode === "table"
+              ? "1. Mesa (até 6 cartas)"
+              : `1. Imagens (${minFiles}–${MAX_FILES} cartas)`}
           </h2>
           <div
             className="flex gap-1 rounded-full bg-surface-elevated p-1 text-sm"
@@ -461,9 +545,10 @@ export function ScanSessionClient({
         {inputMode === "table" ? (
           <>
             <p className="text-sm text-muted">
-              Alinha até 6 cartas na grelha (2 filas × 3 colunas), fotografa de
-              cima e analisa o lote inteiro de uma vez. Células vazias podes
-              ignorar na confirmação.
+              Coloca até 6 cartas nos contornos (2 filas × 3 colunas),
+              fotografa de cima e analisa o lote inteiro de uma vez. Cada carta
+              é reconhecida pelo número de coleção (p.ex. «OGN · 124/298») ou
+              pelo nome; células vazias são ignoradas automaticamente.
             </p>
             <ScanTableGridCamera
               disabled={loading || candidates.length > 0}
@@ -593,19 +678,35 @@ export function ScanSessionClient({
             </p>
           </div>
           {candidates.map((c, index) => {
-            const skipped = selections[c.id]?.skip;
-            const preview =
-              candidatePreviewById[c.id] ?? c.imageDataUrl ?? null;
-            const resolvedPrinting = selections[c.id]?.printingId;
-            const statusLabel = skipped
-              ? "Ignorada"
-              : resolvedPrinting
-                ? "Pronta"
-                : c.suggestedPrintingId
-                  ? "Sugestão no catálogo"
-                  : c.suggestedName
-                    ? "Nome lido — escolhe impressão"
-                    : "Sem leitura — pesquisa ou ignora";
+            const selection = selections[c.id];
+            const skipped = selection?.skip;
+            const preview = candidatePreviewById[c.id] ?? null;
+            const { recognition } = c;
+            const status = describeCandidate(recognition, selection);
+            const picked = selection?.printingId
+              ? selection.printingId === recognition.printingId
+                ? {
+                    name: recognition.cardName ?? "",
+                    detail: recognition.riftboundId
+                      ? formatCollectorLabel(recognition.riftboundId)
+                      : (recognition.setCode ?? ""),
+                    imgUrl: recognition.imgUrl,
+                  }
+                : pickedById[c.id]
+                  ? {
+                      name: pickedById[c.id].name,
+                      detail: `${pickedById[c.id].setCode} · ${pickedById[c.id].setName}`,
+                      imgUrl: pickedById[c.id].imgUrl,
+                    }
+                  : null
+              : null;
+            const pendingSuggestion =
+              !skipped &&
+              !selection?.printingId &&
+              recognition.kind === "uncertain" &&
+              recognition.printingId
+                ? recognition
+                : null;
             return (
               <article
                 key={c.id}
@@ -617,109 +718,168 @@ export function ScanSessionClient({
                       ? `Célula ${index + 1}`
                       : `Carta ${index + 1}`}
                   </span>
-                  <span
-                    className={`rounded-full px-2 py-0.5 ${
-                      skipped
-                        ? "bg-surface-elevated text-muted"
-                        : resolvedPrinting || c.suggestedPrintingId
-                          ? "bg-brand-teal/15 text-brand-teal"
-                          : "bg-brand-amber/15 text-foreground"
-                    }`}
-                  >
-                    {statusLabel}
+                  <span className={`rounded-full px-2 py-0.5 ${STATUS_TONE_CLASS[status.tone]}`}>
+                    {status.label}
                   </span>
                 </div>
-                <div className="flex flex-col gap-4 sm:flex-row">
-                  {preview ? (
-                    <Image
-                      src={preview}
-                      alt=""
-                      width={96}
-                      height={132}
-                      className="h-32 w-24 shrink-0 rounded object-cover"
-                      unoptimized
-                    />
-                  ) : null}
-                  <div className="min-w-0 flex-1 space-y-2 text-sm">
-                    <p>
-                      Sugestão:{" "}
-                      <span className="break-all text-foreground/90">
-                        {c.suggestedName ?? "—"}
-                      </span>
-                    </p>
-                    <label className="flex flex-col gap-1.5">
-                      <span className="field-label">Pesquisar carta</span>
-                      <input
-                        placeholder="Nome da carta…"
-                        className="input-field w-full min-w-0"
-                        value={searchDraft[c.id] ?? ""}
-                        disabled={skipped}
-                        onChange={(e) => onSearchChange(c.id, e.target.value)}
-                      />
-                    </label>
-                    {(searchResults[c.id]?.length ?? 0) > 0 ? (
-                      <ul className="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-border p-1">
-                        {searchResults[c.id].map((r) => (
-                          <li key={r.id}>
-                            <button
-                              type="button"
-                              disabled={skipped}
-                              onClick={() => pickPrinting(c.id, r.id)}
-                              aria-pressed={
-                                selections[c.id]?.printingId === r.id
-                              }
-                              className={`flex w-full min-w-0 items-center gap-2 rounded-md border border-transparent px-2 py-1.5 text-left hover:bg-surface-elevated ${
-                                selections[c.id]?.printingId === r.id
-                                  ? "search-result-selected"
-                                  : ""
-                              }`}
-                            >
-                              {r.imgUrl ? (
-                                <Image
-                                  src={r.imgUrl}
-                                  alt=""
-                                  width={28}
-                                  height={40}
-                                  className="h-10 w-7 shrink-0 rounded object-cover"
-                                  unoptimized
-                                />
-                              ) : null}
-                              <span className="min-w-0">
-                                <span className="block truncate font-medium">
-                                  {r.name}
-                                  {selections[c.id]?.printingId === r.id
-                                    ? " ✓"
-                                    : ""}
-                                </span>
-                                <span className="text-xs text-muted">
-                                  {r.setCode} · {r.setName}
-                                </span>
-                              </span>
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
+                <div
+                  className={`flex gap-4 ${skipped ? "flex-row items-center" : "flex-col sm:flex-row"}`}
+                >
+                  <div className="flex shrink-0 gap-2">
+                    {preview ? (
+                      <figure className="space-y-1">
+                        <Image
+                          src={preview}
+                          alt={`Recorte da ${inputMode === "table" ? "célula" : "carta"} ${index + 1}`}
+                          width={96}
+                          height={134}
+                          className={`rounded object-cover ${skipped ? "h-16 w-12" : "h-32 w-24"}`}
+                          unoptimized
+                        />
+                        <figcaption className="text-center text-[11px] text-muted">
+                          Foto
+                        </figcaption>
+                      </figure>
                     ) : null}
-                    <label className="flex flex-col gap-1.5 sm:flex-row sm:items-center">
-                      <span className="field-label">Quantidade</span>
-                      <input
-                        type="number"
-                        min={1}
-                        max={99}
-                        disabled={skipped}
-                        value={selections[c.id]?.quantity ?? 1}
-                        onChange={(e) =>
-                          setSelections((prev) => ({
-                            ...prev,
-                            [c.id]: {
-                              ...prev[c.id],
-                              quantity: clampQuantity(Number(e.target.value)),
-                            },
-                          }))
-                        }
-                        className="input-field w-20"
-                      />
-                    </label>
+                    {!skipped && (picked?.imgUrl || pendingSuggestion?.imgUrl) ? (
+                      <figure className="space-y-1">
+                        <Image
+                          src={(picked?.imgUrl ?? pendingSuggestion?.imgUrl) as string}
+                          alt={picked?.name ?? pendingSuggestion?.cardName ?? ""}
+                          width={96}
+                          height={134}
+                          className="h-32 w-24 rounded object-cover"
+                          unoptimized
+                        />
+                        <figcaption className="text-center text-[11px] text-muted">
+                          Catálogo
+                        </figcaption>
+                      </figure>
+                    ) : null}
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-2 text-sm">
+                    {picked ? (
+                      <p>
+                        <span className="font-medium text-foreground">{picked.name}</span>
+                        {picked.detail ? (
+                          <span className="block text-xs text-muted">{picked.detail}</span>
+                        ) : null}
+                      </p>
+                    ) : null}
+                    {picked &&
+                    recognition.kind === "name" &&
+                    selection?.printingId === recognition.printingId &&
+                    recognition.otherPrintings > 0 ? (
+                      <p className="text-xs text-muted">
+                        Há {recognition.otherPrintings}{" "}
+                        {recognition.otherPrintings === 1
+                          ? "outra impressão"
+                          : "outras impressões"}{" "}
+                        com este nome — confirma a edição na pesquisa se for
+                        outra.
+                      </p>
+                    ) : null}
+                    {pendingSuggestion ? (
+                      <div className="space-y-2 rounded-lg border border-brand-amber/60 bg-brand-amber/10 p-2">
+                        <p>
+                          Será{" "}
+                          <span className="font-medium text-foreground">
+                            {pendingSuggestion.cardName}
+                          </span>
+                          {pendingSuggestion.riftboundId ? (
+                            <span className="text-xs text-muted">
+                              {" "}
+                              ({formatCollectorLabel(pendingSuggestion.riftboundId)})
+                            </span>
+                          ) : null}
+                          ?
+                        </p>
+                        <button
+                          type="button"
+                          className="btn-mint min-h-9 px-3 text-sm"
+                          onClick={() => acceptSuggestion(c.id, recognition)}
+                        >
+                          Sim, é esta
+                        </button>
+                      </div>
+                    ) : null}
+                    {skipped ? null : (
+                      <>
+                        <label className="flex flex-col gap-1.5">
+                          <span className="field-label">Pesquisar carta</span>
+                          <input
+                            placeholder="Nome da carta…"
+                            className="input-field w-full min-w-0"
+                            value={searchDraft[c.id] ?? ""}
+                            disabled={skipped}
+                            onChange={(e) => onSearchChange(c.id, e.target.value)}
+                          />
+                        </label>
+                        {(searchResults[c.id]?.length ?? 0) > 0 ? (
+                          <ul className="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-border p-1">
+                            {searchResults[c.id].map((r) => (
+                              <li key={r.id}>
+                                <button
+                                  type="button"
+                                  disabled={skipped}
+                                  onClick={() => pickPrinting(c.id, r)}
+                                  aria-pressed={
+                                    selections[c.id]?.printingId === r.id
+                                  }
+                                  className={`flex w-full min-w-0 items-center gap-2 rounded-md border border-transparent px-2 py-1.5 text-left hover:bg-surface-elevated ${
+                                    selections[c.id]?.printingId === r.id
+                                      ? "search-result-selected"
+                                      : ""
+                                  }`}
+                                >
+                                  {r.imgUrl ? (
+                                    <Image
+                                      src={r.imgUrl}
+                                      alt=""
+                                      width={28}
+                                      height={40}
+                                      className="h-10 w-7 shrink-0 rounded object-cover"
+                                      unoptimized
+                                    />
+                                  ) : null}
+                                  <span className="min-w-0">
+                                    <span className="block truncate font-medium">
+                                      {r.name}
+                                      {selections[c.id]?.printingId === r.id
+                                        ? " ✓"
+                                        : ""}
+                                    </span>
+                                    <span className="text-xs text-muted">
+                                      {r.setCode} · {r.setName}
+                                    </span>
+                                  </span>
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : null}
+                        <label className="flex flex-col gap-1.5 sm:flex-row sm:items-center">
+                          <span className="field-label">Quantidade</span>
+                          <input
+                            type="number"
+                            min={1}
+                            max={99}
+                            disabled={skipped}
+                            value={selections[c.id]?.quantity ?? 1}
+                            onChange={(e) =>
+                              setSelections((prev) => ({
+                                ...prev,
+                                [c.id]: {
+                                  ...prev[c.id],
+                                  quantity: clampQuantity(Number(e.target.value)),
+                                },
+                              }))
+                            }
+                            className="input-field w-20"
+                          />
+                        </label>
+                      </>
+                    )}
                     <button
                       type="button"
                       onClick={() => toggleSkip(c.id)}
