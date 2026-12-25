@@ -14,10 +14,11 @@ export default function ScanPage() {
     <div className="min-w-0 space-y-4">
       <PageHeader title="Sessão de scan" />
       <p className="text-sm text-muted">
-        Modo <strong className="font-medium">Mesa 2×3</strong>: uma foto com até
-        6 cartas alinhadas na grelha. Modo câmara: captura carta a carta (1–6).
-        O texto é lido gratuitamente no dispositivo; revê o lote antes de
-        guardar na coleção.
+        Modo <strong className="font-medium">Mesa</strong>: uma foto com até 6
+        cartas espalhadas — cada uma é encontrada e endireitada
+        automaticamente. Modo câmara: captura carta a carta (1–6). O texto é
+        lido gratuitamente no dispositivo; revê o lote antes de guardar na
+        coleção.
       </p>
       <ScanSessionClient visionEnabled={visionEnabled} />
     </div>

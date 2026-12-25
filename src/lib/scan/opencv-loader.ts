@@ -8,21 +8,20 @@ let loading: Promise<{ cv: OpenCv }> | null = null;
 
 /**
  * Carrega o OpenCV.js (≈3,4 MB comprimido) só quando o scan precisa dele.
- *
- * Devolve `{ cv }` em vez do módulo directamente: o módulo Emscripten tem um
- * método `then`, e devolvê-lo de uma Promise faz o JavaScript tratá-lo como
- * outra Promise (fica pendurado).
+ * O import passa por `opencv-runtime.ts`, que retira o `then` do módulo
+ * Emscripten (senão o `import()` nunca termina e congela a página).
  */
 export function loadOpenCv(): Promise<{ cv: OpenCv }> {
   if (!loading) {
     loading = (async () => {
-      const imported = (await import("@techstark/opencv-js")) as unknown as {
-        default?: RuntimeModule;
-      } & RuntimeModule;
-      const cv = imported.default ?? imported;
+      const { default: imported } = await import("@/lib/scan/opencv-runtime");
+      const cv = imported as RuntimeModule;
       if (typeof cv.Mat !== "function") {
         await new Promise<void>((resolve) => {
           cv.onRuntimeInitialized = () => resolve();
+          if (typeof cv.Mat === "function") {
+            resolve();
+          }
         });
       }
       return { cv };
