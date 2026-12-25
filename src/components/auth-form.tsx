@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AuthDivider, AuthOAuthButtons } from "@/components/auth-oauth-buttons";
 
 type Mode = "login" | "register";
 
@@ -60,6 +61,20 @@ export function AuthForm({ mode }: { mode: Mode }) {
       <h1 className="page-title">
         {mode === "register" ? "Registo (convite)" : "Entrar"}
       </h1>
+      {mode === "register" ? (
+        <label className="flex flex-col gap-1.5">
+          <span className="field-label">Código de convite</span>
+          <input
+            required
+            value={inviteCode}
+            onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
+            className="input-field uppercase tracking-widest"
+            autoComplete="off"
+          />
+        </label>
+      ) : null}
+      <AuthOAuthButtons mode={mode} inviteCode={inviteCode} />
+      <AuthDivider />
       <label className="flex flex-col gap-1.5">
         <span className="field-label">Email</span>
         <input
@@ -71,17 +86,6 @@ export function AuthForm({ mode }: { mode: Mode }) {
           autoComplete="email"
         />
       </label>
-      {mode === "register" ? (
-        <label className="flex flex-col gap-1.5">
-          <span className="field-label">Código de convite</span>
-          <input
-            required
-            value={inviteCode}
-            onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
-            className="input-field uppercase tracking-widest"
-          />
-        </label>
-      ) : null}
       {error ? (
         <p role="alert" className="text-sm text-danger">
           {error}

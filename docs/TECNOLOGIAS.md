@@ -32,9 +32,10 @@ Sistema de estilos por classes utilitárias. Permite layout **mobile-first** (te
 Gere **quem entra** na app:
 
 - **Magic link:** escreves o email, recebes um link, entras sem password inventada pela app.
-- **Google (opcional):** activas no painel Supabase se quiseres.
+- **Google e Apple:** botões «Continuar com Google» / «Continuar com Apple» nas páginas Entrar e Registo. No **registo**, o código de convite é validado **antes** de abrir o fornecedor (igual à regra do magic link).
+- **Convite:** registo só com código válido; login (email ou OAuth) só para quem já tem perfil na app.
 
-Não construímos login com passwords caseiras — é mais seguro usar Supabase.
+Não construímos login com passwords caseiras — é mais seguro usar Supabase. Configuração OAuth para o Frederico: **`docs/OAUTH_GOOGLE_APPLE.md`**.
 
 ### PostgreSQL + Drizzle
 

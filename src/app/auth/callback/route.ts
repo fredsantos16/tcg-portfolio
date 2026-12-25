@@ -62,6 +62,26 @@ export async function GET(request: NextRequest) {
     inviteCode ?? existingMeta.invite_code ?? undefined;
 
   if (mode === "register") {
+    try {
+      const existingProfile = await getProfile(user.id);
+      if (existingProfile) {
+        let snapshotFailed = false;
+        try {
+          await upsertTodayPortfolioSnapshot(existingProfile.id);
+        } catch (snapshotErr) {
+          snapshotFailed = true;
+          console.error(
+            "[auth/callback] register-existing snapshot failed:",
+            snapshotErr,
+          );
+        }
+        return redirectWithSnapshotFlag(redirect, url.origin, snapshotFailed);
+      }
+    } catch (err) {
+      console.error("[auth/callback] register profile lookup failed:", err);
+      return redirect(new URL("/register?error=callback", url.origin));
+    }
+
     if (!inviteToUse) {
       await supabase.auth.signOut();
       return redirect(new URL("/register?error=invite", url.origin));

@@ -263,6 +263,16 @@ body {
     @apply rounded-full px-3 py-1.5 text-muted transition-colors hover:bg-nav-hover hover:text-foreground;
   }
 
+  .btn-oauth-google {
+    @apply flex min-h-11 w-full items-center justify-center gap-2.5 rounded-full border border-border bg-surface px-5 py-3 text-sm font-semibold text-foreground transition-colors hover:bg-surface-elevated disabled:cursor-not-allowed disabled:opacity-60;
+    font-family: var(--font-sofia), system-ui, sans-serif;
+  }
+
+  .btn-oauth-apple {
+    @apply flex min-h-11 w-full items-center justify-center gap-2.5 rounded-full bg-[#000000] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#1a1a1a] disabled:cursor-not-allowed disabled:opacity-60;
+    font-family: var(--font-sofia), system-ui, sans-serif;
+  }
+
   .nav-pill {
     @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-3 py-1.5 text-sm text-muted transition-colors hover:bg-nav-hover hover:text-foreground;
   }
@@ -290,6 +300,8 @@ body {
   .btn-primary:focus-visible,
   .btn-mint:focus-visible,
   .btn-ghost:focus-visible,
+  .btn-oauth-google:focus-visible,
+  .btn-oauth-apple:focus-visible,
   .nav-pill:focus-visible {
     outline: 2px solid var(--focus-ring);
     outline-offset: 2px;

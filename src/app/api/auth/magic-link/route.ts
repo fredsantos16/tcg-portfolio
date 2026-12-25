@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { API_ERROR_PT, translateSupabaseAuthError } from "@/lib/api-messages-pt";
+import { buildAuthCallbackUrl, resolveAppOrigin } from "@/lib/auth-callback-url";
 import { validateInviteCode } from "@/lib/invites";
 import { createClient } from "@/lib/supabase/server";
 
@@ -24,6 +25,13 @@ export async function POST(request: Request) {
   }
 
   const { email, inviteCode, mode } = parsed.data;
+  const appOrigin = resolveAppOrigin(request);
+  if (!appOrigin) {
+    return NextResponse.json(
+      { error: "URL da aplicação em falta. Define NEXT_PUBLIC_APP_URL." },
+      { status: 500 },
+    );
+  }
   const supabase = await createClient();
 
   if (mode === "register") {
@@ -45,7 +53,7 @@ export async function POST(request: Request) {
       email,
       options: {
         shouldCreateUser: true,
-        emailRedirectTo: `${process.env.NEXT_PUBLIC_APP_URL ?? request.headers.get("origin") ?? ""}/auth/callback?mode=register&invite=${encodeURIComponent(invite.code)}`,
+        emailRedirectTo: buildAuthCallbackUrl(appOrigin, "register", invite.code),
         data: {
           invite_code: invite.code,
         },
@@ -66,7 +74,7 @@ export async function POST(request: Request) {
     email,
     options: {
       shouldCreateUser: false,
-      emailRedirectTo: `${process.env.NEXT_PUBLIC_APP_URL ?? request.headers.get("origin") ?? ""}/auth/callback?mode=login`,
+      emailRedirectTo: buildAuthCallbackUrl(appOrigin, "login"),
     },
   });
 

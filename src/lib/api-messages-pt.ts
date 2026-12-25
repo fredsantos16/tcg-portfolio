@@ -7,6 +7,8 @@ export const AUTH_QUERY_ERROR_MESSAGES: Record<string, string> = {
   invite: "Convite inválido ou expirado. Verifica o código e tenta registar de novo.",
   no_profile:
     "Esta conta ainda não tem perfil. Regista-te com um convite válido.",
+  callback:
+    "Não foi possível concluir o registo. Tenta de novo com o mesmo convite.",
   config:
     "A aplicação não está configurada (Supabase em falta). Contacta quem gere o projeto.",
 };
