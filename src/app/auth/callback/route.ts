@@ -57,9 +57,12 @@ export async function GET(request: NextRequest) {
     return redirect(new URL("/login?error=auth", url.origin));
   }
 
-  const existingMeta = user.user_metadata as { invite_code?: string };
-  const inviteToUse =
-    inviteCode ?? existingMeta.invite_code ?? undefined;
+  // Google OAuth often returns `user_metadata: null`; avoid throwing before mode branch.
+  const userMeta = (user.user_metadata ?? {}) as {
+    invite_code?: string;
+    display_name?: string;
+  };
+  const inviteToUse = inviteCode ?? userMeta.invite_code ?? undefined;
 
   if (mode === "register") {
     try {
@@ -97,8 +100,7 @@ export async function GET(request: NextRequest) {
 
       const profile = await ensureProfile(
         user.id,
-        (user.user_metadata as { display_name?: string }).display_name ??
-          user.email?.split("@")[0],
+        userMeta.display_name ?? user.email?.split("@")[0],
       );
       await redeemInvite(invite.id);
       try {
