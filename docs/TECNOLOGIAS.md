@@ -60,13 +60,23 @@ Cores, tipografia e logótipos vêm do **manual de marca** em `docs/branding/`. 
 
 Na página **Scan**:
 
-- **Mesa 2×3:** grelha guiada na câmara (ou uma foto enviada); cada disparo gera **6 recortes** alinhados à grelha. Ideal para inventário rápido com cartas separadas na mesa.
-- **Câmara ao vivo:** `getUserMedia` — captura carta a carta (1–6 por lote), útil ao abrir boosters.
+- **Mesa 2×3:** contornos em forma de carta por cima da câmara; cada disparo gera **6 recortes** — exactamente o que está dentro de cada contorno. Ideal para inventário rápido com cartas separadas na mesa.
+- **Câmara ao vivo:** `getUserMedia` com um contorno de carta; captura carta a carta (1–6 por lote), útil ao abrir boosters.
 - **Ficheiros:** galeria (2–6 imagens, uma carta por imagem).
 
-Antes de **Analisar**, o browser corre **Tesseract.js** (OCR em inglês) em cada recorte e envia o texto ao servidor, que procura no catálogo (`searchText`). É **gratuito** (sem API cloud). Na confirmação revês o lote e ignoras células vazias.
+**Como o recorte bate certo com o ecrã:** a imagem da câmara é maior do que a caixa que vês (o browser corta as margens — `object-fit: cover`) e, no iPhone em retrato, vem «ao alto» (9:16). No momento da foto, `src/lib/scan/preview-mapping.ts` converte cada contorno do ecrã para píxeis reais da câmara com essas dimensões.
 
-Se existir `OPENAI_API_KEY`, o servidor ainda pode sugerir por visão quando não há texto legível. **Sem chave**, usas pesquisa manual nessas linhas.
+**Leitura (OCR) — Tesseract.js, gratuito, no telemóvel:** em cada carta lê só duas zonas (`src/lib/scan/card-regions.ts`): a **faixa do nome** e o **número de coleção** no canto inferior esquerdo («OGN · 124/298»). Cada zona é ampliada e passada a preto e branco (`src/lib/scan/image-preprocess.ts`); o número é lido como uma linha com só letras, dígitos e «/». Uma célula com pouco detalhe é marcada como vazia.
+
+**Reconhecimento no servidor** (`src/lib/scan/card-match.ts`):
+
+1. **Número de coleção** → impressão exacta (no catálogo RiftHunt, `OGN 124/298` = `ogn-124-298`).
+2. **Nome aproximado** → compara com os ~1 500 nomes do catálogo (distância de edição). ≥ 85 % = reconhecida; 70–85 % = «possível, confirma»; abaixo disso não sugere nada.
+3. **OpenAI** (só se existir `OPENAI_API_KEY`) → último recurso, com os mesmos limiares.
+
+Na confirmação cada carta mostra o estado (pelo número, pelo nome com %, a confirmar, não reconhecida, célula vazia), a foto ao lado da imagem do catálogo e a pesquisa manual para corrigir. Células vazias ficam ignoradas automaticamente.
+
+Para testar estas regras sem câmara nem base de dados: `npm test` (`tests/scan-*.test.ts`).
 
 ## Como trabalhar no dia-a-dia
 
