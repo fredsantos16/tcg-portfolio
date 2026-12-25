@@ -1,7 +1,11 @@
 "use client";
 
 import Image from "next/image";
+import { FolderOpen, LayoutGrid, Video } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ScanLiveCamera } from "@/components/scan-live-camera";
+import { ScanTableGridCamera } from "@/components/scan-table-grid-camera";
+import { TABLE_GRID_SLOTS } from "@/lib/scan/grid-layout";
 import { fetchPrintingSearch } from "@/lib/search-client";
 
 type Candidate = {
@@ -19,8 +23,11 @@ type SearchResult = {
   imgUrl: string | null;
 };
 
-const MIN_FILES = 2;
+const MIN_FILES_GALLERY = 2;
+const MIN_FILES_CAMERA = 1;
 const MAX_FILES = 6;
+
+type ScanInputMode = "camera" | "gallery" | "table";
 const ACCEPTED_TYPES = new Set([
   "image/jpeg",
   "image/jpg",
@@ -40,6 +47,7 @@ export function ScanSessionClient({
 }: {
   visionEnabled: boolean;
 }) {
+  const [inputMode, setInputMode] = useState<ScanInputMode>("camera");
   const [files, setFiles] = useState<File[]>([]);
   const [filePreviews, setFilePreviews] = useState<string[]>([]);
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -63,8 +71,15 @@ export function ScanSessionClient({
   );
   const searchSeq = useRef<Record<string, number>>({});
 
+  const minFiles =
+    inputMode === "table"
+      ? TABLE_GRID_SLOTS
+      : inputMode === "camera"
+        ? MIN_FILES_CAMERA
+        : MIN_FILES_GALLERY;
+  const maxFilesForMode = inputMode === "table" ? TABLE_GRID_SLOTS : MAX_FILES;
   const fileCountValid =
-    files.length >= MIN_FILES && files.length <= MAX_FILES;
+    files.length >= minFiles && files.length <= maxFilesForMode;
 
   useEffect(() => {
     const urls = files.map((f) => URL.createObjectURL(f));
@@ -95,12 +110,34 @@ export function ScanSessionClient({
 
     resetConfirmStep();
     setFiles((prev) => {
-      const merged = [...prev, ...allowed].slice(0, MAX_FILES);
-      if (prev.length + allowed.length > MAX_FILES) {
-        setStatus(`Máximo de ${MAX_FILES} imagens — as extras foram ignoradas.`, true);
+      const cap = inputMode === "table" ? TABLE_GRID_SLOTS : MAX_FILES;
+      const merged = [...prev, ...allowed].slice(0, cap);
+      if (prev.length + allowed.length > cap) {
+        setStatus(`Máximo de ${cap} imagens — as extras foram ignoradas.`, true);
       }
       return merged;
     });
+  }
+
+  function replaceMesaBatch(cellFiles: File[]) {
+    resetConfirmStep();
+    setFiles(cellFiles.slice(0, TABLE_GRID_SLOTS));
+    setMessage(null);
+    setMessageIsError(false);
+  }
+
+  async function processMesaPhoto(file: File) {
+    try {
+      const { cropTableGridFromFile } = await import("@/lib/scan/crop-grid-image");
+      const cells = await cropTableGridFromFile(file);
+      replaceMesaBatch(cells);
+      setStatus(
+        "6 recortes prontos. Carrega em Analisar para ler o texto de cada célula.",
+        false,
+      );
+    } catch {
+      setStatus("Não foi possível recortar a foto na grelha 2×3.", true);
+    }
   }
 
   function removeFileAt(index: number) {
@@ -125,7 +162,9 @@ export function ScanSessionClient({
   async function startSession() {
     if (!fileCountValid) {
       setStatus(
-        `Escolhe entre ${MIN_FILES} e ${MAX_FILES} fotos ou ficheiros de imagem.`,
+        inputMode === "camera"
+          ? `Captura entre ${MIN_FILES_CAMERA} e ${MAX_FILES} cartas antes de analisar.`
+          : `Escolhe entre ${MIN_FILES_GALLERY} e ${MAX_FILES} fotos ou ficheiros de imagem.`,
         true,
       );
       return;
@@ -133,10 +172,22 @@ export function ScanSessionClient({
     setLoading(true);
     setStatus("");
     try {
+      const { recognizeCardNameFromFile } = await import(
+        "@/lib/scan/ocr-browser"
+      );
+      const ocrHints: (string | undefined)[] = [];
+      for (let i = 0; i < files.length; i++) {
+        setStatus(`A ler texto nas cartas (${i + 1}/${files.length})…`);
+        const { name, raw } = await recognizeCardNameFromFile(files[i]);
+        const hint = (name ?? raw.trim()) || "";
+        ocrHints.push(hint.length >= 2 ? hint : undefined);
+      }
+
       const images = await Promise.all(
-        files.map(async (file) => ({
+        files.map(async (file, index) => ({
           dataUrl: await fileToDataUrl(file),
           mimeType: file.type || "image/jpeg",
+          ocrHint: ocrHints[index],
         })),
       );
 
@@ -177,15 +228,23 @@ export function ScanSessionClient({
         };
       }
       setSelections(initial);
-      setSearchResults({});
-      if (!visionEnabled) {
-        setStatus(
-          "Sugestão automática indisponível — pesquisa e escolhe cada carta na lista.",
-          false,
-        );
-      } else {
-        setStatus("Confirma ou ajusta cada carta antes de adicionar à coleção.");
+      const draft: Record<string, string> = {};
+      for (const c of data.candidates) {
+        if (c.suggestedName) {
+          draft[c.id] = c.suggestedName;
+        }
       }
+      setSearchDraft(draft);
+      setSearchResults({});
+      const linked = data.candidates.filter((c) => c.suggestedPrintingId).length;
+      setStatus(
+        linked > 0
+          ? `Revê o lote abaixo — ${linked} carta${linked === 1 ? "" : "s"} com correspondência no catálogo. Ajusta o resto ou ignora células vazias.`
+          : visionEnabled
+            ? "Revê as sugestões abaixo ou pesquisa manualmente cada carta."
+            : "Revê o lote abaixo. Usa a pesquisa em cada linha ou marca Ignorar nas células vazias.",
+        false,
+      );
     } catch {
       setStatus(
         "Sem ligação. Verifica a rede e tenta analisar outra vez.",
@@ -339,42 +398,144 @@ export function ScanSessionClient({
 
   return (
     <div className="min-w-0 space-y-6">
-      {!visionEnabled ? (
-        <div className="rounded-xl border border-brand-amber/40 bg-brand-amber/10 px-4 py-3 text-sm text-foreground">
-          A identificação automática por foto não está activa neste servidor.
-          Podes enviar imagens e escolher cada carta manualmente na pesquisa.
-        </div>
-      ) : null}
+      <div className="rounded-xl border border-brand-teal/30 bg-brand-teal/5 px-4 py-3 text-sm text-foreground">
+        A leitura do <strong>texto</strong> na carta (OCR gratuito no teu
+        dispositivo) sugere nomes antes de confirmares.{" "}
+        {visionEnabled
+          ? "Com OpenAI configurada, fotos sem texto legível podem ainda ter sugestão por visão."
+          : "Sem OpenAI, cartas ilegíveis ou foils pedem pesquisa manual."}
+      </div>
 
       <section className="card space-y-3">
-        <h2 className="font-display text-brand-teal">
-          1. Fotos ou ficheiros ({MIN_FILES}–{MAX_FILES} cartas)
-        </h2>
-        <p className="text-sm text-muted">
-          Cada imagem corresponde a uma carta. Podes acrescentar várias fotos
-          até ao limite — uma nova seleção junta às anteriores.
-        </p>
-        <label className="upload-zone">
-          <span className="font-medium text-foreground">
-            Escolher imagens ou tirar foto
-          </span>
-          <span className="text-xs">JPEG ou PNG · {MIN_FILES}–{MAX_FILES} ficheiros</span>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            capture="environment"
-            multiple
-            className="sr-only"
-            onChange={(e) => {
-              const next = Array.from(e.target.files ?? []);
-              if (next.length > 0) {
-                appendFiles(next);
-              }
-              e.target.value = "";
-            }}
-          />
-        </label>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-display text-brand-teal">
+            1. Imagens ({minFiles}–{MAX_FILES} cartas)
+          </h2>
+          <div
+            className="flex gap-1 rounded-full bg-surface-elevated p-1 text-sm"
+            role="tablist"
+            aria-label="Origem das imagens"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={inputMode === "camera"}
+              className={`nav-pill ${inputMode === "camera" ? "bg-surface font-semibold shadow-sm" : "text-muted"}`}
+              onClick={() => {
+                setInputMode("camera");
+                resetConfirmStep();
+              }}
+            >
+              <Video size={16} aria-hidden />
+              Câmara ao vivo
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={inputMode === "table"}
+              className={`nav-pill ${inputMode === "table" ? "bg-surface font-semibold shadow-sm" : "text-muted"}`}
+              onClick={() => {
+                setInputMode("table");
+                resetConfirmStep();
+                setFiles([]);
+              }}
+            >
+              <LayoutGrid size={16} aria-hidden />
+              Mesa 2×3
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={inputMode === "gallery"}
+              className={`nav-pill ${inputMode === "gallery" ? "bg-surface font-semibold shadow-sm" : "text-muted"}`}
+              onClick={() => {
+                setInputMode("gallery");
+                resetConfirmStep();
+              }}
+            >
+              <FolderOpen size={16} aria-hidden />
+              Ficheiros
+            </button>
+          </div>
+        </div>
+        {inputMode === "table" ? (
+          <>
+            <p className="text-sm text-muted">
+              Alinha até 6 cartas na grelha (2 filas × 3 colunas), fotografa de
+              cima e analisa o lote inteiro de uma vez. Células vazias podes
+              ignorar na confirmação.
+            </p>
+            <ScanTableGridCamera
+              disabled={loading || candidates.length > 0}
+              onMesaCapture={replaceMesaBatch}
+              onError={(text) => setStatus(text, true)}
+            />
+            <label className="upload-zone">
+              <span className="font-medium text-foreground">
+                Ou enviar uma foto da mesa
+              </span>
+              <span className="text-xs">JPEG ou PNG · grelha 2×3 automática</span>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="sr-only"
+                disabled={loading || candidates.length > 0}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) {
+                    void processMesaPhoto(file);
+                  }
+                  e.target.value = "";
+                }}
+              />
+            </label>
+          </>
+        ) : inputMode === "camera" ? (
+          <>
+            <p className="text-sm text-muted">
+              Ideal para abrir boosters: mantém a câmara aberta, captura cada
+              carta e analisa o lote quando quiseres (até {MAX_FILES} de cada
+              vez).
+            </p>
+            <ScanLiveCamera
+              disabled={loading || candidates.length > 0}
+              capturesInBatch={files.length}
+              maxCaptures={MAX_FILES}
+              onCapture={(file) => appendFiles([file])}
+              onError={(text) => setStatus(text, true)}
+            />
+          </>
+        ) : (
+          <>
+            <p className="text-sm text-muted">
+              Cada imagem corresponde a uma carta. Podes acrescentar várias
+              fotos até ao limite — uma nova seleção junta às anteriores.
+            </p>
+            <label className="upload-zone">
+              <span className="font-medium text-foreground">
+                Escolher imagens ou tirar foto
+              </span>
+              <span className="text-xs">
+                JPEG ou PNG · {MIN_FILES_GALLERY}–{MAX_FILES} ficheiros
+              </span>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                capture="environment"
+                multiple
+                className="sr-only"
+                onChange={(e) => {
+                  const next = Array.from(e.target.files ?? []);
+                  if (next.length > 0) {
+                    appendFiles(next);
+                  }
+                  e.target.value = "";
+                }}
+              />
+            </label>
+          </>
+        )}
         {files.length > 0 ? (
           <>
             <p
@@ -382,7 +543,7 @@ export function ScanSessionClient({
             >
               {files.length} ficheiro(s) seleccionado(s)
               {!fileCountValid
-                ? ` — escolhe entre ${MIN_FILES} e ${MAX_FILES}.`
+                ? ` — precisas de entre ${minFiles} e ${MAX_FILES}.`
                 : null}
             </p>
             <ul className="grid grid-cols-3 gap-2 sm:grid-cols-6">
@@ -424,16 +585,50 @@ export function ScanSessionClient({
 
       {candidates.length > 0 ? (
         <section className="space-y-4">
-          <h2 className="font-display text-brand-teal">2. Confirmar</h2>
-          {candidates.map((c) => {
+          <div className="space-y-1">
+            <h2 className="font-display text-brand-teal">2. Confirmar lote</h2>
+            <p className="text-sm text-muted">
+              Nada é guardado até carregares em Adicionar. Corrige linhas
+              incorrectas ou ignora células sem carta.
+            </p>
+          </div>
+          {candidates.map((c, index) => {
             const skipped = selections[c.id]?.skip;
             const preview =
               candidatePreviewById[c.id] ?? c.imageDataUrl ?? null;
+            const resolvedPrinting = selections[c.id]?.printingId;
+            const statusLabel = skipped
+              ? "Ignorada"
+              : resolvedPrinting
+                ? "Pronta"
+                : c.suggestedPrintingId
+                  ? "Sugestão no catálogo"
+                  : c.suggestedName
+                    ? "Nome lido — escolhe impressão"
+                    : "Sem leitura — pesquisa ou ignora";
             return (
               <article
                 key={c.id}
                 className={`card p-4 ${skipped ? "opacity-60" : ""}`}
               >
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-medium text-muted">
+                    {inputMode === "table"
+                      ? `Célula ${index + 1}`
+                      : `Carta ${index + 1}`}
+                  </span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 ${
+                      skipped
+                        ? "bg-surface-elevated text-muted"
+                        : resolvedPrinting || c.suggestedPrintingId
+                          ? "bg-brand-teal/15 text-brand-teal"
+                          : "bg-brand-amber/15 text-foreground"
+                    }`}
+                  >
+                    {statusLabel}
+                  </span>
+                </div>
                 <div className="flex flex-col gap-4 sm:flex-row">
                   {preview ? (
                     <Image
@@ -544,7 +739,17 @@ export function ScanSessionClient({
             disabled={loading}
             className="btn-primary w-full"
           >
-            {loading ? "A guardar…" : "Adicionar à coleção"}
+            {loading
+              ? "A guardar…"
+              : (() => {
+                  const n = candidates.filter(
+                    (c) =>
+                      selections[c.id]?.printingId && !selections[c.id]?.skip,
+                  ).length;
+                  return n > 0
+                    ? `Adicionar ${n} carta${n === 1 ? "" : "s"} à coleção`
+                    : "Adicionar à coleção";
+                })()}
           </button>
         </section>
       ) : null}

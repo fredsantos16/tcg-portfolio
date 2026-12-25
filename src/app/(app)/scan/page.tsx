@@ -14,8 +14,10 @@ export default function ScanPage() {
     <div className="min-w-0 space-y-4">
       <PageHeader title="Sessão de scan" />
       <p className="text-sm text-muted">
-        Adiciona cartas com fotos ou ficheiros de imagem (2–6 de uma vez).
-        Confirma cada carta na pesquisa antes de guardar na coleção.
+        Modo <strong className="font-medium">Mesa 2×3</strong>: uma foto com até
+        6 cartas alinhadas na grelha. Modo câmara: captura carta a carta (1–6).
+        O texto é lido gratuitamente no dispositivo; revê o lote antes de
+        guardar na coleção.
       </p>
       <ScanSessionClient visionEnabled={visionEnabled} />
     </div>

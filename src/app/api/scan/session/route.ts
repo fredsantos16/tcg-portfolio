@@ -1,16 +1,15 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/db";
 import {
   collectionEntries,
-  printings,
   scanCandidates,
   scanSessions,
 } from "@/db/schema";
 import { upsertTodayPortfolioSnapshot } from "@/lib/portfolio";
 import { requireProfileForApi } from "@/lib/require-profile-api";
-import { recognizeCardFromImage } from "@/lib/vision";
+import { suggestCardForScanImage } from "@/lib/recognition";
 import { createClient } from "@/lib/supabase/server";
 
 const createSchema = z.object({
@@ -19,6 +18,7 @@ const createSchema = z.object({
       z.object({
         dataUrl: z.string().min(32),
         mimeType: z.string().default("image/jpeg"),
+        ocrHint: z.string().min(1).max(400).optional(),
       }),
     )
     .min(1)
@@ -60,21 +60,14 @@ export async function POST(request: Request) {
 
   const candidates = [];
   for (const image of parsed.data.images) {
-    const suggestions = await recognizeCardFromImage(
-      image.dataUrl,
-      image.mimeType,
-    );
-    const suggestedName = suggestions[0]?.cardName ?? null;
-
-    let suggestedPrintingId: string | null = null;
-    if (suggestedName) {
-      const [match] = await db
-        .select({ id: printings.id })
-        .from(printings)
-        .where(sql`${printings.searchText} ILIKE ${`%${suggestedName.toLowerCase()}%`}`)
-        .limit(1);
-      suggestedPrintingId = match?.id ?? null;
-    }
+    const suggestions = await suggestCardForScanImage({
+      imageDataUrl: image.dataUrl,
+      mimeType: image.mimeType,
+      ocrHint: image.ocrHint ?? null,
+    });
+    const top = suggestions[0];
+    const suggestedName = top?.cardName ?? null;
+    const suggestedPrintingId = top?.printingId ?? null;
 
     const [candidate] = await db
       .insert(scanCandidates)
@@ -83,7 +76,7 @@ export async function POST(request: Request) {
         imageDataUrl: image.dataUrl.slice(0, 2_500_000),
         suggestedName,
         suggestedPrintingId,
-        recognitionSource: suggestions[0]?.source ?? "manual",
+        recognitionSource: top?.source ?? "manual",
         status: "pending",
       })
       .returning();

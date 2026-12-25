@@ -56,9 +56,17 @@ Ficheiro `manifest.webmanifest` + ícone: no telemóvel podes “adicionar ao ec
 
 Cores, tipografia e logótipos vêm do **manual de marca** em `docs/branding/`. Para desenvolver UI, usa **`docs/branding/TOKENS.md`** e `src/app/globals.css` (esquema **creme** + faixas teal, tokens `--brand-*`). Logótipos em `public/brand/` (variante **dark teal** no header, branco no auth); favicons em `public/icons/`. Fontes locais em `public/fonts/`: **Tondu**, **Sofia Sans**, **Manrope** (via `next/font/local` em `src/lib/fonts.ts`; compatível com `npm run dev` / Turbopack).
 
-### Scan (opcional OpenAI)
+### Scan (mesa 2×3, câmara, OCR gratuito, OpenAI opcional)
 
-Se existir `OPENAI_API_KEY`, o servidor tenta sugerir nomes de cartas a partir da foto. **Sem chave**, o fluxo continua: pesquisas manualmente na confirmação.
+Na página **Scan**:
+
+- **Mesa 2×3:** grelha guiada na câmara (ou uma foto enviada); cada disparo gera **6 recortes** alinhados à grelha. Ideal para inventário rápido com cartas separadas na mesa.
+- **Câmara ao vivo:** `getUserMedia` — captura carta a carta (1–6 por lote), útil ao abrir boosters.
+- **Ficheiros:** galeria (2–6 imagens, uma carta por imagem).
+
+Antes de **Analisar**, o browser corre **Tesseract.js** (OCR em inglês) em cada recorte e envia o texto ao servidor, que procura no catálogo (`searchText`). É **gratuito** (sem API cloud). Na confirmação revês o lote e ignoras células vazias.
+
+Se existir `OPENAI_API_KEY`, o servidor ainda pode sugerir por visão quando não há texto legível. **Sem chave**, usas pesquisa manual nessas linhas.
 
 ## Como trabalhar no dia-a-dia
 
@@ -70,7 +78,7 @@ Se existir `OPENAI_API_KEY`, o servidor tenta sugerir nomes de cartas a partir d
 
 ### Vercel (hosting)
 
-A Vercel compila o projeto (`npm run build`) e serve cada push/PR. **Não** agendamos sync na Vercel (o cron nativo não envia o segredo `x-sync-secret`). Configuração detalhada: **`docs/DEPLOY_VERCEL.md`**.
+A Vercel compila o projeto (`npm run build`) e serve cada push/PR. **Não** agendamos sync na Vercel (o cron nativo não envia o segredo `x-sync-secret`). O **scan** em produção usa a câmara do telemóvel e OCR **no browser** (Tesseract) — sem API extra na Vercel; só `OPENAI_API_KEY` se quiseres fallback por visão. Configuração detalhada: **`docs/DEPLOY_VERCEL.md`**.
 
 ### GitHub Actions (grátis)
 

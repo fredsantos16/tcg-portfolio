@@ -21,7 +21,7 @@ Branch principal: **`main`** (MVP fundacional). Branch de feature histórica: **
 - **Coleção:** pesquisa e scan, grelha/lista, quantidades, valor estimado e cartas únicas. Versões Normal/Foil e edições com o mesmo `oracleId` contam uma vez nas únicas; sem esse identificador, usa-se `printingId`.
 - **Valor:** distingue coleção vazia, preços indisponíveis e estimativa parcial. O histórico começa no primeiro valor positivo; compara os dois últimos registos diários quando ambos têm valor positivo. A variação inclui alterações de quantidade, não só de preço.
 - **Amigos:** copiar ou partilhar o código e consultar mutuamente as coleções em modo de leitura. O menu de conta está no avatar.
-- **Scan MVP:** várias imagens / câmara, reconhecimento opcional (`OPENAI_API_KEY`), confirmação em lote.
+- **Scan:** modo **Mesa 2×3** (uma foto → 6 recortes), câmara ao vivo no browser (1–6 por lote), ou ficheiros (2–6); **OCR gratuito** (Tesseract no browser) + pesquisa no catálogo; OpenAI opcional (`OPENAI_API_KEY`) como fallback; confirmação em lote.
 - **Docs PT:** `docs/TECNOLOGIAS.md`, `docs/project-context.md`, `docs/DEPLOY_VERCEL.md` (deploy HTTPS).
 - **Marca SealedUp:** esquema UI **creme** (workspace) + faixas teal, Tondu/Sofia/Manrope; **`docs/branding/TOKENS.md`** e `src/app/globals.css`.
 
@@ -84,8 +84,9 @@ Opcional: `OPENAI_API_KEY` para sugestões de visão no ecrã de confirmação d
 Para testar no telemóvel (HTTPS, câmara, PWA) sem depender de `localhost`:
 
 1. Segue o guia **[`docs/DEPLOY_VERCEL.md`](docs/DEPLOY_VERCEL.md)** — import do GitHub, variáveis de ambiente (espelho de `.env.example`), Supabase Auth (produção + wildcard preview), secrets `APP_URL` / `SYNC_SECRET` no GitHub.
-2. **Preview sem merge:** faz deploy de um branch (ex. `cursor/scan-mesa-grid-ocr-04f1`) via PR ou deployment manual na Vercel; ver secção 5 do guia.
-3. O sync diário mantém-se no **GitHub Actions** — não uses Vercel Cron para `/api/sync`.
+2. **Preview sem merge:** faz deploy de um branch de scan via PR ou deployment manual na Vercel; ver secção 5 do guia.
+3. **Scan em produção:** câmara (HTTPS) + **OCR no browser** (Tesseract.js) — **não** precisas de variáveis novas na Vercel; `OPENAI_API_KEY` continua opcional para hints de visão.
+4. O sync diário mantém-se no **GitHub Actions** — não uses Vercel Cron para `/api/sync`.
 
 ## Sync automático do catálogo
 
