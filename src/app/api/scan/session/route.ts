@@ -9,7 +9,7 @@ import {
   scanSessions,
 } from "@/db/schema";
 import { upsertTodayPortfolioSnapshot } from "@/lib/portfolio";
-import { getProfile } from "@/lib/profiles";
+import { requireProfileForApi } from "@/lib/require-profile-api";
 import { recognizeCardFromImage } from "@/lib/vision";
 import { createClient } from "@/lib/supabase/server";
 
@@ -34,10 +34,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const profile = await getProfile(user.id);
-  if (!profile) {
-    return NextResponse.json({ error: "Profile missing" }, { status: 403 });
+  const profileGate = await requireProfileForApi(user.id);
+  if (!profileGate.ok) {
+    return profileGate.response;
   }
+  const profile = profileGate.profile;
 
   let json: unknown;
   try {
@@ -120,10 +121,11 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const profile = await getProfile(user.id);
-  if (!profile) {
-    return NextResponse.json({ error: "Profile missing" }, { status: 403 });
+  const profileGate = await requireProfileForApi(user.id);
+  if (!profileGate.ok) {
+    return profileGate.response;
   }
+  const profile = profileGate.profile;
 
   let json: unknown;
   try {

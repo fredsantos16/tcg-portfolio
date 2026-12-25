@@ -5,7 +5,7 @@ import { getDb } from "@/db";
 import { collectionEntries } from "@/db/schema";
 import { upsertTodayPortfolioSnapshot } from "@/lib/portfolio";
 import { pickPrice } from "@/lib/pricing";
-import { getProfile } from "@/lib/profiles";
+import { requireProfileForApi } from "@/lib/require-profile-api";
 import { createClient } from "@/lib/supabase/server";
 
 const patchSchema = z.object({
@@ -23,10 +23,11 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const profile = await getProfile(user.id);
-  if (!profile) {
-    return NextResponse.json({ error: "Profile missing" }, { status: 403 });
+  const profileGate = await requireProfileForApi(user.id);
+  if (!profileGate.ok) {
+    return profileGate.response;
   }
+  const profile = profileGate.profile;
 
   const db = getDb();
   const rows = await db
@@ -51,10 +52,11 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const profile = await getProfile(user.id);
-  if (!profile) {
-    return NextResponse.json({ error: "Profile missing" }, { status: 403 });
+  const profileGate = await requireProfileForApi(user.id);
+  if (!profileGate.ok) {
+    return profileGate.response;
   }
+  const profile = profileGate.profile;
 
   let json: unknown;
   try {

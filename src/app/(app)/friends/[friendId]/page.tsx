@@ -5,7 +5,7 @@ import { isUuid } from "@/lib/uuid";
 import { PageHeader } from "@/components/page-header";
 import { getFriendCollection } from "@/lib/friends";
 import { formatEurPt } from "@/lib/format";
-import { getProfile } from "@/lib/profiles";
+import { requireProfileForPage } from "@/lib/require-profile-page";
 import { createClient } from "@/lib/supabase/server";
 
 type Params = { params: Promise<{ friendId: string }> };
@@ -23,10 +23,11 @@ export default async function FriendCollectionPage({ params }: Params) {
     return null;
   }
 
-  const profile = await getProfile(user.id);
-  if (!profile) {
-    return null;
+  const profileGate = await requireProfileForPage(user.id);
+  if (!profileGate.ok) {
+    return profileGate.element;
   }
+  const profile = profileGate.profile;
 
   const data = await getFriendCollection(profile.id, friendId);
   if (!data) {

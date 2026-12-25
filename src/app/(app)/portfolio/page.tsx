@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import { MissingProfileMessage } from "@/components/missing-profile-message";
 import { PortfolioOverview } from "@/components/portfolio-overview";
 import { getPortfolioValuation, getPortfolioHistory } from "@/lib/portfolio";
-import { getProfile } from "@/lib/profiles";
+import { requireProfileForPage } from "@/lib/require-profile-page";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
@@ -18,10 +17,11 @@ export default async function PortfolioPage() {
     return null;
   }
 
-  const profile = await getProfile(user.id);
-  if (!profile) {
-    return <MissingProfileMessage />;
+  const profileGate = await requireProfileForPage(user.id);
+  if (!profileGate.ok) {
+    return profileGate.element;
   }
+  const profile = profileGate.profile;
 
   const [{ totals }, history] = await Promise.all([
     getPortfolioValuation(profile.id),
