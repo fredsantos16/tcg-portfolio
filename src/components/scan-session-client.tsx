@@ -179,13 +179,20 @@ export function ScanSessionClient({
   // O OpenCV.js (deteção das cartas) pesa ~3,4 MB: começa a descarregá-lo
   // enquanto o utilizador prepara a mesa, para a primeira foto não esperar.
   useEffect(() => {
-    const timer = window.setTimeout(() => {
+    const preload = () => {
       void import("@/lib/scan/opencv-loader")
         .then(({ loadOpenCv }) => loadOpenCv())
         .catch(() => {
           // Sem OpenCV a câmara ao vivo usa o recorte simples; a foto completa mostra o erro ao tentar.
         });
-    }, 1500);
+    };
+    // Espera que a página (e a câmara) estejam estáveis: compilar o detector
+    // ocupa o processador durante alguns centésimos de segundo.
+    if (typeof window.requestIdleCallback === "function") {
+      const handle = window.requestIdleCallback(preload, { timeout: 4000 });
+      return () => window.cancelIdleCallback(handle);
+    }
+    const timer = window.setTimeout(preload, 2500);
     return () => window.clearTimeout(timer);
   }, []);
 
@@ -579,7 +586,7 @@ export function ScanSessionClient({
               }}
             >
               <LayoutGrid size={16} aria-hidden />
-              Mesa 2×3
+              Mesa
             </button>
             <button
               type="button"

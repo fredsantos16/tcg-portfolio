@@ -75,6 +75,8 @@ A geometria pura (cantos, perspetiva, divisão, ordem de leitura) está em `src/
 
 **Nota técnica:** o OpenCV.js menciona módulos só de Node (`fs`, `path`, `crypto`); `next.config.ts` substitui-os por um módulo vazio no browser.
 
+**Nota técnica 2:** o objeto do OpenCV.js tem um método `then`, por isso o JavaScript confunde-o com uma *Promise* e, ao carregá-lo, ficava a "esperar por ele" para sempre — a página congelava. `src/lib/scan/opencv-runtime.ts` retira esse `then` antes de o entregar ao resto da app; o carregamento só começa quando o browser está livre (`requestIdleCallback`), para não interromper a câmara.
+
 **Leitura (OCR) — Tesseract.js, gratuito, no telemóvel:** em cada carta lê só duas zonas (`src/lib/scan/card-regions.ts`): a **faixa do nome** e o **número de coleção** no canto inferior esquerdo («OGN · 124/298»). Cada zona é ampliada e passada a preto e branco (`src/lib/scan/image-preprocess.ts`); o número é lido como uma linha com só letras, dígitos e «/». Uma célula com pouco detalhe é marcada como vazia. Se a carta estiver de pernas para o ar (a caixa de texto clara fica em cima), é rodada antes de ler.
 
 **Reconhecimento no servidor** (`src/lib/scan/card-match.ts`):
