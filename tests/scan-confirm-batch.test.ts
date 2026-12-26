@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   canConfirmBatch,
   computeConfirmStats,
+  isTrustedRecognition,
 } from "../src/lib/scan/confirm-batch-stats";
 import type { ScanRecognition } from "../src/lib/recognition";
 
@@ -22,7 +23,8 @@ function rec(kind: ScanRecognition["kind"]): ScanRecognition {
 }
 
 describe("confirm batch stats", () => {
-  it("requires validation on recognized cards", () => {
+  it("trusted kinds skip per-card validation", () => {
+    assert.equal(isTrustedRecognition("image"), true);
     const candidates = [{ id: "a", recognition: rec("image") }];
     const selections = {
       a: {
@@ -34,12 +36,34 @@ describe("confirm batch stats", () => {
       },
     };
     const stats = computeConfirmStats(candidates, selections);
-    assert.equal(stats.ready, 0);
-    assert.equal(stats.pending, 1);
+    assert.equal(stats.ready, 1);
+    assert.equal(canConfirmBatch(candidates, selections).ok, true);
+  });
+
+  it("blocks batch while uncertain rows lack a pick", () => {
+    const candidates = [
+      { id: "a", recognition: rec("image") },
+      { id: "b", recognition: rec("uncertain") },
+    ];
+    const selections = {
+      a: {
+        printingId: "p1",
+        quantity: 1,
+        finish: "normal" as const,
+        correcting: false,
+        validated: false,
+      },
+      b: {
+        quantity: 1,
+        finish: "normal" as const,
+        correcting: false,
+        validated: false,
+      },
+    };
     assert.equal(canConfirmBatch(candidates, selections).ok, false);
   });
 
-  it("allows add when every active row is validated", () => {
+  it("allows batch when every active row is resolved", () => {
     const candidates = [
       { id: "a", recognition: rec("image") },
       { id: "b", recognition: rec("uncertain") },
@@ -50,7 +74,7 @@ describe("confirm batch stats", () => {
         quantity: 2,
         finish: "normal" as const,
         correcting: false,
-        validated: true,
+        validated: false,
       },
       b: {
         printingId: "p2",

@@ -13,7 +13,7 @@ import type { ScanRecognition, ScanSuggestion } from "@/lib/recognition";
 import type { ScanOcrReading } from "@/lib/scan/card-match";
 import { formatCollectorLabel } from "@/lib/scan/collector-number";
 import { TABLE_GRID_SLOTS } from "@/lib/scan/grid-layout";
-import { canConfirmBatch } from "@/lib/scan/confirm-batch-stats";
+import { canConfirmBatch, isTrustedRecognition } from "@/lib/scan/confirm-batch-stats";
 import type { CardFinishOption } from "@/lib/printings/available-finishes";
 import { fetchPrintingFinishes, fetchPrintingSearch } from "@/lib/search-client";
 
@@ -397,7 +397,7 @@ export function ScanSessionClient({
           skip: kind === "empty",
           finish: "normal",
           correcting: false,
-          validated: false,
+          validated: Boolean(pid && isTrustedRecognition(kind)),
         };
         if (kind === "uncertain" && cardName) {
           draft[c.id] = cardName;
@@ -505,7 +505,7 @@ export function ScanSessionClient({
         printingId: sel?.printingId,
         quantity: clampQuantity(sel?.quantity ?? 1),
         finish: sel?.finish ?? "normal",
-        skip: Boolean(sel?.skip) || !sel?.printingId || !sel?.validated,
+        skip: Boolean(sel?.skip) || !sel?.printingId,
       };
     });
     const toAdd = items.filter((i) => i.printingId && !i.skip);
