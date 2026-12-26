@@ -1,5 +1,11 @@
 import type { ScanRecognition } from "@/lib/recognition";
 
+const TRUSTED_KINDS = new Set<ScanRecognition["kind"]>(["number", "name", "image"]);
+
+export function isTrustedRecognition(kind: ScanRecognition["kind"]): boolean {
+  return TRUSTED_KINDS.has(kind);
+}
+
 export type ConfirmRowSelectionStats = {
   printingId?: string;
   quantity: number;
@@ -38,6 +44,9 @@ function rowNeedsValidation(
   recognition: ScanRecognition,
   selection: ConfirmRowSelectionStats | undefined,
 ): boolean {
+  if (TRUSTED_KINDS.has(recognition.kind)) {
+    return false;
+  }
   if (selection?.skip || recognition.kind === "empty" || !selection?.printingId) {
     return false;
   }
@@ -82,12 +91,12 @@ export function canConfirmBatch(
     return { ok: false, message: "Não há cartas para adicionar." };
   }
   if (stats.ready === 0) {
-    return { ok: false, message: "Confirma ou ignora cada carta antes de adicionar." };
+    return { ok: false, message: "Resolve ou ignora as cartas em falta." };
   }
   if (stats.pending > 0) {
     return {
       ok: false,
-      message: `Falta confirmar ou resolver ${stats.pending} ${stats.pending === 1 ? "carta" : "cartas"}.`,
+      message: `Falta resolver ${stats.pending} ${stats.pending === 1 ? "carta" : "cartas"} (ou ignora).`,
     };
   }
   return { ok: true };

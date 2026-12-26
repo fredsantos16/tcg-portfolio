@@ -12,6 +12,7 @@ import { formatCollectorLabel } from "@/lib/scan/collector-number";
 import {
   canConfirmBatch,
   computeConfirmStats,
+  isTrustedRecognition,
   type ConfirmBatchStats,
 } from "@/lib/scan/confirm-batch-stats";
 
@@ -104,9 +105,6 @@ function statusShort(recognition: ScanRecognition, selection: ConfirmRowSelectio
   if (selection?.skip) {
     return recognition.kind === "empty" ? "Vazia" : "Ignorada";
   }
-  if (selection?.printingId && !selection.validated && AUTO_KINDS.has(recognition.kind)) {
-    return "Confirmar";
-  }
   switch (recognition.kind) {
     case "number":
       return "Pelo número";
@@ -194,8 +192,8 @@ export function ScanConfirmBatch(props: {
       <div className="space-y-1">
         <h2 className="font-display text-brand-teal">2. Confirmar lote</h2>
         <p className="text-sm text-muted">
-          Toca <strong>Está certa</strong> em cada carta reconhecida, resolve as dúvidas ou usa{" "}
-          <strong>Ignorar</strong> para excluir uma linha.
+          Revê as cartas abaixo. Se estiver tudo certo, confirma o lote no fim. Corrige com{" "}
+          <strong>Corrigir</strong>, resolve dúvidas ou <strong>Ignorar</strong>.
         </p>
       </div>
 
@@ -235,10 +233,14 @@ export function ScanConfirmBatch(props: {
           {loading
             ? "A guardar…"
             : confirmGate.ok
-              ? `Adicionar ${stats.ready} carta${stats.ready === 1 ? "" : "s"} à coleção`
-              : "Confirma todas as cartas"}
+              ? `Tudo certo — adicionar ${stats.ready} carta${stats.ready === 1 ? "" : "s"}`
+              : "Revê o lote"}
         </button>
-        {!confirmGate.ok && confirmGate.message && stats.ready > 0 ? (
+        {confirmGate.ok ? (
+          <p className="mt-2 text-center text-xs text-muted">
+            Quantidade total {stats.totalQty}
+          </p>
+        ) : confirmGate.message ? (
           <p className="mt-2 text-center text-xs text-muted">{confirmGate.message}</p>
         ) : null}
       </div>
@@ -322,10 +324,13 @@ function ConfirmRow(props: {
   }
 
   if (rowIsCompact(recognition, selection)) {
+    const trusted = isTrustedRecognition(recognition.kind);
     return (
       <li
         className={`card p-3 ${
-          selection?.validated ? "border-l-4 border-l-brand-teal" : "border-l-4 border-l-brand-amber/60"
+          trusted || selection?.validated
+            ? "border-l-4 border-l-brand-teal"
+            : "border-l-4 border-l-brand-amber/60"
         }`}
       >
         <CompactRowBody
@@ -414,21 +419,10 @@ function CompactRowBody(props: {
         availableFinishes={availableFinishes}
         onSelectionChange={onSelectionChange}
       />
-      {!selection.validated ? (
-        <button
-          type="button"
-          className="btn-mint w-full text-sm"
-          onClick={() => onSelectionChange({ validated: true })}
-        >
-          Está certa
-        </button>
-      ) : null}
       <RowActions
         selection={selection}
         correcting={selection.correcting}
-        onCorrect={() =>
-          onSelectionChange({ correcting: true, validated: false })
-        }
+        onCorrect={() => onSelectionChange({ correcting: true })}
         onCloseSearch={() => onSelectionChange({ correcting: false })}
         onSkip={() => onSelectionChange({ skip: true })}
       />
@@ -585,9 +579,7 @@ function ExpandedContent(props: {
       <RowActions
         selection={selection}
         correcting={Boolean(selection?.correcting)}
-        onCorrect={() =>
-          onSelectionChange({ correcting: true, validated: false })
-        }
+        onCorrect={() => onSelectionChange({ correcting: true })}
         onCloseSearch={() => onSelectionChange({ correcting: false })}
         onSkip={() => onSelectionChange({ skip: true })}
       />
@@ -737,7 +729,7 @@ function RowControls(props: {
       {selection.validated ? (
         <span className="flex items-center gap-1 text-xs text-brand-teal">
           <Check className="size-4" aria-hidden />
-          Confirmada
+          Escolhida
         </span>
       ) : null}
       <div className="flex items-center gap-1">

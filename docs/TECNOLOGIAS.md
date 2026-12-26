@@ -103,7 +103,7 @@ No scan, o servidor (`src/lib/scan/art-fingerprint-server.ts`, com o **sharp**) 
 
 Os limiares foram afinados com as fotos reais (`tests/scan-image-match-real-photos.test.ts` corre o caminho completo — deteção, recorte, JPEG, assinaturas — contra o catálogo inteiro guardado em `tests/fixtures/scan-catalog-art.json`).
 
-No passo **Confirmar lote** (`src/components/scan-confirm-batch.tsx`) cada carta reconhecida pede **Está certa** antes de entrar no lote; **Ignorar** tira a linha; **Corrigir** abre a pesquisa. **Normal/Foil** só aparece quando o catálogo tem preços para os dois acabamentos (`price_snapshots`). O botão **Adicionar** só ativa quando todas as linhas activas estão confirmadas ou resolvidas. Dúvidas mostram **«Qual destas é?»** ou pesquisa. Depois de guardar: **Ver coleção** ou **Escanear outra mesa**.
+No passo **Confirmar lote** (`src/components/scan-confirm-batch.tsx`) as cartas com identificação forte (número, nome ou imagem) entram no lote sem confirmação individual — revês a lista e carregas **Tudo certo — adicionar N cartas** no fundo. **Ignorar** tira a linha; **Corrigir** abre a pesquisa; dúvidas mostram **«Qual destas é?»**. **Normal/Foil** só quando o catálogo tem os dois em `price_snapshots`. Depois de guardar: **Ver coleção** ou **Escanear outra mesa**.
 
 Para testar estas regras sem câmara nem base de dados: `npm test` (`tests/scan-*.test.ts`).
 
