@@ -4,7 +4,8 @@ import { type RgbaPixels, toWhiteness } from "@/lib/scan/image-preprocess";
  * Uma carta rectificada ao alto pode estar virada 180°. Numa carta normal a
  * caixa de texto (branca) fica em baixo e a arte em cima; em cartas full-art
  * ou foil (caixa de texto escura ou colorida) não há caixa branca e a
- * orientação fica por decidir — nesse caso não se roda nada.
+ * orientação fica por decidir — nesse caso comparamos as duas hipóteses
+ * (0° e 180°) com uma pontuação combinada (caixa de texto + canto do número).
  */
 export type CardOrientation = "upright" | "flipped" | "unknown";
 
@@ -22,6 +23,19 @@ const MIN_BRIGHTEST_WHITENESS = 60;
 const MIN_TEXT_BOX_WHITE_SHARE = 0.35;
 /** A caixa de texto tem de ser pelo menos este múltiplo da faixa oposta. */
 const MIN_SHARE_RATIO = 2;
+/** Faixa do número de coleção (canto inferior esquerdo), em fração da carta ao alto. */
+const COLLECTOR_BAND: [number, number] = [0.88, 0.99];
+const COLLECTOR_X_END = 0.42;
+/** Margem mínima entre pontuações para escolher 0° vs 180°. */
+const SCORE_MARGIN = 4;
+
+type OrientationSignals = {
+  lower: number;
+  upper: number;
+  uprightCollector: number;
+  flippedCollector: number;
+  fromText: CardOrientation;
+};
 
 function percentile(values: Uint8Array, fraction: number): number {
   const hist = new Uint32Array(256);
@@ -52,16 +66,36 @@ function bandWhiteShare(white: Uint8Array, width: number, height: number, band: 
   return count / Math.max(1, to - from);
 }
 
-export function detectCardOrientation(pixels: RgbaPixels): CardOrientation {
-  const white = toWhiteness(pixels);
-  const { width, height } = pixels;
-  const brightest = percentile(white, BRIGHTEST_PERCENTILE);
-  if (brightest < MIN_BRIGHTEST_WHITENESS) {
-    return "unknown";
+function collectorBandWhiteShare(
+  white: Uint8Array,
+  width: number,
+  height: number,
+  threshold: number,
+  /** Se true, mede a zona que seria o canto inferior esquerdo numa carta rodada 180°. */
+  asFlipped: boolean,
+): number {
+  const yBand = asFlipped
+    ? ([1 - COLLECTOR_BAND[1], 1 - COLLECTOR_BAND[0]] as [number, number])
+    : COLLECTOR_BAND;
+  const fromY = Math.round(yBand[0] * height);
+  const toY = Math.round(yBand[1] * height);
+  const xEnd = Math.round(COLLECTOR_X_END * width);
+  const xStart = asFlipped ? width - xEnd : 0;
+  const xStop = asFlipped ? width : xEnd;
+  let count = 0;
+  let total = 0;
+  for (let y = fromY; y < toY; y++) {
+    for (let x = xStart; x < xStop; x++) {
+      total += 1;
+      if (white[y * width + x] >= threshold) {
+        count += 1;
+      }
+    }
   }
-  const threshold = brightest * WHITE_FRACTION_OF_BRIGHTEST;
-  const lower = bandWhiteShare(white, width, height, TEXT_BOX_BAND, threshold);
-  const upper = bandWhiteShare(white, width, height, [1 - TEXT_BOX_BAND[1], 1 - TEXT_BOX_BAND[0]], threshold);
+  return count / Math.max(1, total);
+}
+
+function orientationFromTextBox(lower: number, upper: number): CardOrientation {
   if (lower >= MIN_TEXT_BOX_WHITE_SHARE && lower >= upper * MIN_SHARE_RATIO) {
     return "upright";
   }
@@ -69,6 +103,98 @@ export function detectCardOrientation(pixels: RgbaPixels): CardOrientation {
     return "flipped";
   }
   return "unknown";
+}
+
+function measureOrientationSignals(pixels: RgbaPixels): OrientationSignals | null {
+  const white = toWhiteness(pixels);
+  const { width, height } = pixels;
+  const brightest = percentile(white, BRIGHTEST_PERCENTILE);
+  if (brightest < MIN_BRIGHTEST_WHITENESS) {
+    return null;
+  }
+  const threshold = brightest * WHITE_FRACTION_OF_BRIGHTEST;
+  const lower = bandWhiteShare(white, width, height, TEXT_BOX_BAND, threshold);
+  const upper = bandWhiteShare(white, width, height, [1 - TEXT_BOX_BAND[1], 1 - TEXT_BOX_BAND[0]], threshold);
+  const uprightCollector = collectorBandWhiteShare(white, width, height, threshold, false);
+  const flippedCollector = collectorBandWhiteShare(white, width, height, threshold, true);
+  return {
+    lower,
+    upper,
+    uprightCollector,
+    flippedCollector,
+    fromText: orientationFromTextBox(lower, upper),
+  };
+}
+
+/**
+ * Quanto maior, mais provável que a imagem já esteja ao alto (caixa em baixo,
+ * número no canto inferior esquerdo).
+ */
+function uprightnessScore(signals: OrientationSignals): number {
+  let score = 0;
+  const { lower, upper, uprightCollector, flippedCollector } = signals;
+  if (lower >= MIN_TEXT_BOX_WHITE_SHARE && lower >= upper * MIN_SHARE_RATIO) {
+    score += 90;
+  } else if (upper >= MIN_TEXT_BOX_WHITE_SHARE && upper >= lower * MIN_SHARE_RATIO) {
+    score -= 90;
+  } else {
+    score += (lower - upper) * 45;
+  }
+  score += (uprightCollector - flippedCollector) * 55;
+  return score;
+}
+
+function collectorFavorsFlip(signals: OrientationSignals): boolean {
+  const { uprightCollector, flippedCollector } = signals;
+  return flippedCollector > uprightCollector * 1.35 && flippedCollector - uprightCollector >= 0.2;
+}
+
+export function detectCardOrientation(pixels: RgbaPixels): CardOrientation {
+  const signals = measureOrientationSignals(pixels);
+  if (!signals) {
+    return "unknown";
+  }
+
+  if (signals.fromText === "flipped") {
+    return "flipped";
+  }
+
+  if (signals.fromText === "upright") {
+    const weakLowerDominance = signals.lower < signals.upper * (MIN_SHARE_RATIO + 0.75);
+    if (weakLowerDominance && collectorFavorsFlip(signals)) {
+      return "flipped";
+    }
+    return "upright";
+  }
+
+  const { uprightCollector, flippedCollector } = signals;
+  const collectorContrast = Math.abs(uprightCollector - flippedCollector);
+  const strongCollector =
+    Math.max(uprightCollector, flippedCollector) >= 0.28 && collectorContrast >= 0.18;
+
+  if (!strongCollector) {
+    return "unknown";
+  }
+
+  const rotated = measureOrientationSignals(rotateRgba180(pixels));
+  if (!rotated) {
+    return "unknown";
+  }
+  const asIs = uprightnessScore(signals);
+  const turned = uprightnessScore(rotated);
+  if (asIs >= turned + SCORE_MARGIN) {
+    return "upright";
+  }
+  if (turned >= asIs + SCORE_MARGIN) {
+    return "flipped";
+  }
+  return "unknown";
+}
+
+/** Devolve a imagem ao alto para leitura e matching (roda 180° se necessário). */
+export function uprightCardPixels<T extends RgbaPixels>(image: T): T {
+  const orientation = detectCardOrientation(image);
+  return orientation === "flipped" ? rotateRgba180(image) : image;
 }
 
 /** Roda uma imagem RGBA 180° (nova cópia). */

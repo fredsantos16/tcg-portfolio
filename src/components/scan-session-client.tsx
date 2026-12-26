@@ -13,8 +13,15 @@ import type { ScanRecognition, ScanSuggestion } from "@/lib/recognition";
 import type { ScanOcrReading } from "@/lib/scan/card-match";
 import { formatCollectorLabel } from "@/lib/scan/collector-number";
 import { TABLE_GRID_SLOTS } from "@/lib/scan/grid-layout";
-import { canConfirmBatch, isTrustedRecognition } from "@/lib/scan/confirm-batch-stats";
-import type { CardFinishOption } from "@/lib/printings/available-finishes";
+import {
+  canConfirmBatch,
+  isRowReadyForBatch,
+  isTrustedRecognition,
+} from "@/lib/scan/confirm-batch-stats";
+import {
+  defaultFinishFor,
+  type CardFinishOption,
+} from "@/lib/printings/available-finishes";
 import { fetchPrintingFinishes, fetchPrintingSearch } from "@/lib/search-client";
 
 type Candidate = {
@@ -375,8 +382,9 @@ export function ScanSessionClient({
       }
       setSessionId(data.sessionId);
       setCandidates(data.candidates);
-      if (data.finishesByPrintingId) {
-        setFinishesByPrintingId(data.finishesByPrintingId);
+      const finishesMap = data.finishesByPrintingId ?? {};
+      if (Object.keys(finishesMap).length > 0) {
+        setFinishesByPrintingId(finishesMap);
       }
       const previews: Record<string, string> = {};
       data.candidates.forEach((c, index) => {
@@ -391,11 +399,12 @@ export function ScanSessionClient({
         const { kind, printingId, cardName } = c.recognition;
         const accepted = kind === "number" || kind === "name" || kind === "image";
         const pid = accepted ? (printingId ?? undefined) : undefined;
+        const finishOptions = pid ? finishesMap[pid] : undefined;
         initial[c.id] = {
           printingId: pid,
           quantity: 1,
           skip: kind === "empty",
-          finish: "normal",
+          finish: defaultFinishFor(finishOptions),
           correcting: false,
           validated: Boolean(pid && isTrustedRecognition(kind)),
         };
@@ -453,10 +462,12 @@ export function ScanSessionClient({
   }
 
   async function pickPrinting(candidateId: string, printing: PickedPrinting) {
-    if (!finishesByPrintingId[printing.id]) {
+    let finishes = finishesByPrintingId[printing.id];
+    if (!finishes) {
       const extra = await fetchPrintingFinishes([printing.id]);
       if (Object.keys(extra).length > 0) {
         setFinishesByPrintingId((prev) => ({ ...prev, ...extra }));
+        finishes = extra[printing.id];
       }
     }
     patchSelection(candidateId, {
@@ -464,6 +475,7 @@ export function ScanSessionClient({
       skip: false,
       correcting: false,
       validated: true,
+      finish: defaultFinishFor(finishes),
     });
     setPickedById((prev) => ({ ...prev, [candidateId]: printing }));
     setSearchResults((prev) => ({ ...prev, [candidateId]: [] }));
@@ -500,12 +512,13 @@ export function ScanSessionClient({
 
     const items = candidates.map((c) => {
       const sel = selections[c.id];
+      const ready = isRowReadyForBatch(c.recognition, sel);
       return {
         candidateId: c.id,
         printingId: sel?.printingId,
         quantity: clampQuantity(sel?.quantity ?? 1),
         finish: sel?.finish ?? "normal",
-        skip: Boolean(sel?.skip) || !sel?.printingId,
+        skip: Boolean(sel?.skip) || !ready,
       };
     });
     const toAdd = items.filter((i) => i.printingId && !i.skip);

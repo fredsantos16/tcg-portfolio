@@ -5,6 +5,7 @@ import {
   computeConfirmStats,
   isTrustedRecognition,
 } from "../src/lib/scan/confirm-batch-stats";
+import { defaultFinishFor } from "../src/lib/printings/available-finishes";
 import type { ScanRecognition } from "../src/lib/recognition";
 
 function rec(kind: ScanRecognition["kind"]): ScanRecognition {
@@ -40,7 +41,7 @@ describe("confirm batch stats", () => {
     assert.equal(canConfirmBatch(candidates, selections).ok, true);
   });
 
-  it("blocks batch while uncertain rows lack a pick", () => {
+  it("allows partial batch while uncertain rows lack a pick", () => {
     const candidates = [
       { id: "a", recognition: rec("image") },
       { id: "b", recognition: rec("uncertain") },
@@ -60,10 +61,13 @@ describe("confirm batch stats", () => {
         validated: false,
       },
     };
-    assert.equal(canConfirmBatch(candidates, selections).ok, false);
+    const gate = canConfirmBatch(candidates, selections);
+    assert.equal(gate.ok, true);
+    assert.equal(gate.partial, true);
+    assert.equal(computeConfirmStats(candidates, selections).ready, 1);
   });
 
-  it("allows batch when every active row is resolved", () => {
+  it("allows full batch when every active row is resolved", () => {
     const candidates = [
       { id: "a", recognition: rec("image") },
       { id: "b", recognition: rec("uncertain") },
@@ -84,9 +88,14 @@ describe("confirm batch stats", () => {
         validated: true,
       },
     };
-    const stats = computeConfirmStats(candidates, selections);
-    assert.equal(stats.ready, 2);
-    assert.equal(stats.totalQty, 3);
-    assert.equal(canConfirmBatch(candidates, selections).ok, true);
+    const gate = canConfirmBatch(candidates, selections);
+    assert.equal(gate.ok, true);
+    assert.equal(gate.partial, undefined);
+  });
+});
+
+describe("defaultFinishFor", () => {
+  it("picks foil when it is the only priced finish", () => {
+    assert.equal(defaultFinishFor(["foil"]), "foil");
   });
 });

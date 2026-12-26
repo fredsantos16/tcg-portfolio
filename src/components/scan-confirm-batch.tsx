@@ -197,7 +197,7 @@ export function ScanConfirmBatch(props: {
         </p>
       </div>
 
-      <ul className="space-y-2 pb-24">
+      <ul className="space-y-2 pb-40">
         {candidates.map((c, index) => (
           <ConfirmRow
             key={c.id}
@@ -223,7 +223,7 @@ export function ScanConfirmBatch(props: {
         ))}
       </ul>
 
-      <div className="safe-area-bottom fixed inset-x-0 bottom-0 z-20 border-t border-border bg-brand-off-white/95 px-4 py-3 backdrop-blur-sm">
+      <div className="scan-confirm-footer safe-area-bottom fixed inset-x-0 z-30 border-t border-border bg-brand-off-white/95 px-4 py-3 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] backdrop-blur-sm">
         <button
           type="button"
           onClick={onConfirm}
@@ -239,6 +239,7 @@ export function ScanConfirmBatch(props: {
         {confirmGate.ok ? (
           <p className="mt-2 text-center text-xs text-muted">
             Quantidade total {stats.totalQty}
+            {confirmGate.partial && confirmGate.message ? ` · ${confirmGate.message}` : ""}
           </p>
         ) : confirmGate.message ? (
           <p className="mt-2 text-center text-xs text-muted">{confirmGate.message}</p>

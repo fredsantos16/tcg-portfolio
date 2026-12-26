@@ -71,7 +71,7 @@ Na página **Scan**:
 3. **Verificação pelo conteúdo.** Uma junta de mosaico também forma um rectângulo do tamanho de uma carta — mas por dentro é lisa. Cada candidata só fica se tiver **detalhe por dentro**, **arestas nos 4 lados** e **contraste com a mesa** à volta; recebe uma pontuação e ficam as melhores sem sobreposição.
 4. **Contorno exterior.** Se o que ficou foi a moldura dourada interior (borda preta sobre mesa escura), alarga até ao bordo real, usando a orientação da carta para saber que lado tem a borda mais larga.
 5. **Afinação.** Na foto em maior resolução (1600 px), cada lado é ajustado à aresta onde a borda preta da carta encontra a mesa mais clara (ignorando a moldura interior e as cartas vizinhas); os cantos passam a ser os cruzamentos desses lados.
-6. **Endireitar e pôr ao alto.** Cada carta é endireitada (transformação de perspectiva) para o formato oficial. `src/lib/scan/card-orientation.ts` vê onde está a caixa de texto **branca**: se estiver em cima, a carta está virada e é rodada 180° antes de ser guardada. «Branco» é relativo à própria foto (funciona com pouca luz); foils com caixa de texto escura ficam como estão — nunca se roda à sorte.
+6. **Endireitar e pôr ao alto.** Cada carta é endireitada (transformação de perspectiva) para o formato oficial. `src/lib/scan/card-orientation.ts` compara a caixa de texto **branca** (em baixo = ao alto) e, quando isso é ambíguo, o brilho do canto do **número de coleção**; só decide 180° com sinal forte — foils escuras ficam por decidir em vez de rodar à sorte.
 
 A geometria pura (cantos, perspetiva, divisão, escolha por pontuação, ordem de leitura) está em `src/lib/scan/card-quad.ts`. Na câmara ao vivo, cada contorno é recortado com 15 % de margem e a carta é procurada lá dentro; se não houver carta (célula vazia), fica o recorte simples. A foto da mesa aparece com as cartas encontradas contornadas e numeradas.
 
@@ -103,7 +103,7 @@ No scan, o servidor (`src/lib/scan/art-fingerprint-server.ts`, com o **sharp**) 
 
 Os limiares foram afinados com as fotos reais (`tests/scan-image-match-real-photos.test.ts` corre o caminho completo — deteção, recorte, JPEG, assinaturas — contra o catálogo inteiro guardado em `tests/fixtures/scan-catalog-art.json`).
 
-No passo **Confirmar lote** (`src/components/scan-confirm-batch.tsx`) as cartas com identificação forte (número, nome ou imagem) entram no lote sem confirmação individual — revês a lista e carregas **Tudo certo — adicionar N cartas** no fundo. **Ignorar** tira a linha; **Corrigir** abre a pesquisa; dúvidas mostram **«Qual destas é?»**. **Normal/Foil** só quando o catálogo tem os dois em `price_snapshots`. Depois de guardar: **Ver coleção** ou **Escanear outra mesa**.
+No passo **Confirmar lote** (`src/components/scan-confirm-batch.tsx`) as cartas com identificação forte (número, nome ou imagem) entram no lote sem confirmação individual — revês a lista e carregas **Tudo certo — adicionar N cartas** no fundo (fixo acima da tab bar no telemóvel). Podes adicionar um **lote parcial**: as linhas prontas entram e as que ficam «a rever» ou ignoradas ficam de fora até resolveres. **Ignorar** tira a linha; **Corrigir** abre a pesquisa; dúvidas mostram **«Qual destas é?»**. **Normal/Foil** só quando, no snapshot de preços mais recente dessa impressão, existem **normal e foil** com preço. O acabamento por defeito segue o que o catálogo tem (só foil → foil). Depois de guardar: **Ver coleção** ou **Escanear outra mesa**.
 
 Para testar estas regras sem câmara nem base de dados: `npm test` (`tests/scan-*.test.ts`).
 

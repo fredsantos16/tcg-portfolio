@@ -82,10 +82,26 @@ export function computeConfirmStats(
   return { active, pending, ready, totalQty };
 }
 
+export function isRowReadyForBatch(
+  recognition: ScanRecognition,
+  selection: ConfirmRowSelectionStats | undefined,
+): boolean {
+  if (selection?.skip || recognition.kind === "empty") {
+    return false;
+  }
+  if (!selection?.printingId) {
+    return false;
+  }
+  if (rowNeedsPrinting(recognition, selection) || rowNeedsValidation(recognition, selection)) {
+    return false;
+  }
+  return true;
+}
+
 export function canConfirmBatch(
   candidates: { id: string; recognition: ScanRecognition }[],
   selections: Record<string, ConfirmRowSelectionStats>,
-): { ok: boolean; message?: string } {
+): { ok: boolean; partial?: boolean; message?: string } {
   const stats = computeConfirmStats(candidates, selections);
   if (stats.active === 0) {
     return { ok: false, message: "Não há cartas para adicionar." };
@@ -95,8 +111,9 @@ export function canConfirmBatch(
   }
   if (stats.pending > 0) {
     return {
-      ok: false,
-      message: `Falta resolver ${stats.pending} ${stats.pending === 1 ? "carta" : "cartas"} (ou ignora).`,
+      ok: true,
+      partial: true,
+      message: `${stats.pending} ${stats.pending === 1 ? "carta fica" : "cartas ficam"} de fora até resolveres ou ignorares.`,
     };
   }
   return { ok: true };

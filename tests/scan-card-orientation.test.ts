@@ -38,6 +38,27 @@ describe("detectCardOrientation", () => {
     assert.equal(detectCardOrientation(card(90)), "unknown");
     assert.equal(detectCardOrientation(card(10, { from: 0.64, to: 0.92, value: 40 })), "unknown");
   });
+
+  it("desfaz «upright» ambíguo quando o número está no topo", () => {
+    const upsideDown = card(55, { from: 0.64, to: 0.92, value: 225 });
+    for (let y = 0; y < Math.round(0.14 * HEIGHT); y++) {
+      for (let x = Math.round(WIDTH * 0.58); x < WIDTH; x++) {
+        const i = (y * WIDTH + x) * 4;
+        upsideDown.data[i] = 240;
+        upsideDown.data[i + 1] = 240;
+        upsideDown.data[i + 2] = 240;
+      }
+    }
+    for (let y = Math.round(0.08 * HEIGHT); y < Math.round(0.34 * HEIGHT); y++) {
+      for (let x = 0; x < WIDTH; x++) {
+        const i = (y * WIDTH + x) * 4;
+        upsideDown.data[i] = 210;
+        upsideDown.data[i + 1] = 210;
+        upsideDown.data[i + 2] = 210;
+      }
+    }
+    assert.equal(detectCardOrientation(upsideDown), "flipped");
+  });
 });
 
 describe("rotateRgba180", () => {
