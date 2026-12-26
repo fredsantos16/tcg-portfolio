@@ -33,6 +33,9 @@ const SCORE_MARGIN = 4;
 /** Faixa do nome tem mais contraste quando a carta está ao alto (foils incluídas). */
 const NAME_STD_MIN = 22;
 const NAME_STD_MARGIN = 8;
+/** Única margem para comparar hipóteses 0° vs 180° na exportação (SSOT). */
+export const ORIENTATION_COMPOSITE_MARGIN = 6;
+const TEXT_SCORE_WEIGHT = 0.45;
 
 type OrientationSignals = {
   lower: number;
@@ -182,6 +185,51 @@ export function nameBannerStdDev(pixels: RgbaPixels): number {
   return regionWhitenessStdDev(pixels, NAME_BANNER_REGION);
 }
 
+/**
+ * Pontuação combinada para uma hipótese de orientação (maior = mais provável ao alto).
+ * Usada só em `uprightCardPixels` — não pré-rotações separadas no pipeline.
+ */
+export function compositeUprightScore(pixels: RgbaPixels): number {
+  const signals = measureOrientationSignals(pixels);
+  const name = nameBannerStdDev(pixels);
+  const text = signals ? uprightnessScore(signals) : 0;
+  return name + text * TEXT_SCORE_WEIGHT;
+}
+
+export type OrientationDecisionTrace = {
+  scoreAsIs: number;
+  scoreRotated: number;
+  chosen: "as_is" | "rotated";
+  reason: "composite" | "name_tie" | "detect";
+};
+
+/** Diagnóstico (testes / scripts) — espelha `uprightCardPixels` sem copiar pixels. */
+export function traceOrientationDecision(pixels: RgbaPixels): OrientationDecisionTrace {
+  const rotated = rotateRgba180(pixels);
+  const scoreAsIs = compositeUprightScore(pixels);
+  const scoreRotated = compositeUprightScore(rotated);
+  if (scoreRotated >= scoreAsIs + ORIENTATION_COMPOSITE_MARGIN) {
+    return { scoreAsIs, scoreRotated, chosen: "rotated", reason: "composite" };
+  }
+  if (scoreAsIs >= scoreRotated + ORIENTATION_COMPOSITE_MARGIN) {
+    return { scoreAsIs, scoreRotated, chosen: "as_is", reason: "composite" };
+  }
+  const detect = detectCardOrientation(pixels);
+  if (detect === "flipped") {
+    return { scoreAsIs, scoreRotated, chosen: "rotated", reason: "detect" };
+  }
+  if (detect === "upright" && !nameBannerFavorsRotate(pixels, rotated)) {
+    return { scoreAsIs, scoreRotated, chosen: "as_is", reason: "detect" };
+  }
+  if (nameBannerFavorsRotate(pixels, rotated)) {
+    return { scoreAsIs, scoreRotated, chosen: "rotated", reason: "name_tie" };
+  }
+  if (nameBannerFavorsUpright(pixels, rotated)) {
+    return { scoreAsIs, scoreRotated, chosen: "as_is", reason: "name_tie" };
+  }
+  return { scoreAsIs, scoreRotated, chosen: "as_is", reason: "detect" };
+}
+
 function collectorFavorsFlip(signals: OrientationSignals): boolean {
   const { uprightCollector, flippedCollector } = signals;
   return flippedCollector > uprightCollector * 1.35 && flippedCollector - uprightCollector >= 0.2;
@@ -241,41 +289,11 @@ function nameBannerFavorsUpright(image: RgbaPixels, rotated: RgbaPixels): boolea
   return nameAsIs >= nameRot + NAME_STD_MARGIN && nameAsIs >= NAME_STD_MIN;
 }
 
-/** Escolhe 0° vs 180° para exportar JPEGs (compara sempre as duas hipóteses). */
+/** Escolhe 0° vs 180° para exportar JPEGs (SSOT: compara sempre as duas hipóteses). */
 export function uprightCardPixels<T extends RgbaPixels>(image: T): T {
   const rotated = rotateRgba180(image);
-
-  const signals = measureOrientationSignals(image);
-  if (!signals) {
-    return detectCardOrientation(image) === "flipped" ? rotated : image;
-  }
-
-  const rotatedSignals = measureOrientationSignals(rotated);
-  if (!rotatedSignals) {
-    return detectCardOrientation(image) === "flipped" ? rotated : image;
-  }
-
-  const asIs = uprightnessScore(signals);
-  const turned = uprightnessScore(rotatedSignals);
-  if (turned >= asIs + SCORE_MARGIN) {
-    return rotated;
-  }
-  if (asIs >= turned + SCORE_MARGIN) {
-    if (nameBannerFavorsRotate(image, rotated)) {
-      return rotated;
-    }
-    return image;
-  }
-
-  if (nameBannerFavorsRotate(image, rotated)) {
-    return rotated;
-  }
-  if (nameBannerFavorsUpright(image, rotated)) {
-    return image;
-  }
-
-  const orientation = detectCardOrientation(image);
-  return orientation === "flipped" ? rotated : image;
+  const trace = traceOrientationDecision(image);
+  return trace.chosen === "rotated" ? rotated : image;
 }
 
 /** Roda uma imagem RGBA 180° (nova cópia). */
