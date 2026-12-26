@@ -192,7 +192,12 @@ body {
   }
 
   .scan-confirm-list {
-    padding-bottom: calc(6.25rem + env(safe-area-inset-bottom, 0px));
+    padding-bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Evita «esticar» o confirm com o main flex-1 e criar vazio antes do CTA. */
+  .scan-session-confirming {
+    margin-bottom: -0.5rem;
   }
 }
 
