@@ -60,24 +60,28 @@ Cores, tipografia e logótipos vêm do **manual de marca** em `docs/branding/`. 
 
 Na página **Scan**:
 
-- **Mesa:** o botão «Fotografar mesa» abre a **câmara nativa** do telemóvel (foto em resolução máxima, ~12 MP). Espalhas até 6 cartas, com um pequeno espaço entre elas, e a app encontra-as sozinha. Alternativa: câmara ao vivo com grelha 2×3.
+- **Mesa:** o botão «Fotografar mesa» abre a **câmara nativa** do telemóvel (foto em resolução máxima, ~12 MP). Espalhas até 6 cartas, com 1–2 cm entre elas, e a app encontra-as sozinha. Resulta melhor numa superfície lisa de uma só cor, com luz uniforme e o telemóvel perto (a Mesa mostra estas dicas). Alternativa: câmara ao vivo com grelha 2×3.
 - **Câmara ao vivo:** `getUserMedia` com um contorno de carta; captura carta a carta (1–6 por lote), útil ao abrir boosters.
 - **Ficheiros:** galeria (2–6 imagens, uma carta por imagem).
 
 **Deteção automática das cartas — OpenCV.js, gratuito, no telemóvel:** OpenCV é a biblioteca de referência de visão computacional; a versão JavaScript (`@techstark/opencv-js`, ~3,4 MB) só é descarregada na página de scan. Em `src/lib/scan/card-detection.ts`:
 
-1. reduz a foto, realça o contraste local (CLAHE — ajuda nas mesas escuras) e encontra as arestas (Canny);
-2. procura contornos com 4 cantos e a proporção de uma carta (744×1039); cartas encostadas que aparecem como um bloco são divididas;
-3. se encontrou só a moldura dourada interior (borda preta da carta sobre mesa escura), alarga até ao bordo real;
-4. **endireita** cada carta (transformação de perspectiva) para o formato oficial — a partir daqui as zonas do nome e do número estão sempre no mesmo sítio.
+1. **Arestas em 3 versões da foto.** A foto é reduzida (800 px) e vista de três maneiras: em cinzento, pela **saturação** (a arte e as molduras têm cor, a mesa e as sombras não) e com a **iluminação compensada** (divide-se pela foto muito desfocada, o que tira sombras e luz desigual). Em cada uma encontram-se as arestas (Canny) com dois desfoques que apagam a textura da mesa.
+2. **Candidatas.** Cada contorno fechado vira um quadrilátero com a proporção de uma carta (744×1039, com pouca tolerância — assim a caixa de texto ou a arte sozinhas não passam). Quando uma ruga do pano ou uma sombra se cola a um canto (um «espigão»), uma versão «aparada» do contorno também é avaliada. Cartas encostadas que aparecem como um bloco são divididas.
+3. **Verificação pelo conteúdo.** Uma junta de mosaico também forma um rectângulo do tamanho de uma carta — mas por dentro é lisa. Cada candidata só fica se tiver **detalhe por dentro**, **arestas nos 4 lados** e **contraste com a mesa** à volta; recebe uma pontuação e ficam as melhores sem sobreposição.
+4. **Contorno exterior.** Se o que ficou foi a moldura dourada interior (borda preta sobre mesa escura), alarga até ao bordo real, usando a orientação da carta para saber que lado tem a borda mais larga.
+5. **Afinação.** Na foto em maior resolução (1600 px), cada lado é ajustado à aresta onde a borda preta da carta encontra a mesa mais clara (ignorando a moldura interior e as cartas vizinhas); os cantos passam a ser os cruzamentos desses lados.
+6. **Endireitar e pôr ao alto.** Cada carta é endireitada (transformação de perspectiva) para o formato oficial. `src/lib/scan/card-orientation.ts` vê onde está a caixa de texto **branca**: se estiver em cima, a carta está virada e é rodada 180° antes de ser guardada. «Branco» é relativo à própria foto (funciona com pouca luz); foils com caixa de texto escura ficam como estão — nunca se roda à sorte.
 
-A geometria pura (cantos, perspetiva, divisão, ordem de leitura) está em `src/lib/scan/card-quad.ts`. Na câmara ao vivo, cada contorno é recortado com 15 % de margem e a carta é procurada lá dentro; se não houver carta (célula vazia), fica o recorte simples. A foto da mesa aparece com as cartas encontradas contornadas e numeradas.
+A geometria pura (cantos, perspetiva, divisão, escolha por pontuação, ordem de leitura) está em `src/lib/scan/card-quad.ts`. Na câmara ao vivo, cada contorno é recortado com 15 % de margem e a carta é procurada lá dentro; se não houver carta (célula vazia), fica o recorte simples. A foto da mesa aparece com as cartas encontradas contornadas e numeradas.
+
+**Teste com fotos reais:** `tests/fixtures/scan-photos/` tem 6 fotos tiradas no iPhone e um ficheiro `ground-truth.json` com os 4 cantos de cada carta **marcados à mão**. O teste `tests/scan-real-photos.test.ts` corre a deteção nessas fotos e falha se uma carta desaparecer, se aparecer uma caixa a mais ou se os cantos se afastarem demasiado. Para ler as fotos em Node usa-se o **sharp** (biblioteca de imagem que já vinha com o Next.js; aqui só nos testes). Quem mudar a deteção vê logo se melhorou ou piorou.
 
 **Nota técnica:** o OpenCV.js menciona módulos só de Node (`fs`, `path`, `crypto`); `next.config.ts` substitui-os por um módulo vazio no browser.
 
 **Nota técnica 2:** o objeto do OpenCV.js tem um método `then`, por isso o JavaScript confunde-o com uma *Promise* e, ao carregá-lo, ficava a "esperar por ele" para sempre — a página congelava. `src/lib/scan/opencv-runtime.ts` retira esse `then` antes de o entregar ao resto da app; o carregamento só começa quando o browser está livre (`requestIdleCallback`), para não interromper a câmara.
 
-**Leitura (OCR) — Tesseract.js, gratuito, no telemóvel:** em cada carta lê só duas zonas (`src/lib/scan/card-regions.ts`): a **faixa do nome** e o **número de coleção** no canto inferior esquerdo («OGN · 124/298»). Cada zona é ampliada e passada a preto e branco (`src/lib/scan/image-preprocess.ts`); o número é lido como uma linha com só letras, dígitos e «/». Uma célula com pouco detalhe é marcada como vazia. Se a carta estiver de pernas para o ar (a caixa de texto clara fica em cima), é rodada antes de ler.
+**Leitura (OCR) — Tesseract.js, gratuito, no telemóvel:** em cada carta lê só duas zonas (`src/lib/scan/card-regions.ts`): a **faixa do nome** e o **número de coleção** no canto inferior esquerdo («OGN · 124/298»). Cada zona é ampliada e passada a preto e branco (`src/lib/scan/image-preprocess.ts`); o número é lido como uma linha com só letras, dígitos e «/». Uma célula com pouco detalhe é marcada como vazia. Se a carta estiver de pernas para o ar (a caixa de texto branca fica em cima), é rodada antes de ler; se não der para saber (foil), lê-se nos dois sentidos.
 
 **Reconhecimento no servidor** (`src/lib/scan/card-match.ts`):
 

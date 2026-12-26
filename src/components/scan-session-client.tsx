@@ -611,6 +611,12 @@ export function ScanSessionClient({
                 e tira uma foto de cima. Cada carta é encontrada e endireitada
                 automaticamente — não precisa de estar alinhada.
               </p>
+              <ul className="list-disc space-y-0.5 pl-5 text-xs text-muted" aria-label="Dicas para a foto">
+                <li>Superfície lisa e de uma só cor (um pano ou folha clara funciona melhor que mosaico).</li>
+                <li>1–2 cm de espaço entre cartas; cartas encostadas podem ser lidas como uma só.</li>
+                <li>Luz uniforme, sem reflexos fortes nas capas ou nas foils.</li>
+                <li>Aproxima o telemóvel até as cartas ocuparem quase toda a foto.</li>
+              </ul>
               <div className="flex flex-wrap gap-2">
                 <label
                   className={`btn-primary inline-flex cursor-pointer items-center gap-2 focus-within:ring-2 focus-within:ring-brand-teal ${loading || extracting || candidates.length > 0 ? "pointer-events-none opacity-60" : ""}`}

@@ -1,4 +1,5 @@
 import type { PSM, Worker } from "tesseract.js";
+import { detectCardOrientation } from "@/lib/scan/card-orientation";
 import { COLLECTOR_NUMBER_REGIONS, NAME_BANNER_REGION } from "@/lib/scan/card-regions";
 import type { ScanOcrReading } from "@/lib/scan/card-match";
 import { parseCollectorNumber } from "@/lib/scan/collector-number";
@@ -22,9 +23,6 @@ const MAX_UPSCALE = 5;
 /** Margem branca à volta do texto — o Tesseract lê pior junto às bordas. */
 const OCR_PADDING = 16;
 const EMPTY_CHECK_WIDTH = 100;
-/** Faixa (fração da altura) da caixa de texto clara numa carta ao alto. */
-const ORIENTATION_TEXT_BOX_BAND: [number, number] = [0.66, 0.9];
-const ORIENTATION_CONTRAST_RATIO = 1.25;
 /** Limites do pedido à API (`/api/scan/session`). */
 const MAX_NAME_TEXTS = 4;
 const MAX_NUMBER_TEXTS = 6;
@@ -169,38 +167,17 @@ function rotate180(card: HTMLCanvasElement): HTMLCanvasElement {
   return canvas;
 }
 
-/** Média da «brancura» de uma faixa horizontal (fração da altura). */
-function bandWhiteness(pixels: RgbaPixels, y0: number, y1: number): number {
-  const white = toWhiteness(pixels);
-  const from = Math.round(y0 * pixels.height) * pixels.width;
-  const to = Math.round(y1 * pixels.height) * pixels.width;
-  let sum = 0;
-  for (let i = from; i < to; i++) {
-    sum += white[i];
-  }
-  return sum / Math.max(1, to - from);
-}
-
 /**
- * A carta rectificada pode estar de pernas para o ar. A caixa de texto clara
- * fica na metade de baixo de uma carta ao alto e a arte na de cima; se a
- * diferença não for clara (full-art), tenta as duas orientações.
+ * A carta rectificada já vem ao alto quando a extração o consegue decidir; se
+ * não (full-art, foil, recorte simples), tenta as duas orientações.
  */
 function likelyOrientations(card: HTMLCanvasElement): Orientation[] {
   const w = EMPTY_CHECK_WIDTH;
   const h = Math.round((card.height / card.width) * w);
   const { ctx } = create2d(w, h);
   ctx.drawImage(card, 0, 0, w, h);
-  const pixels = ctx.getImageData(0, 0, w, h);
-  const lower = bandWhiteness(pixels, ORIENTATION_TEXT_BOX_BAND[0], ORIENTATION_TEXT_BOX_BAND[1]);
-  const upper = bandWhiteness(pixels, 1 - ORIENTATION_TEXT_BOX_BAND[1], 1 - ORIENTATION_TEXT_BOX_BAND[0]);
-  if (lower > upper * ORIENTATION_CONTRAST_RATIO) {
-    return ["upright"];
-  }
-  if (upper > lower * ORIENTATION_CONTRAST_RATIO) {
-    return ["flipped"];
-  }
-  return ["upright", "flipped"];
+  const orientation = detectCardOrientation(ctx.getImageData(0, 0, w, h));
+  return orientation === "unknown" ? ["upright", "flipped"] : [orientation];
 }
 
 async function readCollectorNumber(

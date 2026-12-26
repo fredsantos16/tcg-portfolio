@@ -20,10 +20,14 @@ export type QuadCheckOptions = {
   maxAngleDeviationDeg: number;
 };
 
+/**
+ * Tolerância para uma carta fotografada de cima com pouca perspetiva (e capa).
+ * Mais larga deixa passar a caixa de texto, a arte ou um mosaico da mesa.
+ */
 export const DEFAULT_QUAD_CHECK: QuadCheckOptions = {
-  minAspect: CARD_ASPECT_RATIO * 0.84,
-  maxAspect: CARD_ASPECT_RATIO * 1.16,
-  maxAngleDeviationDeg: 22,
+  minAspect: CARD_ASPECT_RATIO * 0.88,
+  maxAspect: CARD_ASPECT_RATIO * 1.1,
+  maxAngleDeviationDeg: 12,
 };
 
 function distance(a: Point, b: Point): number {
@@ -349,29 +353,50 @@ export function sortQuadsReadingOrder(quads: Quad[]): Quad[] {
   return rows.flatMap((row) => row.sort((a, b) => a.c.x - b.c.x).map((i) => i.quad));
 }
 
+/** Diferença de pontuação até à qual um contorno que contém outro lhe ganha. */
+const NESTED_SCORE_MARGIN = 0.5;
 /**
- * Escolhe cartas sem repetições entre candidatos (já plausíveis):
- * 1. um candidato que contém duas ou mais cartas mais pequenas é um bloco
- *    (tapete, grupo de cartas) e é descartado;
- * 2. dos restantes, fica o maior de cada grupo encaixado — o contorno exterior
- *    ganha à moldura interior da mesma carta.
+ * Um contorno claramente maior (a moldura interior tem ≈79% da área da carta)
+ * ganha com a margem toda; contornos quase iguais — a mesma carta com um canto
+ * esticado por uma ruga ou sombra — decidem-se quase só pela pontuação.
  */
-export function selectCardQuads(candidates: Quad[], maxCards: number): Quad[] {
-  const items = candidates
-    .map((quad) => ({ quad, area: quadArea(quad), c: quadCentroid(quad) }))
-    .sort((a, b) => b.area - a.area);
+const NESTED_MAX_AREA_RATIO = 0.88;
+/** Margem para contornos quase iguais: só ganha o maior se estiver praticamente empatado. */
+const NEAR_DUPLICATE_SCORE_MARGIN = 0.2;
+
+/** Candidato a carta com a pontuação da verificação de conteúdo (mais alta = melhor). */
+export type ScoredQuad = { quad: Quad; score: number };
+
+/**
+ * Escolhe cartas sem repetições entre candidatos já verificados:
+ * 1. um candidato que contém duas ou mais cartas disjuntas mais pequenas é um
+ *    bloco (tapete, cartas encostadas) e é descartado;
+ * 2. entre candidatos sobrepostos fica o de melhor pontuação — não
+ *    simplesmente o maior, que pode ser carta + sombra/mesa; mas se o maior
+ *    contém o outro e a pontuação é quase igual, fica o maior (carta inteira
+ *    em vez de uma zona dela).
+ */
+export function selectCardQuads(candidates: ScoredQuad[], maxCards: number): Quad[] {
+  const items = candidates.map(({ quad, score }) => ({
+    quad,
+    score,
+    area: quadArea(quad),
+    c: quadCentroid(quad),
+  }));
 
   const isGroup = items.map((outer, i) => {
-    const inside = items.filter(
-      (inner, j) =>
-        j !== i &&
-        inner.area <= outer.area * 0.6 &&
-        inner.area >= outer.area * 0.12 &&
-        pointInQuad(inner.c, outer.quad),
-    );
+    const inside = items
+      .filter(
+        (inner, j) =>
+          j !== i &&
+          inner.area <= outer.area * 0.6 &&
+          inner.area >= outer.area * 0.12 &&
+          pointInQuad(inner.c, outer.quad),
+      )
+      .sort((a, b) => b.area - a.area);
     // Conta só cartas disjuntas (a moldura interior de uma mesma carta não conta).
     const disjoint: typeof inside = [];
-    for (const item of inside.sort((a, b) => b.area - a.area)) {
+    for (const item of inside) {
       if (!disjoint.some((d) => pointInQuad(item.c, d.quad) || pointInQuad(d.c, item.quad))) {
         disjoint.push(item);
       }
@@ -379,15 +404,25 @@ export function selectCardQuads(candidates: Quad[], maxCards: number): Quad[] {
     return disjoint.length >= 2;
   });
 
-  const kept: typeof items = [];
-  items.forEach((item, i) => {
-    if (isGroup[i]) {
-      return;
+  const ranked = items
+    .filter((_, i) => !isGroup[i])
+    .sort((a, b) => b.score - a.score || b.area - a.area);
+  const kept: typeof ranked = [];
+  for (const item of ranked) {
+    const overlapping = kept.findIndex((k) => pointInQuad(item.c, k.quad) || pointInQuad(k.c, item.quad));
+    if (overlapping === -1) {
+      kept.push(item);
+      continue;
     }
-    if (kept.some((k) => pointInQuad(item.c, k.quad) || pointInQuad(k.c, item.quad))) {
-      return;
+    // Uma zona da carta (arte, faixa + texto) pode pontuar um pouco melhor do
+    // que a carta inteira: quase empatados, ganha o contorno que contém o outro.
+    const current = kept[overlapping];
+    const encloses = item.area > current.area && pointInQuad(current.c, item.quad);
+    const margin =
+      current.area <= item.area * NESTED_MAX_AREA_RATIO ? NESTED_SCORE_MARGIN : NEAR_DUPLICATE_SCORE_MARGIN;
+    if (encloses && item.score >= current.score - margin) {
+      kept[overlapping] = item;
     }
-    kept.push(item);
-  });
+  }
   return kept.slice(0, maxCards).map((k) => k.quad);
 }
