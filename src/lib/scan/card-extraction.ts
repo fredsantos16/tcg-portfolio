@@ -6,7 +6,7 @@ import {
   TABLE_PHOTO_DETECTION,
   warpCardImage,
 } from "@/lib/scan/card-detection";
-import { detectCardOrientation, rotateRgba180 } from "@/lib/scan/card-orientation";
+import { uprightCardPixels } from "@/lib/scan/card-orientation";
 import { pointInQuad, type Quad, quadArea, quadCentroid, quadSize } from "@/lib/scan/card-quad";
 import { CARD_ASPECT_RATIO } from "@/lib/scan/grid-layout";
 import { loadOpenCv, type OpenCv } from "@/lib/scan/opencv-loader";
@@ -99,7 +99,7 @@ function warpToCanvas(cv: OpenCv, src: Mat, quad: Quad): HTMLCanvasElement {
   );
   const height = Math.round(width / CARD_ASPECT_RATIO);
   const straightened = warpCardImage(cv, src, quad, width, height);
-  const warped = detectCardOrientation(straightened) === "flipped" ? rotateRgba180(straightened) : straightened;
+  const warped = uprightCardPixels(straightened);
   const { canvas, ctx } = create2d(width, height);
   ctx.putImageData(new ImageData(new Uint8ClampedArray(warped.data), width, height), 0, 0);
   return canvas;

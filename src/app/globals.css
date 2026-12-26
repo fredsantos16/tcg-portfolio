@@ -186,6 +186,10 @@ body {
   .footer-above-tabs {
     margin-bottom: calc(4rem + env(safe-area-inset-bottom));
   }
+
+  .scan-confirm-footer {
+    bottom: calc(3.75rem + env(safe-area-inset-bottom));
+  }
 }
 
 .skip-link {
