@@ -7,6 +7,7 @@ import {
   warpCardImage,
 } from "@/lib/scan/card-detection";
 import { uprightCardPixels } from "@/lib/scan/card-orientation";
+import { resolveTablePhotoOrientations } from "@/lib/scan/table-orientation";
 import { pointInQuad, type Quad, quadArea, quadCentroid, quadSize } from "@/lib/scan/card-quad";
 import { CARD_ASPECT_RATIO } from "@/lib/scan/grid-layout";
 import { loadOpenCv, type OpenCv } from "@/lib/scan/opencv-loader";
@@ -148,8 +149,22 @@ export async function extractCardsFromPhoto(
   try {
     const quads = detectCardQuads(cv, src, options);
     const cards: File[] = [];
-    for (let i = 0; i < quads.length; i++) {
-      cards.push(await canvasToJpegFile(warpToCanvas(cv, src, quads[i]), `${baseName}-carta-${i + 1}.jpg`));
+    const widthFor = (quad: Quad) =>
+      Math.round(
+        Math.min(CARD_OUTPUT_MAX_WIDTH, Math.max(CARD_OUTPUT_MIN_WIDTH, quadSize(quad).width)),
+      );
+    const warped = quads.map((quad) => {
+      const width = widthFor(quad);
+      const height = Math.round(width / CARD_ASPECT_RATIO);
+      return warpCardImage(cv, src, quad, width, height);
+    });
+    const oriented =
+      quads.length > 1 ? resolveTablePhotoOrientations(warped) : warped.map((img) => uprightCardPixels(img));
+    for (let i = 0; i < oriented.length; i++) {
+      const { width, height } = oriented[i]!;
+      const { canvas, ctx } = create2d(width, height);
+      ctx.putImageData(new ImageData(new Uint8ClampedArray(oriented[i]!.data), width, height), 0, 0);
+      cards.push(await canvasToJpegFile(canvas, `${baseName}-carta-${i + 1}.jpg`));
     }
     return { cards, overview: await drawOverview(source.canvas, quads) };
   } finally {

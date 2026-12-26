@@ -1,4 +1,6 @@
+import { NAME_BANNER_REGION } from "@/lib/scan/card-regions";
 import { type RgbaPixels, toWhiteness } from "@/lib/scan/image-preprocess";
+import type { NormalizedRect } from "@/lib/scan/grid-layout";
 
 /**
  * Uma carta rectificada ao alto pode estar virada 180°. Numa carta normal a
@@ -28,6 +30,9 @@ const COLLECTOR_BAND: [number, number] = [0.88, 0.99];
 const COLLECTOR_X_END = 0.42;
 /** Margem mínima entre pontuações para escolher 0° vs 180°. */
 const SCORE_MARGIN = 4;
+/** Faixa do nome tem mais contraste quando a carta está ao alto (foils incluídas). */
+const NAME_STD_MIN = 22;
+const NAME_STD_MARGIN = 8;
 
 type OrientationSignals = {
   lower: number;
@@ -144,6 +149,39 @@ function uprightnessScore(signals: OrientationSignals): number {
   return score;
 }
 
+function regionWhitenessStdDev(pixels: RgbaPixels, region: NormalizedRect): number {
+  const white = toWhiteness(pixels);
+  const { width, height } = pixels;
+  const x0 = Math.max(0, Math.floor(region.x * width));
+  const y0 = Math.max(0, Math.floor(region.y * height));
+  const x1 = Math.min(width, Math.ceil((region.x + region.width) * width));
+  const y1 = Math.min(height, Math.ceil((region.y + region.height) * height));
+  if (x1 <= x0 || y1 <= y0) {
+    return 0;
+  }
+  let sum = 0;
+  let sumSq = 0;
+  let count = 0;
+  for (let y = y0; y < y1; y++) {
+    for (let x = x0; x < x1; x++) {
+      const v = white[y * width + x]!;
+      sum += v;
+      sumSq += v * v;
+      count += 1;
+    }
+  }
+  if (count === 0) {
+    return 0;
+  }
+  const mean = sum / count;
+  return Math.sqrt(Math.max(0, sumSq / count - mean * mean));
+}
+
+/** Contraste na faixa do nome — indicador fiável em foils sem caixa branca. */
+export function nameBannerStdDev(pixels: RgbaPixels): number {
+  return regionWhitenessStdDev(pixels, NAME_BANNER_REGION);
+}
+
 function collectorFavorsFlip(signals: OrientationSignals): boolean {
   const { uprightCollector, flippedCollector } = signals;
   return flippedCollector > uprightCollector * 1.35 && flippedCollector - uprightCollector >= 0.2;
@@ -191,14 +229,27 @@ export function detectCardOrientation(pixels: RgbaPixels): CardOrientation {
   return "unknown";
 }
 
+function nameBannerFavorsRotate(image: RgbaPixels, rotated: RgbaPixels): boolean {
+  const nameAsIs = nameBannerStdDev(image);
+  const nameRot = nameBannerStdDev(rotated);
+  return nameRot >= nameAsIs + NAME_STD_MARGIN && nameRot >= NAME_STD_MIN;
+}
+
+function nameBannerFavorsUpright(image: RgbaPixels, rotated: RgbaPixels): boolean {
+  const nameAsIs = nameBannerStdDev(image);
+  const nameRot = nameBannerStdDev(rotated);
+  return nameAsIs >= nameRot + NAME_STD_MARGIN && nameAsIs >= NAME_STD_MIN;
+}
+
 /** Escolhe 0° vs 180° para exportar JPEGs (compara sempre as duas hipóteses). */
 export function uprightCardPixels<T extends RgbaPixels>(image: T): T {
+  const rotated = rotateRgba180(image);
+
   const signals = measureOrientationSignals(image);
   if (!signals) {
-    return detectCardOrientation(image) === "flipped" ? rotateRgba180(image) : image;
+    return detectCardOrientation(image) === "flipped" ? rotated : image;
   }
 
-  const rotated = rotateRgba180(image);
   const rotatedSignals = measureOrientationSignals(rotated);
   if (!rotatedSignals) {
     return detectCardOrientation(image) === "flipped" ? rotated : image;
@@ -210,6 +261,16 @@ export function uprightCardPixels<T extends RgbaPixels>(image: T): T {
     return rotated;
   }
   if (asIs >= turned + SCORE_MARGIN) {
+    if (nameBannerFavorsRotate(image, rotated)) {
+      return rotated;
+    }
+    return image;
+  }
+
+  if (nameBannerFavorsRotate(image, rotated)) {
+    return rotated;
+  }
+  if (nameBannerFavorsUpright(image, rotated)) {
     return image;
   }
 

@@ -5,7 +5,12 @@ import { before, it } from "node:test";
 import sharp from "sharp";
 import type { Mat } from "@techstark/opencv-js";
 import { detectCardQuads, TABLE_PHOTO_DETECTION, warpCardImage } from "../src/lib/scan/card-detection";
-import { detectCardOrientation, uprightCardPixels } from "../src/lib/scan/card-orientation";
+import {
+  detectCardOrientation,
+  nameBannerStdDev,
+  uprightCardPixels,
+} from "../src/lib/scan/card-orientation";
+import { resolveTablePhotoOrientations } from "../src/lib/scan/table-orientation";
 import { CARD_ASPECT_RATIO } from "../src/lib/scan/grid-layout";
 import type { OpenCv } from "../src/lib/scan/opencv-loader";
 
@@ -42,6 +47,12 @@ it("mesa Frederico 26/12: Sabotage (carta 1) fica ao alto após rectificação",
     const warped = warpCardImage(cv, photo, quads[0]!, width, height);
     const upright = uprightCardPixels(warped);
     assert.equal(detectCardOrientation(upright), "upright");
+    assert.ok(nameBannerStdDev(upright) >= 22);
+
+    const quad180 = [quads[0]![2], quads[0]![3], quads[0]![0], quads[0]![1]] as const;
+    const misWarped = warpCardImage(cv, photo, [...quad180], width, height);
+    const fixed = resolveTablePhotoOrientations([misWarped])[0]!;
+    assert.ok(nameBannerStdDev(fixed) > nameBannerStdDev(misWarped));
   } finally {
     photo.delete();
   }

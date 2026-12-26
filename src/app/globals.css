@@ -190,6 +190,10 @@ body {
   .scan-confirm-footer {
     bottom: calc(3.75rem + env(safe-area-inset-bottom));
   }
+
+  .scan-confirm-list {
+    padding-bottom: calc(6.25rem + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 .skip-link {
