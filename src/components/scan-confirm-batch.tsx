@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Check, Minus, Plus, Search } from "lucide-react";
+import { Check, Minus, Plus, Search, X } from "lucide-react";
 import type { ScanRecognition, ScanSuggestion } from "@/lib/recognition";
 import {
   hasNormalAndFoil,
@@ -208,7 +208,7 @@ export function ScanConfirmBatch(props: {
         </p>
       </div>
 
-      <ul className="space-y-2 pb-40">
+      <ul className="scan-confirm-list space-y-2">
         {candidates.map((c, index) => (
           <ConfirmRow
             key={c.id}
@@ -656,12 +656,24 @@ function SearchBlock(props: {
           <Search className="size-3.5" aria-hidden />
           Pesquisar carta
         </span>
-        <input
-          placeholder="Nome da carta…"
-          className="input-field w-full min-w-0"
-          value={searchDraft}
-          onChange={(e) => onSearchChange(e.target.value)}
-        />
+        <div className="relative">
+          <input
+            placeholder="Nome da carta…"
+            className="input-field w-full min-w-0 pr-10"
+            value={searchDraft}
+            onChange={(e) => onSearchChange(e.target.value)}
+          />
+          {searchDraft.length > 0 ? (
+            <button
+              type="button"
+              className="absolute right-2 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-full text-muted hover:bg-surface-elevated hover:text-foreground"
+              aria-label="Limpar pesquisa"
+              onClick={() => onSearchChange("")}
+            >
+              <X className="size-4" aria-hidden />
+            </button>
+          ) : null}
+        </div>
       </label>
       {searchHits.length > 0 ? (
         <ul className="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-border p-1">

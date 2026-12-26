@@ -858,7 +858,7 @@ export function ScanSessionClient({
         />
       ) : null}
 
-      {message ? (
+      {message && candidates.length === 0 && !confirmSuccess ? (
         <p
           role={messageIsError ? "alert" : "status"}
           aria-live={messageIsError ? "assertive" : "polite"}
