@@ -31,6 +31,14 @@ describe("RiftHunt bulk cards", () => {
     assert.deepEqual(parsed.cards[0].finishes, ["foil"]);
   });
 
+  it("accepts finishes: null like other optional Cardmarket fields", () => {
+    const parsed = parseBulkCards({
+      fetched: "2026-12-26T04:00:00Z",
+      cards: [{ ...baseCard, finishes: null }],
+    });
+    assert.equal(parsed.cards[0].finishes, null);
+  });
+
   it("still rejects cards without an identifier", () => {
     assert.throws(() =>
       parseBulkCards({ fetched: "x", cards: [{ ...baseCard, printing_id: null }] }),
