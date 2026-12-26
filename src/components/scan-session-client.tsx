@@ -200,17 +200,16 @@ export function ScanSessionClient({
   ) {
     setSelections((prev) => {
       const cur = prev[candidateId];
+      const defaults: ConfirmRowSelection = {
+        quantity: 1,
+        finish: "normal",
+        correcting: false,
+        collapsed: false,
+        included: false,
+      };
       return {
         ...prev,
-        [candidateId]: {
-          quantity: 1,
-          finish: "normal",
-          correcting: false,
-          collapsed: false,
-          included: false,
-          ...cur,
-          ...patch,
-        },
+        [candidateId]: { ...defaults, ...cur, ...patch },
       };
     });
   }

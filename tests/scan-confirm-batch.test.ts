@@ -14,6 +14,7 @@ function rec(kind: ScanRecognition["kind"]): ScanRecognition {
     confidence: 0.9,
     alternatives: [],
     otherPrintings: 0,
+    source: kind === "image" ? "image" : "none",
   };
 }
 

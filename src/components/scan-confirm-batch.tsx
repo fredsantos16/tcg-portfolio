@@ -749,6 +749,7 @@ function SearchBlock(props: {
 }
 
 function Thumb(props: { src: string | null; alt: string; catalog?: boolean }) {
+  const { src, alt, catalog } = props;
   if (!src) {
     return (
       <div className="flex h-20 w-14 shrink-0 items-center justify-center rounded bg-surface-elevated text-[10px] text-muted">
@@ -760,14 +761,14 @@ function Thumb(props: { src: string | null; alt: string; catalog?: boolean }) {
     <figure className="shrink-0 space-y-0.5">
       <Image
         src={src}
-        alt={props.alt}
+        alt={alt}
         width={56}
         height={78}
         className="h-20 w-14 rounded object-cover ring-1 ring-border"
         unoptimized
       />
       <figcaption className="text-center text-[10px] text-muted">
-        {props.catalog ? "Catálogo" : "Foto"}
+        {catalog ? "Catálogo" : "Foto"}
       </figcaption>
     </figure>
   );
