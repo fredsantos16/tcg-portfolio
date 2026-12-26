@@ -1,7 +1,5 @@
 import type { ScanRecognition } from "@/lib/recognition";
 
-const AUTO_KINDS = new Set<ScanRecognition["kind"]>(["number", "name", "image"]);
-
 export type ConfirmRowSelectionStats = {
   printingId?: string;
   quantity: number;
