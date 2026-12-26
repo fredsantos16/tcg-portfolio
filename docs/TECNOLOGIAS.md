@@ -75,7 +75,7 @@ Na página **Scan**:
 
 A geometria pura (cantos, perspetiva, divisão, escolha por pontuação, ordem de leitura) está em `src/lib/scan/card-quad.ts`. Na câmara ao vivo, cada contorno é recortado com 15 % de margem e a carta é procurada lá dentro; se não houver carta (célula vazia), fica o recorte simples. A foto da mesa aparece com as cartas encontradas contornadas e numeradas.
 
-**Teste com fotos reais:** `tests/fixtures/scan-photos/` tem 6 fotos tiradas no iPhone e um ficheiro `ground-truth.json` com os 4 cantos de cada carta **marcados à mão**. O teste `tests/scan-real-photos.test.ts` corre a deteção nessas fotos e falha se uma carta desaparecer, se aparecer uma caixa a mais ou se os cantos se afastarem demasiado. Para ler as fotos em Node usa-se o **sharp** (biblioteca de imagem que já vinha com o Next.js; aqui só nos testes). Quem mudar a deteção vê logo se melhorou ou piorou.
+**Teste com fotos reais:** `tests/fixtures/scan-photos/` tem 6 fotos tiradas no iPhone e um ficheiro `ground-truth.json` com os 4 cantos de cada carta **marcados à mão**. O teste `tests/scan-real-photos.test.ts` corre a deteção nessas fotos e falha se uma carta desaparecer, se aparecer uma caixa a mais ou se os cantos se afastarem demasiado. Para ler as fotos em Node usa-se o **sharp** (biblioteca de imagem rápida, a mesma que o Next.js usa para otimizar imagens; também é usada no servidor para o reconhecimento pela imagem, abaixo). Quem mudar a deteção vê logo se melhorou ou piorou.
 
 **Nota técnica:** o OpenCV.js menciona módulos só de Node (`fs`, `path`, `crypto`); `next.config.ts` substitui-os por um módulo vazio no browser.
 
@@ -83,13 +83,27 @@ A geometria pura (cantos, perspetiva, divisão, escolha por pontuação, ordem d
 
 **Leitura (OCR) — Tesseract.js, gratuito, no telemóvel:** em cada carta lê só duas zonas (`src/lib/scan/card-regions.ts`): a **faixa do nome** e o **número de coleção** no canto inferior esquerdo («OGN · 124/298»). Cada zona é ampliada e passada a preto e branco (`src/lib/scan/image-preprocess.ts`); o número é lido como uma linha com só letras, dígitos e «/». Uma célula com pouco detalhe é marcada como vazia. Se a carta estiver de pernas para o ar (a caixa de texto branca fica em cima), é rodada antes de ler; se não der para saber (foil), lê-se nos dois sentidos.
 
-**Reconhecimento no servidor** (`src/lib/scan/card-match.ts`):
+**Reconhecimento pela imagem — assinatura da arte, gratuito, no servidor** (`src/lib/scan/art-fingerprint.ts`): em vez de ler texto, compara-se o **desenho**. Da metade de cima de cada carta (a arte) tira-se uma «impressão digital» pequena:
 
-1. **Número de coleção** → impressão exacta (no catálogo RiftHunt, `OGN 124/298` = `ogn-124-298`). Promos que repetem o número de outro set (`opp-083-167` ≡ `rad-083-167`) só ganham se o código do set lido for o da promo.
-2. **Nome aproximado** → compara com os ~1 500 nomes do catálogo (distância de edição). ≥ 85 % = reconhecida; 70–85 % = «possível, confirma»; abaixo disso não sugere nada.
-3. **OpenAI** (só se existir `OPENAI_API_KEY`) → último recurso, com os mesmos limiares.
+- **Formas:** a arte reduzida a 32×32 em cinzento passa por uma transformada (DCT, a mesma ideia da compressão JPEG) e guardam-se 63 sins/nãos — «esta zona é mais clara ou mais escura do que a média?». Duas fotos da mesma arte dão quase os mesmos sins/nãos, mesmo com luz diferente ou ligeiramente desfocadas.
+- **Cores:** a arte dividida em 6×4 zonas, com a proporção de vermelho e verde de cada uma (independente do brilho).
+- **Distância** = quantos sins/nãos diferem + 2 × a diferença das cores. 0 = idênticas; a carta certa costuma ficar abaixo de 15, as erradas acima.
 
-Na confirmação cada carta mostra o estado (pelo número, pelo nome com %, a confirmar, não reconhecida, célula vazia), a foto ao lado da imagem do catálogo e a pesquisa manual para corrigir. Células vazias ficam ignoradas automaticamente.
+As assinaturas das ~1 760 impressões oficiais são calculadas uma vez pelo sync (`src/lib/sync/art-fingerprints.ts`, rota `POST /api/sync/fingerprints`, script `npm run sync:fingerprints`) e guardadas na coluna `printings.art_fingerprint` como texto curto (`v1.<hash>.<cores>`, 115 caracteres). Se a RiftHunt trocar a imagem de uma carta, a assinatura é recalculada; se um dia o algoritmo mudar, sobe a versão (`v2`) e o sync recalcula tudo.
+
+No scan, o servidor (`src/lib/scan/art-fingerprint-server.ts`, com o **sharp**) recebe cada carta endireitada, calcula 54 assinaturas — a janela da arte ligeiramente deslocada e com 3 tamanhos (o contorno detetado pode estar uns % ao lado), nos dois sentidos (foils viradas) — e compara-as com o catálogo inteiro em poucos milissegundos (`src/lib/scan/art-match.ts`). Impressões do mesmo nome com a mesma arte (reimpressões em promos) ficam juntas e é escolhida a do set original.
+
+**Decisão no servidor** (`src/lib/scan/card-match.ts`, `resolveScanMatch`):
+
+1. **Número de coleção** → impressão exacta (no catálogo RiftHunt, `OGN 124/298` = `ogn-124-298`). Promos que repetem o número de outro set (`opp-083-167` ≡ `rad-083-167`) só ganham se o código do set lido for o da promo. Se a arte disser claramente outra carta e o nome não confirmar o número, passa a «Qual destas é?».
+2. **Arte** → aceite sozinha quando a distância é ≤ 16 **e** a carta seguinte (com outro nome) está pelo menos 4 mais longe; ou quando está ≤ 16 e o OCR, mesmo com dúvidas, aponta o mesmo nome.
+3. **Nome aproximado** → compara com os ~1 500 nomes do catálogo (distância de edição). ≥ 85 % = reconhecida; 70–85 % = «possível, confirma»; abaixo disso não sugere nada. Quando o nome é lido, é a arte que escolhe a impressão (normal, alternate art, Showcase…).
+4. **Sem certeza** → até 3 cartas diferentes para escolher (arte até distância 22 + sugestão do OCR).
+5. **OpenAI** (só se existir `OPENAI_API_KEY`) → último recurso, com os mesmos limiares.
+
+Os limiares foram afinados com as fotos reais (`tests/scan-image-match-real-photos.test.ts` corre o caminho completo — deteção, recorte, JPEG, assinaturas — contra o catálogo inteiro guardado em `tests/fixtures/scan-catalog-art.json`).
+
+Na confirmação cada carta mostra o estado (pelo número, pela imagem com %, pelo nome com %, a confirmar, não reconhecida, célula vazia), a foto ao lado da imagem do catálogo e a pesquisa manual para corrigir. Quando há dúvida aparece **«Qual destas é?»** com as 3 mais prováveis (imagem, número de coleção e %) — um toque escolhe. Células vazias ficam ignoradas automaticamente.
 
 Para testar estas regras sem câmara nem base de dados: `npm test` (`tests/scan-*.test.ts`).
 
@@ -98,7 +112,7 @@ Para testar estas regras sem câmara nem base de dados: `npm test` (`tests/scan-
 1. `npm install` ou `npm ci` — dependências (ver também **Setup local** no `README.md`).
 2. `.env.local` — segredos e URLs (nunca vão para o Git).
 3. `npm run dev` — site local em `http://localhost:3000`.
-4. `npm run sync:catalog` — actualiza cartas e preços (ou `POST /api/sync` em produção).
+4. `npm run sync:catalog` — actualiza cartas e preços (ou `POST /api/sync` em produção); `npm run sync:fingerprints` — calcula as assinaturas da arte em falta.
 5. `npm test` — usa o executor de testes do Node.js com `tsx` para verificar os cálculos com exemplos conhecidos, sem tocar em contas ou cartas reais.
 
 ### Vercel (hosting)
@@ -108,6 +122,6 @@ A Vercel compila o projeto (`npm run build`) e serve cada push/PR. **Não** agen
 ### GitHub Actions (grátis)
 
 - **CI:** nos pedidos de integração para `main` e alterações nessa branch, corre lint, typecheck, testes e build (sem secrets reais).
-- **Sync diário:** chama a app em produção (`APP_URL` nos secrets) com o header `x-sync-secret` — ver `README.md` e `docs/DEPLOY_VERCEL.md`.
+- **Sync diário:** chama a app em produção (`APP_URL` nos secrets) com o header `x-sync-secret` — primeiro `/api/sync` (cartas e preços), depois `/api/sync/fingerprints` em lotes até não faltar nenhuma assinatura. Ver `README.md` e `docs/DEPLOY_VERCEL.md`.
 
 Mais contexto de produto: `docs/project-context.md`.

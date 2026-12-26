@@ -7,24 +7,26 @@ const finishPriceSchema = z.object({
   market: z.number().nullable().optional(),
 });
 
+// Campos descritivos podem vir em falta ou a `null` (p.ex. cartas novas ainda
+// sem ficha na Cardmarket); só os identificadores são obrigatórios.
 const bulkCardsSchema = z.object({
   fetched: z.string(),
   cards: z.array(
     z.object({
       printing_id: z.string().uuid(),
-      oracle_id: z.string().uuid().optional(),
-      oracleId: z.string().uuid().optional(),
+      oracle_id: z.string().uuid().nullish(),
+      oracleId: z.string().uuid().nullish(),
       riftboundId: z.string(),
       name: z.string(),
-      cleanName: z.string().optional(),
-      num: z.number().optional(),
-      type: z.string().optional(),
-      rarity: z.string().optional(),
+      cleanName: z.string().nullish(),
+      num: z.number().nullish(),
+      type: z.string().nullish(),
+      rarity: z.string().nullish(),
       set: z.string(),
-      setName: z.string().optional(),
-      imgUrl: z.string().optional(),
-      cardmarketId: z.string().optional(),
-      cardmarketUrl: z.string().optional(),
+      setName: z.string().nullish(),
+      imgUrl: z.string().nullish(),
+      cardmarketId: z.string().nullish(),
+      cardmarketUrl: z.string().nullish(),
     }),
   ),
 });
@@ -47,6 +49,10 @@ const bulkPricesSchema = z.object({
 
 export type RiftHuntCard = z.infer<typeof bulkCardsSchema>["cards"][number];
 
+export function parseBulkCards(json: unknown): z.infer<typeof bulkCardsSchema> {
+  return bulkCardsSchema.parse(json);
+}
+
 export async function fetchBulkCards(): Promise<{
   fetched: string;
   cards: RiftHuntCard[];
@@ -59,7 +65,7 @@ export async function fetchBulkCards(): Promise<{
     throw new Error(`RiftHunt cards failed: ${res.status} ${res.statusText}`);
   }
   const json: unknown = await res.json();
-  return bulkCardsSchema.parse(json);
+  return parseBulkCards(json);
 }
 
 export async function fetchBulkCardmarketPrices() {

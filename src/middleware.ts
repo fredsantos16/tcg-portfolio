@@ -17,6 +17,10 @@ function isPublic(pathname: string): boolean {
   if (pathname.startsWith("/api/auth/")) {
     return true;
   }
+  // As rotas de sync autenticam-se com o SYNC_SECRET (`sync-auth.ts`), não com sessão.
+  if (pathname.startsWith("/api/sync/")) {
+    return true;
+  }
   if (
     pathname.startsWith("/_next") ||
     pathname.startsWith("/icons") ||

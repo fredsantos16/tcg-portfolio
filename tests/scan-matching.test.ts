@@ -230,3 +230,17 @@ describe("buildCatalogIndex — main set over promo reprints", () => {
     assert.equal(m.card?.riftboundId, "opp-083-167");
   });
 });
+
+describe("resolveCardMatch — variants that share a collector number", () => {
+  // No catálogo real, as versões «(Metal)» reutilizam o id da carta normal.
+  const metalFirst = buildCatalogIndex([
+    { ...card("opp-269-298", "Sett, The Boss (Metal)"), id: "id-metal" },
+    { ...card("opp-269-298", "Sett, The Boss"), id: "id-normal" },
+  ]);
+
+  it("a read number points to the regular printing", () => {
+    const m = resolveCardMatch(metalFirst, read({ numberText: "OPP • 269/298" }));
+    assert.equal(m.kind, "number");
+    assert.equal(m.card?.id, "id-normal");
+  });
+});

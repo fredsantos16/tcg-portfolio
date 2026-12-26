@@ -1,3 +1,12 @@
+import { type ArtFingerprint, parseArtFingerprint } from "@/lib/scan/art-fingerprint";
+import {
+  ART_ACCEPT_DISTANCE,
+  type ArtRanking,
+  artConfidence,
+  isConfidentArtMatch,
+  MAX_SUGGESTIONS,
+  rankByArt,
+} from "@/lib/scan/art-match";
 import {
   type ParsedCollectorNumber,
   parseCollectorNumber,
@@ -31,6 +40,8 @@ export type CatalogCard = {
   riftboundId: string;
   setCode: string;
   imgUrl: string | null;
+  /** Assinatura serializada da arte (`printings.art_fingerprint`), se já calculada. */
+  artFingerprint?: string | null;
 };
 
 export type ScanOcrReading = {
@@ -45,11 +56,21 @@ export type ScanOcrReading = {
 /**
  * - `number`: identificada pelo número de coleção (impressão exacta);
  * - `name`: nome reconhecido com confiança (a impressão pode precisar de revisão);
+ * - `image`: reconhecida pela arte, comparada com as imagens do catálogo;
  * - `uncertain`: há uma sugestão, mas o utilizador tem de confirmar;
  * - `none`: há carta mas não foi reconhecida;
  * - `empty`: célula sem carta.
  */
-export type CardMatchKind = "number" | "name" | "uncertain" | "none" | "empty";
+export type CardMatchKind = "number" | "name" | "image" | "uncertain" | "none" | "empty";
+
+export type MatchBasis = "number" | "name" | "image";
+
+export type CardSuggestion = {
+  card: CatalogCard;
+  /** 0–1. */
+  confidence: number;
+  basis: MatchBasis;
+};
 
 export type CardMatch = {
   kind: CardMatchKind;
@@ -57,9 +78,11 @@ export type CardMatch = {
   /** 0–1. */
   confidence: number;
   /** Em que leitura se baseia a sugestão. */
-  basis: "number" | "name" | null;
+  basis: MatchBasis | null;
   /** Outras impressões com o mesmo nome (para avisar que convém rever). */
   otherPrintings: number;
+  /** Outras cartas possíveis (nomes diferentes de `card`), da mais provável para a menos. */
+  alternatives: CardSuggestion[];
 };
 
 type IndexedName = {
@@ -77,7 +100,16 @@ export type CatalogIndex = {
    * o número/total do set original (`opp-083-167` ≡ `rad-083-167`).
    */
   homeSetByTotal: Map<string, string>;
+  /** Impressões com assinatura da arte (vazio enquanto o sync não as calcular). */
+  artCards: { card: CatalogCard; fingerprint: ArtFingerprint; nameKey: string }[];
+  /** Preferência entre impressões do mesmo nome (maior = mais provável). */
+  preferenceOf: (card: CatalogCard) => number;
 };
+
+/** Chave do nome de uma carta, igual em todas as suas impressões. */
+export function cardNameKey(card: CatalogCard): string {
+  return normalizeCardName(stripVariantSuffix(card.name));
+}
 
 const BASE_PRINTING_ID = /^([a-z]+)-(\d{3})-(\d{3})$/;
 
@@ -125,19 +157,31 @@ export function buildCatalogIndex(cards: CatalogCard[]): CatalogIndex {
   const byName = new Map<string, CatalogCard[]>();
   const setCodes = new Set<string>();
 
+  const artCards: CatalogIndex["artCards"] = [];
+  const homeSetByTotal = computeHomeSets(cards);
+
   for (const card of cards) {
-    byRiftboundId.set(card.riftboundId.toLowerCase(), card);
+    // Variantes como «(Metal)» partilham o id de coleção com a carta normal:
+    // o número lido aponta para a impressão preferida.
+    const id = card.riftboundId.toLowerCase();
+    const current = byRiftboundId.get(id);
+    if (!current || printingPreference(homeSetByTotal, card) > printingPreference(homeSetByTotal, current)) {
+      byRiftboundId.set(id, card);
+    }
     setCodes.add(card.setCode.toUpperCase());
-    const normalized = normalizeCardName(stripVariantSuffix(card.name));
+    const normalized = cardNameKey(card);
     if (!normalized) {
       continue;
     }
     const list = byName.get(normalized) ?? [];
     list.push(card);
     byName.set(normalized, list);
+    const fingerprint = card.artFingerprint ? parseArtFingerprint(card.artFingerprint) : null;
+    if (fingerprint) {
+      artCards.push({ card, fingerprint, nameKey: normalized });
+    }
   }
 
-  const homeSetByTotal = computeHomeSets(cards);
   const names: IndexedName[] = [...byName.entries()].map(([normalized, list]) => ({
     normalized,
     cards: [...list].sort(
@@ -147,7 +191,15 @@ export function buildCatalogIndex(cards: CatalogCard[]): CatalogIndex {
     ),
   }));
 
-  return { cards, byRiftboundId, names, setCodes, homeSetByTotal };
+  return {
+    cards,
+    byRiftboundId,
+    names,
+    setCodes,
+    homeSetByTotal,
+    artCards,
+    preferenceOf: (card) => printingPreference(homeSetByTotal, card),
+  };
 }
 
 const NONE: CardMatch = {
@@ -156,6 +208,7 @@ const NONE: CardMatch = {
   confidence: 0,
   basis: null,
   otherPrintings: 0,
+  alternatives: [],
 };
 
 type NameResult = {
@@ -270,6 +323,7 @@ function fromNameResult(result: NameResult): CardMatch {
     confidence: round2(result.score),
     basis: "name",
     otherPrintings: result.entry.cards.length - 1,
+    alternatives: [],
   };
 }
 
@@ -300,6 +354,7 @@ export function resolveCardMatch(index: CatalogIndex, reading: ScanOcrReading): 
       confidence: round2(byNumber.confidence),
       basis: "number",
       otherPrintings: 0,
+      alternatives: [],
     };
   }
 
@@ -315,6 +370,7 @@ export function resolveCardMatch(index: CatalogIndex, reading: ScanOcrReading): 
         confidence: 0.95,
         basis: "number",
         otherPrintings: 0,
+        alternatives: [],
       };
     }
   }
@@ -339,6 +395,7 @@ export function resolveCardMatch(index: CatalogIndex, reading: ScanOcrReading): 
         confidence: round2(numberConfidence),
         basis: "number",
         otherPrintings: 0,
+        alternatives: [],
       };
     }
     if (byName) {
@@ -370,6 +427,115 @@ function bestNameMatch(
 export function resolveNameCandidates(index: CatalogIndex, names: string[]): CardMatch {
   const best = bestNameMatch(index, names);
   return best ? fromNameResult(best) : NONE;
+}
+
+/**
+ * Decide a carta juntando as leituras OCR com a comparação da arte com o
+ * catálogo:
+ * - número de coleção lido e confirmado pela arte (ou arte sem certeza) → `number`;
+ * - arte com certeza (ou arte quase certa e OCR a apontar o mesmo nome) → `image`;
+ * - nome lido com certeza e a arte de acordo (ou sem certeza) → `name`, com a
+ *   impressão escolhida pela arte;
+ * - leituras em desacordo ou sem certeza → `uncertain`, com até
+ *   `MAX_SUGGESTIONS` cartas para o utilizador escolher.
+ * Sem assinaturas no catálogo (ou sem imagem) fica só o OCR.
+ */
+export function resolveScanMatch(
+  index: CatalogIndex,
+  input: { ocr: ScanOcrReading | null; art: ArtFingerprint[] | null },
+): CardMatch {
+  const fromOcr = input.ocr ? resolveCardMatch(index, input.ocr) : NONE;
+  const ranking = input.art ? rankByArt(index, input.art) : null;
+  return ranking ? combineWithArt(fromOcr, ranking) : fromOcr;
+}
+
+/** Confiança a partir da qual número + nome lidos prevalecem sobre a arte. */
+const OCR_CONFIRMED_CONFIDENCE = 0.99;
+
+function combineWithArt(fromOcr: CardMatch, ranking: ArtRanking): CardMatch {
+  const confident = isConfidentArtMatch(ranking);
+  const artSuggestions: CardSuggestion[] = ranking.candidates.map((candidate, i) => ({
+    card: candidate.card,
+    confidence: artConfidence(candidate.distance, i === 0 ? ranking.margin : 0),
+    basis: "image",
+  }));
+  const ocrCard = fromOcr.card;
+  const ocrKey = ocrCard ? cardNameKey(ocrCard) : null;
+  const artBest = ranking.candidates[0];
+  const artAgreesWithOcr = artBest !== undefined && ocrKey === artBest.nameKey;
+  const ocrAccepted = fromOcr.kind === "number" || fromOcr.kind === "name";
+  const ocrSuggestion: CardSuggestion | null =
+    ocrCard && fromOcr.basis
+      ? { card: ocrCard, confidence: fromOcr.confidence, basis: fromOcr.basis }
+      : null;
+
+  if (ocrAccepted && ocrSuggestion) {
+    const disagrees = confident && !artAgreesWithOcr;
+    if (disagrees && fromOcr.confidence < OCR_CONFIRMED_CONFIDENCE) {
+      return uncertainFrom([ocrSuggestion, ...artSuggestions]);
+    }
+    const ocrCandidate = ranking.candidates.find((candidate) => candidate.nameKey === ocrKey);
+    // O nome só diz qual é a carta; a arte escolhe a impressão (Showcase, promo…).
+    const card =
+      fromOcr.kind === "name" && ocrCandidate ? ocrCandidate.card : ocrSuggestion.card;
+    return {
+      ...fromOcr,
+      card,
+      otherPrintings:
+        fromOcr.kind === "name" && ocrCandidate
+          ? ocrCandidate.sameArt.length - 1
+          : fromOcr.otherPrintings,
+      alternatives: withoutName(artSuggestions, ocrKey).slice(0, MAX_SUGGESTIONS - 1),
+    };
+  }
+
+  // Arte perto do limiar mas sem folga: chega se o OCR (com dúvidas) disser o mesmo nome.
+  const confirmedByOcr =
+    artBest !== undefined && artBest.distance <= ART_ACCEPT_DISTANCE && artAgreesWithOcr;
+  if (artBest && (confident || confirmedByOcr)) {
+    // Um número lido com dúvidas, mas do mesmo nome, diz qual das impressões é.
+    const card = artAgreesWithOcr && fromOcr.basis === "number" && ocrCard ? ocrCard : artBest.card;
+    return {
+      kind: "image",
+      card,
+      confidence: artSuggestions[0].confidence,
+      basis: "image",
+      otherPrintings: card === artBest.card ? artBest.sameArt.length - 1 : 0,
+      alternatives: artSuggestions.slice(1, MAX_SUGGESTIONS),
+    };
+  }
+
+  if (fromOcr.kind === "empty") {
+    return fromOcr;
+  }
+  return uncertainFrom(ocrSuggestion ? [ocrSuggestion, ...artSuggestions] : artSuggestions);
+}
+
+function withoutName(suggestions: CardSuggestion[], nameKey: string | null): CardSuggestion[] {
+  return suggestions.filter((suggestion) => cardNameKey(suggestion.card) !== nameKey);
+}
+
+/** Até `MAX_SUGGESTIONS` cartas diferentes, a mais confiante primeiro. */
+function uncertainFrom(suggestions: CardSuggestion[]): CardMatch {
+  const distinct: CardSuggestion[] = [];
+  for (const suggestion of [...suggestions].sort((a, b) => b.confidence - a.confidence)) {
+    const key = cardNameKey(suggestion.card);
+    if (!distinct.some((other) => cardNameKey(other.card) === key)) {
+      distinct.push(suggestion);
+    }
+  }
+  const [first, ...rest] = distinct.slice(0, MAX_SUGGESTIONS);
+  if (!first) {
+    return NONE;
+  }
+  return {
+    kind: "uncertain",
+    card: first.card,
+    confidence: first.confidence,
+    basis: first.basis,
+    otherPrintings: 0,
+    alternatives: rest,
+  };
 }
 
 function round2(value: number): number {

@@ -53,12 +53,20 @@ export const printings = pgTable(
     cardmarketId: text("cardmarket_id"),
     cardmarketUrl: text("cardmarket_url"),
     searchText: text("search_text").notNull(),
+    /** Assinatura visual da arte (`src/lib/scan/art-fingerprint.ts`), calculada da `imgUrl`. */
+    artFingerprint: text("art_fingerprint"),
+    /** `imgUrl` de onde saiu a assinatura (ou a última tentativa falhada). */
+    artFingerprintSource: text("art_fingerprint_source"),
+    artFingerprintUpdatedAt: timestamp("art_fingerprint_updated_at", {
+      withTimezone: true,
+    }),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
   (table) => [
-    uniqueIndex("printings_riftbound_id_uidx").on(table.riftboundId),
+    // Não é único: variantes como «(Metal)» reutilizam o id de coleção da carta normal.
+    index("printings_riftbound_id_idx").on(table.riftboundId),
     index("printings_search_text_idx").on(table.searchText),
     index("printings_set_code_idx").on(table.setCode),
   ],
