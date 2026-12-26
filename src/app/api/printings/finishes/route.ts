@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
-import { getAvailableFinishesByPrintingId } from "@/lib/printings/available-finishes";
+import { getScanFinishesByPrintingId } from "@/lib/printings/available-finishes";
 import { createClient } from "@/lib/supabase/server";
 
 export async function GET(request: Request) {
@@ -24,6 +24,6 @@ export async function GET(request: Request) {
   }
 
   const db = getDb();
-  const finishesByPrintingId = await getAvailableFinishesByPrintingId(db, ids);
+  const finishesByPrintingId = await getScanFinishesByPrintingId(db, ids);
   return NextResponse.json({ finishesByPrintingId });
 }

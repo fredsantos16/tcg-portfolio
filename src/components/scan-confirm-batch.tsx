@@ -189,6 +189,17 @@ export function ScanConfirmBatch(props: {
 
   return (
     <section className="space-y-3">
+      <div className="summary-teal-band rounded-2xl px-4 py-3">
+        <p className="summary-label text-xs font-semibold uppercase tracking-wide text-[color:var(--cta-mint)]">
+          Lote
+        </p>
+        <p className="font-display text-sm text-[color:var(--background)]">
+          {stats.active} {stats.active === 1 ? "carta" : "cartas"}
+          {stats.pending > 0
+            ? ` · ${stats.ready} pronta${stats.ready === 1 ? "" : "s"} · ${stats.pending} a rever`
+            : ` · ${stats.ready} pronta${stats.ready === 1 ? "" : "s"}`}
+        </p>
+      </div>
       <div className="space-y-1">
         <h2 className="font-display text-brand-teal">2. Confirmar lote</h2>
         <p className="text-sm text-muted">

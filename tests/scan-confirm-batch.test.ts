@@ -98,4 +98,9 @@ describe("defaultFinishFor", () => {
   it("picks foil when it is the only priced finish", () => {
     assert.equal(defaultFinishFor(["foil"]), "foil");
   });
+
+  it("prefers foil default when catalog is foil-only", () => {
+    assert.equal(defaultFinishFor(["foil"]), "foil");
+    assert.equal(defaultFinishFor(["normal", "foil"]), "normal");
+  });
 });

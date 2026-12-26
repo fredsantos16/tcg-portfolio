@@ -53,6 +53,8 @@ export const printings = pgTable(
     cardmarketId: text("cardmarket_id"),
     cardmarketUrl: text("cardmarket_url"),
     searchText: text("search_text").notNull(),
+    /** Acabamentos que existem no produto (fonte: RiftHunt `finishes` no bulk/cards). */
+    catalogFinishes: cardFinish("catalog_finishes").array(),
     /** Assinatura visual da arte (`src/lib/scan/art-fingerprint.ts`), calculada da `imgUrl`. */
     artFingerprint: text("art_fingerprint"),
     /** `imgUrl` de onde saiu a assinatura (ou a última tentativa falhada). */

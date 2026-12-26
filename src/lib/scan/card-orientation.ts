@@ -191,10 +191,30 @@ export function detectCardOrientation(pixels: RgbaPixels): CardOrientation {
   return "unknown";
 }
 
-/** Devolve a imagem ao alto para leitura e matching (roda 180° se necessário). */
+/** Escolhe 0° vs 180° para exportar JPEGs (compara sempre as duas hipóteses). */
 export function uprightCardPixels<T extends RgbaPixels>(image: T): T {
+  const signals = measureOrientationSignals(image);
+  if (!signals) {
+    return detectCardOrientation(image) === "flipped" ? rotateRgba180(image) : image;
+  }
+
+  const rotated = rotateRgba180(image);
+  const rotatedSignals = measureOrientationSignals(rotated);
+  if (!rotatedSignals) {
+    return detectCardOrientation(image) === "flipped" ? rotated : image;
+  }
+
+  const asIs = uprightnessScore(signals);
+  const turned = uprightnessScore(rotatedSignals);
+  if (turned >= asIs + SCORE_MARGIN) {
+    return rotated;
+  }
+  if (asIs >= turned + SCORE_MARGIN) {
+    return image;
+  }
+
   const orientation = detectCardOrientation(image);
-  return orientation === "flipped" ? rotateRgba180(image) : image;
+  return orientation === "flipped" ? rotated : image;
 }
 
 /** Roda uma imagem RGBA 180° (nova cópia). */
