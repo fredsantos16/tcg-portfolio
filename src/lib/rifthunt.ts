@@ -29,7 +29,8 @@ const bulkCardsSchema = z.object({
       imgUrl: z.string().nullish(),
       cardmarketId: z.string().nullish(),
       cardmarketUrl: z.string().nullish(),
-      finishes: z.array(catalogFinishSchema).optional(),
+      /** Algumas impressões vêm com `finishes: null` (RiftHunt ainda sem metadado). */
+      finishes: z.array(catalogFinishSchema).nullish(),
     }),
   ),
 });
