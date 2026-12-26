@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+export const catalogFinishSchema = z.enum(["normal", "foil"]);
+
 const finishPriceSchema = z.object({
   low: z.number().nullable(),
   trend: z.number().nullable().optional(),
@@ -27,6 +29,7 @@ const bulkCardsSchema = z.object({
       imgUrl: z.string().nullish(),
       cardmarketId: z.string().nullish(),
       cardmarketUrl: z.string().nullish(),
+      finishes: z.array(catalogFinishSchema).optional(),
     }),
   ),
 });

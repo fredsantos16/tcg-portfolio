@@ -4,6 +4,15 @@ import { priceSnapshots, printings } from "@/db/schema";
 import { refreshAllUserPortfolioSnapshots } from "@/lib/portfolio";
 import { fetchBulkCardmarketPrices, fetchBulkCards } from "@/lib/rifthunt";
 
+function catalogFinishesForCard(
+  finishes: ("normal" | "foil")[] | undefined,
+): ("normal" | "foil")[] {
+  if (!finishes?.length) {
+    return ["normal"];
+  }
+  return [...new Set(finishes)].sort();
+}
+
 function buildSearchText(card: {
   name: string;
   cleanName?: string | null;
@@ -61,6 +70,7 @@ export async function runCatalogSync(): Promise<SyncResult> {
           cardmarketId: card.cardmarketId ?? null,
           cardmarketUrl: card.cardmarketUrl ?? null,
           searchText: buildSearchText(card),
+          catalogFinishes: catalogFinishesForCard(card.finishes),
           updatedAt: new Date(),
         })),
       )
@@ -78,6 +88,7 @@ export async function runCatalogSync(): Promise<SyncResult> {
           cardmarketId: sql`excluded.cardmarket_id`,
           cardmarketUrl: sql`excluded.cardmarket_url`,
           searchText: sql`excluded.search_text`,
+          catalogFinishes: sql`excluded.catalog_finishes`,
           updatedAt: sql`now()`,
         },
       });

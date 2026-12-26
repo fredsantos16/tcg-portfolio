@@ -23,6 +23,14 @@ describe("RiftHunt bulk cards", () => {
     assert.equal(parsed.cards[0].cardmarketUrl, undefined);
   });
 
+  it("accepts catalog finishes from RiftHunt", () => {
+    const parsed = parseBulkCards({
+      fetched: "2026-12-26T04:00:00Z",
+      cards: [{ ...baseCard, finishes: ["foil"] }],
+    });
+    assert.deepEqual(parsed.cards[0].finishes, ["foil"]);
+  });
+
   it("still rejects cards without an identifier", () => {
     assert.throws(() =>
       parseBulkCards({ fetched: "x", cards: [{ ...baseCard, printing_id: null }] }),

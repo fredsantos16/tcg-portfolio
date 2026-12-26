@@ -9,7 +9,7 @@ import {
 } from "@/db/schema";
 import { upsertTodayPortfolioSnapshot } from "@/lib/portfolio";
 import { requireProfileForApi } from "@/lib/require-profile-api";
-import { getAvailableFinishesByPrintingId } from "@/lib/printings/available-finishes";
+import { getScanFinishesByPrintingId } from "@/lib/printings/available-finishes";
 import { recognizeScanImage } from "@/lib/recognition";
 import { createClient } from "@/lib/supabase/server";
 
@@ -95,10 +95,7 @@ export async function POST(request: Request) {
   const printingIds = candidates
     .map((c) => c.recognition.printingId)
     .filter((id): id is string => Boolean(id));
-  const finishesByPrintingId = await getAvailableFinishesByPrintingId(
-    db,
-    printingIds,
-  );
+  const finishesByPrintingId = await getScanFinishesByPrintingId(db, printingIds);
   const candidatesWithFinishes = candidates.map((c) => ({
     ...c,
     availableFinishes: c.recognition.printingId

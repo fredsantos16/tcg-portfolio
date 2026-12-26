@@ -1,0 +1,1 @@
+ALTER TABLE "printings" ADD COLUMN "catalog_finishes" card_finish[];
