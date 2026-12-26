@@ -1,3 +1,5 @@
+import type { CardFinishOption } from "@/lib/printings/available-finishes";
+
 export type PrintingSearchHit = {
   id: string;
   oracleId: string | null;
@@ -26,5 +28,28 @@ export async function fetchPrintingSearch(
     return Array.isArray(data.results) ? data.results : [];
   } catch {
     return [];
+  }
+}
+
+export async function fetchPrintingFinishes(
+  printingIds: string[],
+): Promise<Record<string, CardFinishOption[]>> {
+  const ids = [...new Set(printingIds.filter(Boolean))];
+  if (ids.length === 0) {
+    return {};
+  }
+  try {
+    const res = await fetch(
+      `/api/printings/finishes?ids=${encodeURIComponent(ids.join(","))}`,
+    );
+    if (!res.ok) {
+      return {};
+    }
+    const data = (await res.json()) as {
+      finishesByPrintingId?: Record<string, CardFinishOption[]>;
+    };
+    return data.finishesByPrintingId ?? {};
+  } catch {
+    return {};
   }
 }

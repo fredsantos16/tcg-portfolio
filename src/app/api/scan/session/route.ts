@@ -9,6 +9,7 @@ import {
 } from "@/db/schema";
 import { upsertTodayPortfolioSnapshot } from "@/lib/portfolio";
 import { requireProfileForApi } from "@/lib/require-profile-api";
+import { getAvailableFinishesByPrintingId } from "@/lib/printings/available-finishes";
 import { recognizeScanImage } from "@/lib/recognition";
 import { createClient } from "@/lib/supabase/server";
 
@@ -91,12 +92,30 @@ export async function POST(request: Request) {
     candidates.push({ ...candidate, recognition });
   }
 
+  const printingIds = candidates
+    .map((c) => c.recognition.printingId)
+    .filter((id): id is string => Boolean(id));
+  const finishesByPrintingId = await getAvailableFinishesByPrintingId(
+    db,
+    printingIds,
+  );
+  const candidatesWithFinishes = candidates.map((c) => ({
+    ...c,
+    availableFinishes: c.recognition.printingId
+      ? (finishesByPrintingId[c.recognition.printingId] ?? ["normal"])
+      : [],
+  }));
+
   await db
     .update(scanSessions)
     .set({ status: "confirming" })
     .where(eq(scanSessions.id, session.id));
 
-  return NextResponse.json({ sessionId: session.id, candidates });
+  return NextResponse.json({
+    sessionId: session.id,
+    candidates: candidatesWithFinishes,
+    finishesByPrintingId,
+  });
 }
 
 const confirmSchema = z.object({

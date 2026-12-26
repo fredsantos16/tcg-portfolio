@@ -7,18 +7,20 @@ export type ConfirmRowSelectionStats = {
   quantity: number;
   skip?: boolean;
   correcting: boolean;
-  included: boolean;
+  validated: boolean;
 };
 
 export type ConfirmBatchStats = {
-  recognized: number;
-  review: number;
-  included: number;
+  /** Cartas no lote (não ignoradas, não vazias). */
+  active: number;
+  /** Falta impressão ou confirmação. */
+  pending: number;
+  /** Prontas a adicionar. */
+  ready: number;
   totalQty: number;
-  excluded: number;
 };
 
-function needsAttention(
+function rowNeedsPrinting(
   recognition: ScanRecognition,
   selection: ConfirmRowSelectionStats | undefined,
 ): boolean {
@@ -34,32 +36,61 @@ function needsAttention(
   return false;
 }
 
+function rowNeedsValidation(
+  recognition: ScanRecognition,
+  selection: ConfirmRowSelectionStats | undefined,
+): boolean {
+  if (selection?.skip || recognition.kind === "empty" || !selection?.printingId) {
+    return false;
+  }
+  if (rowNeedsPrinting(recognition, selection)) {
+    return false;
+  }
+  return !selection.validated;
+}
+
 export function computeConfirmStats(
   candidates: { id: string; recognition: ScanRecognition }[],
   selections: Record<string, ConfirmRowSelectionStats>,
 ): ConfirmBatchStats {
-  let recognized = 0;
-  let review = 0;
-  let included = 0;
+  let active = 0;
+  let pending = 0;
+  let ready = 0;
   let totalQty = 0;
-  let excluded = 0;
   for (const c of candidates) {
     const sel = selections[c.id];
     if (sel?.skip || c.recognition.kind === "empty") {
       continue;
     }
-    if (AUTO_KINDS.has(c.recognition.kind)) {
-      recognized += 1;
+    active += 1;
+    if (rowNeedsPrinting(c.recognition, sel) || rowNeedsValidation(c.recognition, sel)) {
+      pending += 1;
+      continue;
     }
-    if (needsAttention(c.recognition, sel)) {
-      review += 1;
-    }
-    if (sel?.printingId && sel.included && !sel.skip) {
-      included += 1;
+    if (sel?.printingId) {
+      ready += 1;
       totalQty += sel.quantity;
-    } else if (sel?.printingId && !sel.included) {
-      excluded += 1;
     }
   }
-  return { recognized, review, included, totalQty, excluded };
+  return { active, pending, ready, totalQty };
+}
+
+export function canConfirmBatch(
+  candidates: { id: string; recognition: ScanRecognition }[],
+  selections: Record<string, ConfirmRowSelectionStats>,
+): { ok: boolean; message?: string } {
+  const stats = computeConfirmStats(candidates, selections);
+  if (stats.active === 0) {
+    return { ok: false, message: "Não há cartas para adicionar." };
+  }
+  if (stats.ready === 0) {
+    return { ok: false, message: "Confirma ou ignora cada carta antes de adicionar." };
+  }
+  if (stats.pending > 0) {
+    return {
+      ok: false,
+      message: `Falta confirmar ou resolver ${stats.pending} ${stats.pending === 1 ? "carta" : "cartas"}.`,
+    };
+  }
+  return { ok: true };
 }

@@ -13,7 +13,9 @@ import type { ScanRecognition, ScanSuggestion } from "@/lib/recognition";
 import type { ScanOcrReading } from "@/lib/scan/card-match";
 import { formatCollectorLabel } from "@/lib/scan/collector-number";
 import { TABLE_GRID_SLOTS } from "@/lib/scan/grid-layout";
-import { fetchPrintingSearch } from "@/lib/search-client";
+import { canConfirmBatch } from "@/lib/scan/confirm-batch-stats";
+import type { CardFinishOption } from "@/lib/printings/available-finishes";
+import { fetchPrintingFinishes, fetchPrintingSearch } from "@/lib/search-client";
 
 type Candidate = {
   id: string;
@@ -128,6 +130,9 @@ export function ScanSessionClient({
   >({});
   const [searchDraft, setSearchDraft] = useState<Record<string, string>>({});
   const [pickedById, setPickedById] = useState<Record<string, PickedPrinting>>({});
+  const [finishesByPrintingId, setFinishesByPrintingId] = useState<
+    Record<string, CardFinishOption[]>
+  >({});
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [messageIsError, setMessageIsError] = useState(false);
@@ -192,6 +197,7 @@ export function ScanSessionClient({
     setPickedById({});
     setCandidatePreviewById({});
     setConfirmSuccess(null);
+    setFinishesByPrintingId({});
   }
 
   function patchSelection(
@@ -204,8 +210,7 @@ export function ScanSessionClient({
         quantity: 1,
         finish: "normal",
         correcting: false,
-        collapsed: false,
-        included: false,
+        validated: false,
       };
       return {
         ...prev,
@@ -355,6 +360,7 @@ export function ScanSessionClient({
       let data: {
         sessionId?: string;
         candidates?: Candidate[];
+        finishesByPrintingId?: Record<string, CardFinishOption[]>;
         error?: string;
       } = {};
       try {
@@ -369,6 +375,9 @@ export function ScanSessionClient({
       }
       setSessionId(data.sessionId);
       setCandidates(data.candidates);
+      if (data.finishesByPrintingId) {
+        setFinishesByPrintingId(data.finishesByPrintingId);
+      }
       const previews: Record<string, string> = {};
       data.candidates.forEach((c, index) => {
         if (images[index]) {
@@ -388,8 +397,7 @@ export function ScanSessionClient({
           skip: kind === "empty",
           finish: "normal",
           correcting: false,
-          collapsed: false,
-          included: Boolean(pid) && kind !== "empty",
+          validated: false,
         };
         if (kind === "uncertain" && cardName) {
           draft[c.id] = cardName;
@@ -444,13 +452,18 @@ export function ScanSessionClient({
     }, 300);
   }
 
-  function pickPrinting(candidateId: string, printing: PickedPrinting) {
+  async function pickPrinting(candidateId: string, printing: PickedPrinting) {
+    if (!finishesByPrintingId[printing.id]) {
+      const extra = await fetchPrintingFinishes([printing.id]);
+      if (Object.keys(extra).length > 0) {
+        setFinishesByPrintingId((prev) => ({ ...prev, ...extra }));
+      }
+    }
     patchSelection(candidateId, {
       printingId: printing.id,
       skip: false,
-      included: true,
       correcting: false,
-      collapsed: true,
+      validated: true,
     });
     setPickedById((prev) => ({ ...prev, [candidateId]: printing }));
     setSearchResults((prev) => ({ ...prev, [candidateId]: [] }));
@@ -479,26 +492,23 @@ export function ScanSessionClient({
       }
     }
 
+    const gate = canConfirmBatch(candidates, selections);
+    if (!gate.ok) {
+      setStatus(gate.message ?? "Confirma todas as cartas antes de adicionar.", true);
+      return;
+    }
+
     const items = candidates.map((c) => {
       const sel = selections[c.id];
-      const printingId = sel?.printingId;
-      const included = Boolean(printingId && sel?.included && !sel?.skip);
       return {
         candidateId: c.id,
-        printingId,
+        printingId: sel?.printingId,
         quantity: clampQuantity(sel?.quantity ?? 1),
         finish: sel?.finish ?? "normal",
-        skip: !included,
+        skip: Boolean(sel?.skip) || !sel?.printingId || !sel?.validated,
       };
     });
     const toAdd = items.filter((i) => i.printingId && !i.skip);
-    if (toAdd.length === 0) {
-      setStatus(
-        "Inclui pelo menos uma carta no lote (ou escolhe impressões nas linhas «a rever»).",
-        true,
-      );
-      return;
-    }
 
     setLoading(true);
     try {
@@ -822,6 +832,7 @@ export function ScanSessionClient({
           searchDraft={searchDraft}
           searchResults={searchResults}
           pickedById={pickedById}
+          finishesByPrintingId={finishesByPrintingId}
           loading={loading}
           success={confirmSuccess}
           onSelectionChange={patchSelection}
