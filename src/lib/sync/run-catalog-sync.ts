@@ -5,7 +5,7 @@ import { refreshAllUserPortfolioSnapshots } from "@/lib/portfolio";
 import { fetchBulkCardmarketPrices, fetchBulkCards } from "@/lib/rifthunt";
 
 function catalogFinishesForCard(
-  finishes: ("normal" | "foil")[] | undefined,
+  finishes: ("normal" | "foil")[] | null | undefined,
 ): ("normal" | "foil")[] {
   if (!finishes?.length) {
     return ["normal"];
