@@ -1,0 +1,186 @@
+{
+  "_description": "Cantos (px, ordem: sup. esq., sup. dir., inf. dir., inf. esq. da foto) marcados à mão sobre as fotos reais de teste. Em cartas com capa marca-se o contorno da capa. `whiteTextBox: false` = carta foil com caixa de texto escura (a orientação não é decidível pela caixa de texto). `knownIssue` descreve uma limitação conhecida da deteção.",
+  "photos": {
+    "dark-table-6-cards.jpg": {
+      "cards": [
+        {
+          "name": "Arena Bar",
+          "corners": [[62, 367], [199, 372], [191, 563], [52, 557]],
+          "orientation": "upright",
+          "whiteTextBox": true
+        },
+        {
+          "name": "Stalwart Goatherd",
+          "corners": [[211, 360], [347, 356], [347, 545], [212, 549]],
+          "orientation": "upright",
+          "whiteTextBox": true
+        },
+        {
+          "name": "Repulse",
+          "corners": [[400, 351], [527, 348], [534, 534], [402, 537]],
+          "orientation": "upright",
+          "whiteTextBox": true
+        },
+        {
+          "name": "Salvage",
+          "corners": [[53, 612], [195, 610], [198, 810], [55, 815]],
+          "orientation": "upright",
+          "whiteTextBox": true
+        },
+        {
+          "name": "Kayle",
+          "corners": [[227, 605], [362, 607], [364, 799], [229, 800]],
+          "orientation": "upright",
+          "whiteTextBox": false
+        },
+        {
+          "name": "Rampage",
+          "corners": [[416, 604], [556, 606], [551, 804], [414, 801]],
+          "orientation": "upright",
+          "whiteTextBox": true
+        }
+      ]
+    },
+    "dark-table-6-cards-warm-light.jpg": {
+      "cards": [
+        {
+          "name": "Arena Bar",
+          "corners": [[36, 390], [183, 392], [178, 593], [31, 593]],
+          "orientation": "upright",
+          "whiteTextBox": true
+        },
+        {
+          "name": "Stalwart Goatherd",
+          "corners": [[206, 367], [349, 367], [351, 568], [207, 572]],
+          "orientation": "upright",
+          "whiteTextBox": true
+        },
+        {
+          "name": "Repulse",
+          "corners": [[402, 366], [547, 364], [545, 558], [400, 559]],
+          "orientation": "upright",
+          "whiteTextBox": true
+        },
+        {
+          "name": "Salvage",
+          "corners": [[29, 638], [182, 638], [181, 855], [29, 855]],
+          "orientation": "upright",
+          "whiteTextBox": true
+        },
+        {
+          "name": "Kayle",
+          "corners": [[214, 635], [363, 637], [364, 847], [214, 845]],
+          "orientation": "upright",
+          "whiteTextBox": false
+        },
+        {
+          "name": "Rampage",
+          "corners": [[418, 640], [570, 647], [566, 857], [413, 855]],
+          "orientation": "upright",
+          "whiteTextBox": true
+        }
+      ]
+    },
+    "dark-table-6-cards-one-flipped.jpg": {
+      "cards": [
+        {
+          "name": "Arena Bar",
+          "corners": [[15, 281], [173, 293], [163, 511], [3, 499]],
+          "orientation": "upright",
+          "whiteTextBox": true
+        },
+        {
+          "name": "Stalwart Goatherd",
+          "corners": [[187, 275], [342, 273], [345, 491], [190, 496]],
+          "orientation": "upright",
+          "whiteTextBox": true,
+          "knownIssue": "Só o bloco de baixo (faixa do nome + caixa de texto) é encontrado: o contorno da carta inteira nunca chega a candidato nesta foto."
+        },
+        {
+          "name": "Repulse",
+          "corners": [[399, 269], [548, 264], [551, 474], [401, 479]],
+          "orientation": "upright",
+          "whiteTextBox": true
+        },
+        {
+          "name": "Salvage",
+          "corners": [[8, 566], [168, 565], [173, 780], [12, 783]],
+          "orientation": "upright",
+          "whiteTextBox": true
+        },
+        {
+          "name": "Kayle",
+          "corners": [[216, 571], [368, 569], [370, 781], [220, 782]],
+          "orientation": "flipped",
+          "whiteTextBox": false
+        },
+        {
+          "name": "Rampage",
+          "corners": [[417, 558], [573, 565], [570, 773], [413, 771]],
+          "orientation": "upright",
+          "whiteTextBox": true
+        }
+      ]
+    },
+    "white-cloth-6-cards.jpg": {
+      "cards": [
+        {
+          "name": "Arena Bar",
+          "corners": [[29, 315], [174, 316], [176, 518], [26, 516]],
+          "orientation": "upright",
+          "whiteTextBox": true
+        },
+        {
+          "name": "Stalwart Goatherd",
+          "corners": [[220, 317], [363, 314], [368, 517], [223, 519]],
+          "orientation": "upright",
+          "whiteTextBox": true
+        },
+        {
+          "name": "Repulse",
+          "corners": [[399, 329], [544, 319], [557, 517], [410, 531]],
+          "orientation": "upright",
+          "whiteTextBox": true
+        },
+        {
+          "name": "Salvage",
+          "corners": [[23, 582], [170, 582], [168, 792], [20, 792]],
+          "orientation": "upright",
+          "whiteTextBox": true
+        },
+        {
+          "name": "Kayle",
+          "corners": [[212, 591], [358, 576], [378, 776], [232, 792]],
+          "orientation": "flipped",
+          "whiteTextBox": false
+        },
+        {
+          "name": "Rampage",
+          "corners": [[395, 580], [542, 585], [537, 792], [389, 784]],
+          "orientation": "upright",
+          "whiteTextBox": true
+        }
+      ]
+    },
+    "single-card-sleeved.jpg": {
+      "cards": [
+        {
+          "name": "Salvage",
+          "corners": [[165, 388], [460, 390], [459, 802], [163, 802]],
+          "orientation": "upright",
+          "whiteTextBox": true
+        }
+      ]
+    },
+    "single-card-unsleeved.jpg": {
+      "cards": [
+        {
+          "name": "Salvage",
+          "corners": [[118, 325], [499, 322], [511, 861], [120, 861]],
+          "orientation": "upright",
+          "whiteTextBox": true
+        }
+      ]
+    }
+  }
+}

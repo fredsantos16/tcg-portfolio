@@ -6,6 +6,7 @@ import {
   TABLE_PHOTO_DETECTION,
   warpCardImage,
 } from "@/lib/scan/card-detection";
+import { detectCardOrientation, rotateRgba180 } from "@/lib/scan/card-orientation";
 import { pointInQuad, type Quad, quadArea, quadCentroid, quadSize } from "@/lib/scan/card-quad";
 import { CARD_ASPECT_RATIO } from "@/lib/scan/grid-layout";
 import { loadOpenCv, type OpenCv } from "@/lib/scan/opencv-loader";
@@ -88,12 +89,17 @@ function matFromCanvas(cv: OpenCv, { canvas, ctx }: Canvas2d): Mat {
   return cv.matFromImageData(ctx.getImageData(0, 0, canvas.width, canvas.height));
 }
 
+/**
+ * Rectifica a carta e guarda-a ao alto: se a caixa de texto ficou em cima
+ * (carta virada ou deitada no sentido contrário), roda 180°.
+ */
 function warpToCanvas(cv: OpenCv, src: Mat, quad: Quad): HTMLCanvasElement {
   const width = Math.round(
     Math.min(CARD_OUTPUT_MAX_WIDTH, Math.max(CARD_OUTPUT_MIN_WIDTH, quadSize(quad).width)),
   );
   const height = Math.round(width / CARD_ASPECT_RATIO);
-  const warped = warpCardImage(cv, src, quad, width, height);
+  const straightened = warpCardImage(cv, src, quad, width, height);
+  const warped = detectCardOrientation(straightened) === "flipped" ? rotateRgba180(straightened) : straightened;
   const { canvas, ctx } = create2d(width, height);
   ctx.putImageData(new ImageData(new Uint8ClampedArray(warped.data), width, height), 0, 0);
   return canvas;

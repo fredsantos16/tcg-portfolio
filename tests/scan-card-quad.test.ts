@@ -76,6 +76,14 @@ describe("isPlausibleCardQuad", () => {
     ];
     assert.ok(!isPlausibleCardQuad(skewed));
   });
+
+  it("rejects the rules text box and the art window of a card", () => {
+    // Medidas numa carta oficial de 744×1039 px.
+    const textBox = orderQuadCorners(rect(0, 0, 647, 300));
+    const artWindow = orderQuadCorners(rect(0, 0, 647, 518));
+    assert.ok(!isPlausibleCardQuad(textBox));
+    assert.ok(!isPlausibleCardQuad(artWindow));
+  });
 });
 
 describe("expandInnerFrameToCard", () => {
@@ -114,17 +122,83 @@ describe("splitBlobIntoCards", () => {
 });
 
 describe("selectCardQuads", () => {
-  it("keeps the outer contour and drops the nested inner frame", () => {
+  it("between nested contours keeps the better-scored one, the larger on a tie", () => {
     const outer = cardAt(0, 0, 300);
     const inner = cardAt(18, 18, 264);
-    assert.deepEqual(selectCardQuads([inner, outer], 6), [outer]);
+    assert.deepEqual(
+      selectCardQuads(
+        [
+          { quad: inner, score: 2 },
+          { quad: outer, score: 2 },
+        ],
+        6,
+      ),
+      [outer],
+    );
+    assert.deepEqual(
+      selectCardQuads(
+        [
+          { quad: inner, score: 3 },
+          { quad: outer, score: 2 },
+        ],
+        6,
+      ),
+      [inner],
+    );
+  });
+
+  it("prefers a tight, well-scored card over a bigger card-plus-shadow contour", () => {
+    const card = cardAt(40, 40, 300);
+    const cardPlusShadow = cardAt(0, 0, 360);
+    assert.deepEqual(
+      selectCardQuads(
+        [
+          { quad: cardPlusShadow, score: 1.8 },
+          { quad: card, score: 3.1 },
+        ],
+        6,
+      ),
+      [card],
+    );
+  });
+
+  it("between near-identical contours (a corner stretched by a crease) only a near-tie favours the larger", () => {
+    const card = cardAt(20, 20, 300);
+    const stretched: Quad = [{ x: 4, y: 14 }, card[1], card[2], card[3]];
+    assert.deepEqual(
+      selectCardQuads(
+        [
+          { quad: card, score: 3.2 },
+          { quad: stretched, score: 2.8 },
+        ],
+        6,
+      ),
+      [card],
+    );
+    assert.deepEqual(
+      selectCardQuads(
+        [
+          { quad: card, score: 3.2 },
+          { quad: stretched, score: 3.1 },
+        ],
+        6,
+      ),
+      [stretched],
+    );
   });
 
   it("drops a large contour that contains several cards (a mat or a group)", () => {
     const a = cardAt(20, 20, 200);
     const b = cardAt(260, 20, 200);
     const mat = cardAt(0, 0, 480);
-    const kept = selectCardQuads([mat, a, b], 6);
+    const kept = selectCardQuads(
+      [
+        { quad: mat, score: 5 },
+        { quad: a, score: 2 },
+        { quad: b, score: 2 },
+      ],
+      6,
+    );
     assert.equal(kept.length, 2);
     assert.ok(!kept.includes(mat));
   });

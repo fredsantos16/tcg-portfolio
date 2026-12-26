@@ -24,6 +24,7 @@ Branch principal: **`main`** (MVP fundacional). Branch de feature histórica: **
 - **Scan:** modo **Mesa** (uma foto → até 6 cartas), câmara ao vivo carta a carta (1–6 por lote), ou ficheiros (2–6); confirmação em lote.
   - **Fase 1 — precisão (concluída):** OCR gratuito no browser (Tesseract) só na faixa do nome e no número de coleção («OGN · 124/298»); no servidor, **número primeiro** (impressão exacta) e depois **nome aproximado com confiança**; estados honestos por carta (pelo número / pelo nome com % / a confirmar / não reconhecida / célula vazia).
   - **Fase 2 — deteção automática (concluída, a testar no iPhone):** a Mesa usa a **câmara nativa** (foto em resolução máxima) e o **OpenCV.js** encontra os 4 cantos de cada carta em qualquer posição, endireita-a e só depois lê — a grelha deixou de ser obrigatória. A câmara ao vivo com grelha continua como alternativa e também endireita a carta dentro de cada contorno. Cartas viradas ao contrário são lidas na mesma; quando uma carta existe no set original e numa promo, sugere o set original. *Correção:* na primeira versão a página congelava ("A abrir câmara…") quando o OpenCV acabava de carregar — resolvido e coberto por um teste.
+  - **Fase 2b — deteção reescrita a partir do teste no iPhone (concluída):** com as 6 fotos reais do Frederico (mesa de mosaico escura, luz branca e quente, carta virada, pano branco, carta de perto com e sem capa) a deteção antiga achava 12 de 26 cartas e 7 caixas falsas (juntas do mosaico). Agora: **26 de 26 cartas encontradas (uma só pela metade), 0 caixas falsas**. Procura arestas em 3 versões da foto (cinzento, saturação de cor e iluminação compensada), confirma cada candidata pelo conteúdo (tem detalhe por dentro, arestas nos 4 lados, contraste com a mesa), escolhe por pontuação, corta «espigões» de rugas e sombras e afina cada lado na foto em maior resolução. As cartas são **guardadas ao alto** (rodadas 180° quando a caixa de texto branca está em cima; foils de caixa escura ficam como estão). A Mesa mostra **dicas para a foto**. As 6 fotos e os cantos marcados à mão estão em `tests/fixtures/scan-photos/` e correm em `npm test`.
 - **Docs PT:** `docs/TECNOLOGIAS.md`, `docs/project-context.md`, `docs/DEPLOY_VERCEL.md` (deploy HTTPS).
 - **Marca SealedUp:** esquema UI **creme** (workspace) + faixas teal, Tondu/Sofia/Manrope; **`docs/branding/TOKENS.md`** e `src/app/globals.css`.
 
@@ -31,11 +32,13 @@ Branch principal: **`main`** (MVP fundacional). Branch de feature histórica: **
 
 - Confirmar a partilha nativa e a barra inferior num iPhone físico.
 - Comparar os totais de uma coleção real antes e depois da sincronização diária, incluindo cartas sem preço.
-- **Scan Fase 2 no iPhone:** fotografar a mesa com cartas reais em sleeves (mesa escura e clara) e confirmar que todas são encontradas e reconhecidas; afinar a deteção (`src/lib/scan/card-detection.ts`) e os limiares (`src/lib/scan/card-match.ts`) com os resultados.
+- **Scan Fase 2b no iPhone:** repetir as fotos da mesa (escura e clara, com capas e foils) e confirmar as caixas na pré-visualização e as cartas guardadas ao alto.
+- **Limitações conhecidas da deteção:** numa mesa escura os cantos ficam em média a ~6 % do lado curto da carta (no pano branco ~2 %); numa das fotos de teste a Stalwart Goatherd só é encontrada pela metade de baixo. A Fase 3 ajuda: quando a carta for reconhecida pela imagem, o recorte pode ser alinhado com a imagem oficial.
 
 ## Próximos passos
 
-- **Scan Fase 3 — comparação de imagem (custo zero):** comparar cada carta endireitada com as imagens do catálogo por «impressão digital» visual (hash perceptual calculado no sync diário). Resolve campeões, full-art, alternate arts e foils, onde o texto é difícil de ler.
+- **Scan Fase 3 — comparação de imagem (custo zero, próximo PR):** comparar a arte de cada carta endireitada com as imagens do catálogo por «impressão digital» visual (hash perceptual de ~30 bytes por impressão, ~50 KB no total, calculado no sync diário e guardado numa coluna da base de dados). Juntar ao OCR: se a confiança for alta, a carta fica escolhida; senão mostra as 3 mais prováveis. No protótipo acertou à primeira em 19 de 23 cartas e no top-2 em 21. Resolve campeões, full-art, alternate arts e foils, onde o texto é difícil de ler.
+- **Depois:** corrigir uma caixa à mão na pré-visualização da Mesa; OCR mais robusto para cartas com capa.
 
 ## Configuração inicial
 
