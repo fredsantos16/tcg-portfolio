@@ -5,6 +5,11 @@ export type Point = { x: number; y: number };
 /** Cantos de uma carta pela ordem: superior-esq., superior-dir., inferior-dir., inferior-esq. */
 export type Quad = [Point, Point, Point, Point];
 
+/** Troca o sentido do quadrilátero (180° no plano da carta) — alternativa de homografia. */
+export function rotateQuad180(quad: Quad): Quad {
+  return [quad[2], quad[3], quad[0], quad[1]];
+}
+
 /**
  * Margens (fração da carta) entre o bordo exterior e a moldura dourada interior,
  * medidas nas imagens oficiais 744×1039. Numa mesa escura a borda preta quase

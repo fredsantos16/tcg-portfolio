@@ -5,14 +5,14 @@ import { before, it } from "node:test";
 import sharp from "sharp";
 import type { Mat } from "@techstark/opencv-js";
 import { detectCardQuads, TABLE_PHOTO_DETECTION, warpCardImage } from "../src/lib/scan/card-detection";
+import { exportRectifiedCardPixels } from "../src/lib/scan/card-export";
+import { rotateQuad180 } from "../src/lib/scan/card-quad";
 import {
   compositeUprightScore,
   detectCardOrientation,
   nameBannerStdDev,
-  traceOrientationDecision,
   uprightCardPixels,
 } from "../src/lib/scan/card-orientation";
-import { resolveTablePhotoOrientations } from "../src/lib/scan/table-orientation";
 import { CARD_ASPECT_RATIO } from "../src/lib/scan/grid-layout";
 import type { OpenCv } from "../src/lib/scan/opencv-loader";
 
@@ -46,31 +46,20 @@ it("mesa Frederico 26/12: Sabotage (carta 1) fica ao alto após rectificação",
     assert.ok(quads.length >= 1, "esperava pelo menos uma carta");
     const width = 744;
     const height = Math.round(width / CARD_ASPECT_RATIO);
-    const warped = warpCardImage(cv, photo, quads[0]!, width, height);
-    const upright = uprightCardPixels(warped);
+    const upright = exportRectifiedCardPixels(cv, photo, quads[0]!, width, height);
     assert.equal(detectCardOrientation(upright), "upright");
     assert.ok(nameBannerStdDev(upright) >= 22);
 
-    const quad180 = [quads[0]![2], quads[0]![3], quads[0]![0], quads[0]![1]] as const;
-    const misWarped = warpCardImage(cv, photo, [...quad180], width, height);
-    assert.equal(detectCardOrientation(misWarped), "flipped");
-    const misTrace = traceOrientationDecision(misWarped);
-    assert.equal(misTrace.chosen, "rotated");
-    const fromSsot = uprightCardPixels(misWarped);
-    assert.equal(detectCardOrientation(fromSsot), "upright");
-    const fixed = resolveTablePhotoOrientations([misWarped])[0]!;
-    assert.ok(nameBannerStdDev(fixed) > nameBannerStdDev(misWarped));
+    const misQuad = rotateQuad180(quads[0]!);
+    const fixedFromBadQuad = exportRectifiedCardPixels(cv, photo, misQuad, width, height);
+    assert.equal(detectCardOrientation(fixedFromBadQuad), "upright");
+    assert.ok(nameBannerStdDev(fixedFromBadQuad) >= 22);
+
+    const alsoFromGoodQuad = exportRectifiedCardPixels(cv, photo, quads[0]!, width, height);
+    assert.equal(detectCardOrientation(alsoFromGoodQuad), "upright");
 
     const allWarped = quads.map((quad) => warpCardImage(cv, photo, quad, width, height));
-    const badBatch = [...allWarped];
-    badBatch[0] = misWarped;
-    const batchFixed = resolveTablePhotoOrientations(badBatch);
-    assert.equal(detectCardOrientation(batchFixed[0]!), "upright");
-    for (let i = 1; i < batchFixed.length; i++) {
-      assert.notEqual(detectCardOrientation(batchFixed[i]!), "flipped");
-    }
-
-    const exported = resolveTablePhotoOrientations(allWarped);
+    const exported = quads.map((quad) => exportRectifiedCardPixels(cv, photo, quad, width, height));
     for (let i = 0; i < exported.length; i++) {
       const img = exported[i]!;
       assert.notEqual(detectCardOrientation(img), "flipped", `carta ${i + 1} exportada flipped`);
