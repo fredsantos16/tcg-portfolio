@@ -27,6 +27,7 @@ Branch principal: **`main`** (MVP fundacional). Branch de feature histórica: **
   - **Fase 2b — deteção reescrita a partir do teste no iPhone (concluída):** com as 6 fotos reais do Frederico (mesa de mosaico escura, luz branca e quente, carta virada, pano branco, carta de perto com e sem capa) a deteção antiga achava 12 de 26 cartas e 7 caixas falsas (juntas do mosaico). Agora: **26 de 26 cartas encontradas (uma só pela metade), 0 caixas falsas**. Procura arestas em 3 versões da foto (cinzento, saturação de cor e iluminação compensada), confirma cada candidata pelo conteúdo (tem detalhe por dentro, arestas nos 4 lados, contraste com a mesa), escolhe por pontuação, corta «espigões» de rugas e sombras e afina cada lado na foto em maior resolução. As cartas são **guardadas ao alto** (rodadas 180° quando a caixa de texto branca está em cima; foils de caixa escura ficam como estão). A Mesa mostra **dicas para a foto**. As 6 fotos e os cantos marcados à mão estão em `tests/fixtures/scan-photos/` e correm em `npm test`.
   - **Fase 3 — reconhecimento pela imagem (concluída, custo zero):** cada carta endireitada é comparada com as imagens oficiais das ~1 760 impressões do catálogo por uma **assinatura visual da arte** (formas + cores, 115 caracteres por impressão, ~0,2 MB no total, ~0,4 MB contando o URL de origem). As assinaturas do catálogo são calculadas pelo sync e guardadas na coluna `printings.art_fingerprint`. Junta-se ao OCR: o número de coleção continua a mandar quando é lido; a arte decide a carta quando o texto falha (campeões, full-art, foils) e escolhe a impressão certa (alternate art, Showcase) quando só o nome foi lido. Confiança alta → **«Reconhecida pela imagem»** e fica escolhida; dúvida ou leituras em desacordo → **«Qual destas é?»** com as 3 mais prováveis e a imagem do catálogo. Nas 6 fotos reais, contra o catálogo inteiro: **24 de 25 cartas inteiras escolhidas sozinhas e certas, a 25.ª é a 1.ª sugestão, 0 escolhas erradas**.
   - **Sync do catálogo corrigido:** o sync diário falhava com os dados atuais da RiftHunt (cartas sem ficha Cardmarket vêm com `null`; as versões «(Metal)» repetem o id de coleção da carta normal). Ambos resolvidos, com migração.
+  - **Sync das assinaturas a funcionar na Vercel:** o 1.º sync diário (26/12) carregou o catálogo (1 758 cartas, 3 056 preços), mas o passo das assinaturas excedia os 60 s da Vercel. Causa: as funções corriam em Washington e a base de dados está na Irlanda, e cada carta era gravada à parte (150 idas e voltas pelo Atlântico por lote); além disso o limite de tempo não cancelava os downloads em curso. Agora: funções em **Dublin** (`vercel.json`, ao lado do Supabase — todas as páginas ficam mais rápidas), **uma só escrita por lote** (com 80 ms de latência: 19,4 s → 2,3 s por 150 cartas), **prazo rígido** de 40 s que cancela o que está em curso, e o workflow **repete** um lote falhado em vez de parar.
 - **Docs PT:** `docs/TECNOLOGIAS.md`, `docs/project-context.md`, `docs/DEPLOY_VERCEL.md` (deploy HTTPS).
 - **Marca SealedUp:** esquema UI **creme** (workspace) + faixas teal, Tondu/Sofia/Manrope; **`docs/branding/TOKENS.md`** e `src/app/globals.css`.
 
@@ -39,7 +40,7 @@ Branch principal: **`main`** (MVP fundacional). Branch de feature histórica: **
 
 ## Próximos passos
 
-- **Configurar os secrets do sync diário no GitHub** (`APP_URL`, `SYNC_SECRET`) — até agora o workflow nunca correu com sucesso por faltarem; sem eles as cartas novas não recebem preço nem assinatura.
+- **Confirmar o próximo sync diário** (Actions → Sync catalog (daily)): os dois passos a verde.
 - **Scan:** corrigir uma caixa à mão na pré-visualização da Mesa; usar a imagem reconhecida para alinhar o recorte (cartas encontradas só pela metade); OCR mais robusto para cartas com capa.
 
 ## Configuração inicial
@@ -100,6 +101,7 @@ Para testar no telemóvel (HTTPS, câmara, PWA) sem depender de `localhost`:
 2. **Preview sem merge:** faz deploy de um branch de scan via PR ou deployment manual na Vercel; ver secção 5 do guia.
 3. **Scan em produção:** câmara (HTTPS) + **OCR no browser** (Tesseract.js) — **não** precisas de variáveis novas na Vercel; `OPENAI_API_KEY` continua opcional para hints de visão.
 4. O sync diário mantém-se no **GitHub Actions** — não uses Vercel Cron para `/api/sync`.
+5. **Região das funções: Dublin (`dub1`)**, definida em [`vercel.json`](vercel.json), ao lado da base de dados Supabase (`eu-west-1`, Irlanda). Se a base de dados mudar de região, muda também esta.
 
 ## Sync automático do catálogo
 
@@ -122,7 +124,7 @@ Garante que `SYNC_SECRET` está definido nas variáveis de ambiente do deploy (e
 
 O [cron nativo da Vercel](https://vercel.com/docs/cron-jobs) chama apenas o URL do path — **não envia** `x-sync-secret`. Por isso **não** incluímos `vercel.json` com cron para `/api/sync`; usa o workflow GitHub acima ou outro scheduler que possa fazer `POST` com o cabeçalho.
 
-Depois do catálogo, o mesmo workflow chama **`POST /api/sync/fingerprints`** em lotes (cada chamada calcula até 150 assinaturas em ≤ 45 s e devolve `{ updated, failed, remaining }`) até não faltar nenhuma. Só são calculadas as impressões novas, as que mudaram de imagem ou as que falharam há mais de 24 h — num dia normal é 0–10 imagens.
+Depois do catálogo, o mesmo workflow chama **`POST /api/sync/fingerprints`** em lotes (cada chamada calcula até 150 assinaturas com um prazo rígido de 40 s, grava-as numa só escrita e devolve `{ updated, failed, skipped, remaining }`; `skipped` = interrompidas pelo prazo, ficam para o lote seguinte) até não faltar nenhuma. Um lote que falhe é repetido (até 3 falhas seguidas), sem perder o que já ficou gravado. Só são calculadas as impressões novas, as que mudaram de imagem ou as que falharam há mais de 24 h — num dia normal é 0–10 imagens.
 
 Alternativa local/script: `npm run sync:catalog` e `npm run sync:fingerprints` (usam `DATABASE_URL` diretamente, sem HTTP).
 

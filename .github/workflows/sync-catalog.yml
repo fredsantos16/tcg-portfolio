@@ -42,17 +42,27 @@ jobs:
           set -euo pipefail
           BASE_URL="${APP_URL%/}"
           # Cada chamada processa um lote (≤ 60 s na Vercel); 40 lotes cobrem
-          # o catálogo inteiro várias vezes.
+          # o catálogo inteiro várias vezes. O que cada lote grava fica gravado,
+          # por isso um lote falhado repete-se (até 3 falhas seguidas).
+          FAILURES=0
           for BATCH in $(seq 1 40); do
+            rm -f /tmp/fingerprints-response.json
             HTTP_CODE=$(curl -sS -o /tmp/fingerprints-response.json -w "%{http_code}" \
               --max-time 90 \
               -X POST "${BASE_URL}/api/sync/fingerprints" \
               -H "x-sync-secret: ${SYNC_SECRET}" \
-              -H "Content-Type: application/json")
-            echo "Lote ${BATCH}: HTTP ${HTTP_CODE} $(cat /tmp/fingerprints-response.json)"
+              -H "Content-Type: application/json") || true
+            echo "Lote ${BATCH}: HTTP ${HTTP_CODE} $(cat /tmp/fingerprints-response.json 2>/dev/null)"
             if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
-              exit 1
+              FAILURES=$((FAILURES + 1))
+              if [ "$FAILURES" -ge 3 ]; then
+                echo "3 lotes seguidos falharam."
+                exit 1
+              fi
+              sleep $((FAILURES * 10))
+              continue
             fi
+            FAILURES=0
             REMAINING=$(jq -r '.result.remaining' /tmp/fingerprints-response.json)
             PROCESSED=$(jq -r '.result.updated + .result.failed' /tmp/fingerprints-response.json)
             if [ "$REMAINING" -eq 0 ] || [ "$PROCESSED" -eq 0 ]; then

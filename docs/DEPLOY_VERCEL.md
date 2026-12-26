@@ -23,7 +23,7 @@ Guia para alojar a **TCG Portfolio** na [Vercel](https://vercel.com) com HTTPS (
 5. **Build Command:** `npm run build` (default).
 6. **Install Command:** `npm ci` (recomendado; ou `npm install`).
 7. **Node.js:** 22.x (alinhar com [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) — em **Project Settings → General → Node.js Version** escolhe **22.x**).
-8. **Não** cries `vercel.json` com cron para `/api/sync` — não envia `x-sync-secret` e não substitui o workflow GitHub.
+8. **Não** acrescentes cron ao `vercel.json` para `/api/sync` — não envia `x-sync-secret` e não substitui o workflow GitHub. O `vercel.json` do repo só fixa a **região das funções em Dublin (`dub1`)**, junto à base de dados Supabase (`eu-west-1`); sem isso a Vercel usa Washington (`iad1`) e cada consulta atravessa o Atlântico.
 
 Antes do primeiro deploy de produção, configura as variáveis da secção 2 (podes guardar e fazer deploy depois).
 
@@ -137,7 +137,7 @@ Quando souberes o URL final de produção:
 | `APP_URL` | URL de produção **sem** `/` final (ex. `https://tcg-portfolio.vercel.app`) |
 | `SYNC_SECRET` | **Idêntico** ao `SYNC_SECRET` na Vercel |
 
-O workflow [`.github/workflows/sync-catalog.yml`](../.github/workflows/sync-catalog.yml) faz `POST {APP_URL}/api/sync` com header `x-sync-secret` e depois `POST {APP_URL}/api/sync/fingerprints` em lotes (`maxDuration` 60 s cada) até `remaining` chegar a 0.
+O workflow [`.github/workflows/sync-catalog.yml`](../.github/workflows/sync-catalog.yml) faz `POST {APP_URL}/api/sync` com header `x-sync-secret` e depois `POST {APP_URL}/api/sync/fingerprints` em lotes (`maxDuration` 60 s cada, prazo interno de 40 s, um lote falhado é repetido até 3 vezes) até `remaining` chegar a 0.
 
 Teste manual: **Actions → Sync catalog (daily) → Run workflow** (após primeiro deploy e sync).
 

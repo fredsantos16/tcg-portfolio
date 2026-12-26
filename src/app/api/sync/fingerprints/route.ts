@@ -5,8 +5,11 @@ import { rejectUnauthorizedSync } from "@/lib/sync/sync-auth";
 /** Limite da Vercel (plano Hobby) para uma função. */
 export const maxDuration = 60;
 
-/** Margem para a resposta e a contagem final dentro do `maxDuration`. */
-const TIME_BUDGET_MS = 45_000;
+/**
+ * Prazo do cálculo: os downloads em curso são cancelados aqui, e sobra margem
+ * para gravar o lote, contar o que falta e responder dentro do `maxDuration`.
+ */
+const TIME_BUDGET_MS = 40_000;
 const BATCH_LIMIT = 150;
 
 /**
