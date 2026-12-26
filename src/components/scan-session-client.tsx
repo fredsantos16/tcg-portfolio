@@ -5,7 +5,7 @@ import { Camera, FolderOpen, ImagePlus, LayoutGrid, Video } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ScanLiveCamera } from "@/components/scan-live-camera";
 import { ScanTableGridCamera } from "@/components/scan-table-grid-camera";
-import type { ScanRecognition } from "@/lib/recognition";
+import type { ScanRecognition, ScanSuggestion } from "@/lib/recognition";
 import type { ScanOcrReading } from "@/lib/scan/card-match";
 import { formatCollectorLabel } from "@/lib/scan/collector-number";
 import { TABLE_GRID_SLOTS } from "@/lib/scan/grid-layout";
@@ -41,6 +41,8 @@ function describeCandidate(
       return { label: "Reconhecida pelo número", tone: "ok" };
     case "name":
       return { label: `Reconhecida pelo nome · ${pct}`, tone: "ok" };
+    case "image":
+      return { label: `Reconhecida pela imagem · ${pct}`, tone: "ok" };
     case "uncertain":
       return selection?.printingId
         ? { label: "Confirmada por ti", tone: "ok" }
@@ -68,6 +70,45 @@ type SearchResult = {
   imgUrl: string | null;
 };
 
+/** Impressão escolhida à mão (na pesquisa ou entre as sugestões). */
+type PickedPrinting = {
+  id: string;
+  name: string;
+  detail: string;
+  imgUrl: string | null;
+};
+
+function fromSearchResult(hit: SearchResult): PickedPrinting {
+  return { id: hit.id, name: hit.name, detail: `${hit.setCode} · ${hit.setName}`, imgUrl: hit.imgUrl };
+}
+
+function fromSuggestion(suggestion: ScanSuggestion): PickedPrinting {
+  return {
+    id: suggestion.printingId,
+    name: suggestion.cardName,
+    detail: formatCollectorLabel(suggestion.riftboundId),
+    imgUrl: suggestion.imgUrl,
+  };
+}
+
+/** A sugestão principal e as alternativas, para o utilizador escolher. */
+function suggestionsOf(recognition: ScanRecognition): ScanSuggestion[] {
+  const main: ScanSuggestion[] =
+    recognition.printingId && recognition.cardName && recognition.setCode && recognition.riftboundId
+      ? [
+          {
+            printingId: recognition.printingId,
+            cardName: recognition.cardName,
+            setCode: recognition.setCode,
+            riftboundId: recognition.riftboundId,
+            imgUrl: recognition.imgUrl,
+            confidence: recognition.confidence,
+          },
+        ]
+      : [];
+  return [...main, ...recognition.alternatives];
+}
+
 const MIN_FILES_GALLERY = 2;
 const MIN_FILES_CAMERA = 1;
 const MAX_FILES = 6;
@@ -91,7 +132,7 @@ function plural(n: number, singular: string, pluralForm: string): string {
 function summarizeRecognition(candidates: Candidate[], visionEnabled: boolean): string {
   const count = (kinds: ScanRecognition["kind"][]) =>
     candidates.filter((c) => kinds.includes(c.recognition.kind)).length;
-  const recognized = count(["number", "name"]);
+  const recognized = count(["number", "name", "image"]);
   const uncertain = count(["uncertain"]);
   const unknown = count(["none"]);
   const empty = count(["empty"]);
@@ -140,7 +181,7 @@ export function ScanSessionClient({
     Record<string, SearchResult[]>
   >({});
   const [searchDraft, setSearchDraft] = useState<Record<string, string>>({});
-  const [pickedById, setPickedById] = useState<Record<string, SearchResult>>({});
+  const [pickedById, setPickedById] = useState<Record<string, PickedPrinting>>({});
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [messageIsError, setMessageIsError] = useState(false);
@@ -360,7 +401,7 @@ export function ScanSessionClient({
       const draft: Record<string, string> = {};
       for (const c of data.candidates) {
         const { kind, printingId, cardName } = c.recognition;
-        const accepted = kind === "number" || kind === "name";
+        const accepted = kind === "number" || kind === "name" || kind === "image";
         initial[c.id] = {
           printingId: accepted ? (printingId ?? undefined) : undefined,
           quantity: 1,
@@ -419,24 +460,13 @@ export function ScanSessionClient({
     }, 300);
   }
 
-  function pickPrinting(candidateId: string, hit: SearchResult) {
+  function pickPrinting(candidateId: string, printing: PickedPrinting) {
     setSelections((prev) => ({
       ...prev,
-      [candidateId]: { ...prev[candidateId], printingId: hit.id, skip: false },
+      [candidateId]: { ...prev[candidateId], printingId: printing.id, skip: false },
     }));
-    setPickedById((prev) => ({ ...prev, [candidateId]: hit }));
+    setPickedById((prev) => ({ ...prev, [candidateId]: printing }));
     setSearchResults((prev) => ({ ...prev, [candidateId]: [] }));
-  }
-
-  function acceptSuggestion(candidateId: string, recognition: ScanRecognition) {
-    if (!recognition.printingId) {
-      return;
-    }
-    const printingId = recognition.printingId;
-    setSelections((prev) => ({
-      ...prev,
-      [candidateId]: { ...prev[candidateId], printingId, skip: false },
-    }));
   }
 
   function toggleSkip(candidateId: string) {
@@ -834,21 +864,12 @@ export function ScanSessionClient({
                       : (recognition.setCode ?? ""),
                     imgUrl: recognition.imgUrl,
                   }
-                : pickedById[c.id]
-                  ? {
-                      name: pickedById[c.id].name,
-                      detail: `${pickedById[c.id].setCode} · ${pickedById[c.id].setName}`,
-                      imgUrl: pickedById[c.id].imgUrl,
-                    }
-                  : null
+                : (pickedById[c.id] ?? null)
               : null;
-            const pendingSuggestion =
-              !skipped &&
-              !selection?.printingId &&
-              recognition.kind === "uncertain" &&
-              recognition.printingId
-                ? recognition
-                : null;
+            const pendingSuggestions =
+              !skipped && !selection?.printingId && recognition.kind === "uncertain"
+                ? suggestionsOf(recognition)
+                : [];
             return (
               <article
                 key={c.id}
@@ -881,11 +902,11 @@ export function ScanSessionClient({
                         </figcaption>
                       </figure>
                     ) : null}
-                    {!skipped && (picked?.imgUrl || pendingSuggestion?.imgUrl) ? (
+                    {!skipped && picked?.imgUrl ? (
                       <figure className="space-y-1">
                         <Image
-                          src={(picked?.imgUrl ?? pendingSuggestion?.imgUrl) as string}
-                          alt={picked?.name ?? pendingSuggestion?.cardName ?? ""}
+                          src={picked.imgUrl}
+                          alt={picked.name}
                           width={96}
                           height={134}
                           className="h-32 w-24 rounded object-cover"
@@ -907,7 +928,7 @@ export function ScanSessionClient({
                       </p>
                     ) : null}
                     {picked &&
-                    recognition.kind === "name" &&
+                    (recognition.kind === "name" || recognition.kind === "image") &&
                     selection?.printingId === recognition.printingId &&
                     recognition.otherPrintings > 0 ? (
                       <p className="text-xs text-muted">
@@ -919,28 +940,41 @@ export function ScanSessionClient({
                         outra.
                       </p>
                     ) : null}
-                    {pendingSuggestion ? (
+                    {pendingSuggestions.length > 0 ? (
                       <div className="space-y-2 rounded-lg border border-brand-amber/60 bg-brand-amber/10 p-2">
-                        <p>
-                          Será{" "}
-                          <span className="font-medium text-foreground">
-                            {pendingSuggestion.cardName}
-                          </span>
-                          {pendingSuggestion.riftboundId ? (
-                            <span className="text-xs text-muted">
-                              {" "}
-                              ({formatCollectorLabel(pendingSuggestion.riftboundId)})
-                            </span>
-                          ) : null}
-                          ?
-                        </p>
-                        <button
-                          type="button"
-                          className="btn-mint min-h-9 px-3 text-sm"
-                          onClick={() => acceptSuggestion(c.id, recognition)}
-                        >
-                          Sim, é esta
-                        </button>
+                        <p>{pendingSuggestions.length === 1 ? "Será esta?" : "Qual destas é?"}</p>
+                        <ul className="space-y-1">
+                          {pendingSuggestions.map((suggestion) => (
+                            <li key={suggestion.printingId}>
+                              <button
+                                type="button"
+                                onClick={() => pickPrinting(c.id, fromSuggestion(suggestion))}
+                                className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-md border border-border bg-surface px-2 py-1.5 text-left hover:bg-surface-elevated"
+                              >
+                                {suggestion.imgUrl ? (
+                                  <Image
+                                    src={suggestion.imgUrl}
+                                    alt=""
+                                    width={36}
+                                    height={50}
+                                    className="h-[50px] w-9 shrink-0 rounded object-cover"
+                                    unoptimized
+                                  />
+                                ) : null}
+                                <span className="min-w-0 flex-1">
+                                  <span className="block truncate font-medium text-foreground">
+                                    {suggestion.cardName}
+                                  </span>
+                                  <span className="text-xs text-muted">
+                                    {formatCollectorLabel(suggestion.riftboundId)} ·{" "}
+                                    {Math.round(suggestion.confidence * 100)}%
+                                  </span>
+                                </span>
+                                <span className="btn-mint min-h-8 shrink-0 px-3 text-xs">É esta</span>
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
                       </div>
                     ) : null}
                     {skipped ? null : (
@@ -962,7 +996,7 @@ export function ScanSessionClient({
                                 <button
                                   type="button"
                                   disabled={skipped}
-                                  onClick={() => pickPrinting(c.id, r)}
+                                  onClick={() => pickPrinting(c.id, fromSearchResult(r))}
                                   aria-pressed={
                                     selections[c.id]?.printingId === r.id
                                   }

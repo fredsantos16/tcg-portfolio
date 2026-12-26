@@ -25,6 +25,8 @@ Branch principal: **`main`** (MVP fundacional). Branch de feature histórica: **
   - **Fase 1 — precisão (concluída):** OCR gratuito no browser (Tesseract) só na faixa do nome e no número de coleção («OGN · 124/298»); no servidor, **número primeiro** (impressão exacta) e depois **nome aproximado com confiança**; estados honestos por carta (pelo número / pelo nome com % / a confirmar / não reconhecida / célula vazia).
   - **Fase 2 — deteção automática (concluída, a testar no iPhone):** a Mesa usa a **câmara nativa** (foto em resolução máxima) e o **OpenCV.js** encontra os 4 cantos de cada carta em qualquer posição, endireita-a e só depois lê — a grelha deixou de ser obrigatória. A câmara ao vivo com grelha continua como alternativa e também endireita a carta dentro de cada contorno. Cartas viradas ao contrário são lidas na mesma; quando uma carta existe no set original e numa promo, sugere o set original. *Correção:* na primeira versão a página congelava ("A abrir câmara…") quando o OpenCV acabava de carregar — resolvido e coberto por um teste.
   - **Fase 2b — deteção reescrita a partir do teste no iPhone (concluída):** com as 6 fotos reais do Frederico (mesa de mosaico escura, luz branca e quente, carta virada, pano branco, carta de perto com e sem capa) a deteção antiga achava 12 de 26 cartas e 7 caixas falsas (juntas do mosaico). Agora: **26 de 26 cartas encontradas (uma só pela metade), 0 caixas falsas**. Procura arestas em 3 versões da foto (cinzento, saturação de cor e iluminação compensada), confirma cada candidata pelo conteúdo (tem detalhe por dentro, arestas nos 4 lados, contraste com a mesa), escolhe por pontuação, corta «espigões» de rugas e sombras e afina cada lado na foto em maior resolução. As cartas são **guardadas ao alto** (rodadas 180° quando a caixa de texto branca está em cima; foils de caixa escura ficam como estão). A Mesa mostra **dicas para a foto**. As 6 fotos e os cantos marcados à mão estão em `tests/fixtures/scan-photos/` e correm em `npm test`.
+  - **Fase 3 — reconhecimento pela imagem (concluída, custo zero):** cada carta endireitada é comparada com as imagens oficiais das ~1 760 impressões do catálogo por uma **assinatura visual da arte** (formas + cores, 115 caracteres por impressão, ~0,2 MB no total, ~0,4 MB contando o URL de origem). As assinaturas do catálogo são calculadas pelo sync e guardadas na coluna `printings.art_fingerprint`. Junta-se ao OCR: o número de coleção continua a mandar quando é lido; a arte decide a carta quando o texto falha (campeões, full-art, foils) e escolhe a impressão certa (alternate art, Showcase) quando só o nome foi lido. Confiança alta → **«Reconhecida pela imagem»** e fica escolhida; dúvida ou leituras em desacordo → **«Qual destas é?»** com as 3 mais prováveis e a imagem do catálogo. Nas 6 fotos reais, contra o catálogo inteiro: **24 de 25 cartas inteiras escolhidas sozinhas e certas, a 25.ª é a 1.ª sugestão, 0 escolhas erradas**.
+  - **Sync do catálogo corrigido:** o sync diário falhava com os dados atuais da RiftHunt (cartas sem ficha Cardmarket vêm com `null`; as versões «(Metal)» repetem o id de coleção da carta normal). Ambos resolvidos, com migração.
 - **Docs PT:** `docs/TECNOLOGIAS.md`, `docs/project-context.md`, `docs/DEPLOY_VERCEL.md` (deploy HTTPS).
 - **Marca SealedUp:** esquema UI **creme** (workspace) + faixas teal, Tondu/Sofia/Manrope; **`docs/branding/TOKENS.md`** e `src/app/globals.css`.
 
@@ -32,13 +34,13 @@ Branch principal: **`main`** (MVP fundacional). Branch de feature histórica: **
 
 - Confirmar a partilha nativa e a barra inferior num iPhone físico.
 - Comparar os totais de uma coleção real antes e depois da sincronização diária, incluindo cartas sem preço.
-- **Scan Fase 2b no iPhone:** repetir as fotos da mesa (escura e clara, com capas e foils) e confirmar as caixas na pré-visualização e as cartas guardadas ao alto.
-- **Limitações conhecidas da deteção:** numa mesa escura os cantos ficam em média a ~6 % do lado curto da carta (no pano branco ~2 %); numa das fotos de teste a Stalwart Goatherd só é encontrada pela metade de baixo. A Fase 3 ajuda: quando a carta for reconhecida pela imagem, o recorte pode ser alinhado com a imagem oficial.
+- **Scan Fase 3 no iPhone:** depois de aplicar a migração e calcular as assinaturas (ver [Ativar o reconhecimento por imagem](#ativar-o-reconhecimento-por-imagem)), repetir as fotos da mesa e confirmar «Reconhecida pela imagem» e a lista «Qual destas é?».
+- **Limitações conhecidas:** numa mesa escura os cantos ficam em média a ~6 % do lado curto da carta (no pano branco ~2 %) — a comparação da arte tolera isto experimentando a janela ligeiramente deslocada; numa das fotos de teste a Stalwart Goatherd só é encontrada pela metade de baixo e aí a imagem não a reconhece (fica «Qual destas é?»). Versões com a mesma arte (p.ex. «(Metal)» e a normal, ou reimpressões numa promo) não se distinguem pela imagem: fica a preferida do catálogo e o aviso «Há N outras impressões».
 
 ## Próximos passos
 
-- **Scan Fase 3 — comparação de imagem (custo zero, próximo PR):** comparar a arte de cada carta endireitada com as imagens do catálogo por «impressão digital» visual (hash perceptual de ~30 bytes por impressão, ~50 KB no total, calculado no sync diário e guardado numa coluna da base de dados). Juntar ao OCR: se a confiança for alta, a carta fica escolhida; senão mostra as 3 mais prováveis. No protótipo acertou à primeira em 19 de 23 cartas e no top-2 em 21. Resolve campeões, full-art, alternate arts e foils, onde o texto é difícil de ler.
-- **Depois:** corrigir uma caixa à mão na pré-visualização da Mesa; OCR mais robusto para cartas com capa.
+- **Configurar os secrets do sync diário no GitHub** (`APP_URL`, `SYNC_SECRET`) — até agora o workflow nunca correu com sucesso por faltarem; sem eles as cartas novas não recebem preço nem assinatura.
+- **Scan:** corrigir uma caixa à mão na pré-visualização da Mesa; usar a imagem reconhecida para alinhar o recorte (cartas encontradas só pela metade); OCR mais robusto para cartas com capa.
 
 ## Configuração inicial
 
@@ -46,7 +48,7 @@ Branch principal: **`main`** (MVP fundacional). Branch de feature histórica: **
 2. Copiar `.env.example` → `.env.local` e preencher URL, anon key e `DATABASE_URL`. Em **Project URL** use só a raiz do projeto (ex. `https://xyz.supabase.co`); **não** incluas `/rest/v1` nem outros caminhos — a app valida isto ao criar o cliente Supabase e falha com erro explícito se a URL tiver path.
 3. Aplicar migrações: `npm run db:migrate` (ou `db:push` em dev).
 4. Criar convites: `npx tsx scripts/seed-invite.ts [CODE] [maxUses] [note]`.
-5. Sync inicial: `npm run sync:catalog` (ou `POST /api/sync` com header `x-sync-secret`).
+5. Sync inicial: `npm run sync:catalog` (ou `POST /api/sync` com header `x-sync-secret`) e depois `npm run sync:fingerprints` (assinaturas da arte para o scan, ~20 s).
 6. Supabase Auth: activar Email (magic link) e Google — ver [`docs/OAUTH_GOOGLE.md`](docs/OAUTH_GOOGLE.md).
 7. Agendar sync diário — ver secção [Sync automático do catálogo](#sync-automático-do-catálogo) (GitHub Actions recomendado).
 
@@ -68,8 +70,9 @@ npm run db:migrate
 # 4. Convite para o primeiro registo (exemplo para o grupo)
 npm run seed:invite -- FRIENDS2025 20 "Grupo Frederico"
 
-# 5. Import inicial do catálogo RiftHunt
+# 5. Import inicial do catálogo RiftHunt + assinaturas da arte (scan por imagem)
 npm run sync:catalog
+npm run sync:fingerprints
 
 # 6. Servidor de desenvolvimento
 npm run dev
@@ -119,7 +122,18 @@ Garante que `SYNC_SECRET` está definido nas variáveis de ambiente do deploy (e
 
 O [cron nativo da Vercel](https://vercel.com/docs/cron-jobs) chama apenas o URL do path — **não envia** `x-sync-secret`. Por isso **não** incluímos `vercel.json` com cron para `/api/sync`; usa o workflow GitHub acima ou outro scheduler que possa fazer `POST` com o cabeçalho.
 
-Alternativa local/script: `npm run sync:catalog` (usa `DATABASE_URL` diretamente, sem HTTP).
+Depois do catálogo, o mesmo workflow chama **`POST /api/sync/fingerprints`** em lotes (cada chamada calcula até 150 assinaturas em ≤ 45 s e devolve `{ updated, failed, remaining }`) até não faltar nenhuma. Só são calculadas as impressões novas, as que mudaram de imagem ou as que falharam há mais de 24 h — num dia normal é 0–10 imagens.
+
+Alternativa local/script: `npm run sync:catalog` e `npm run sync:fingerprints` (usam `DATABASE_URL` diretamente, sem HTTP).
+
+### Ativar o reconhecimento por imagem
+
+Uma vez, em produção, **antes ou logo depois do merge** (com o `DATABASE_URL` de produção no `.env.local`):
+
+1. `npm run db:migrate` — aplica `0001_printings_art_fingerprint` (3 colunas novas, vazias) e `0002_printings_riftbound_id_not_unique`. Se a base foi criada com `db:push` em vez de migrações e o `migrate` falhar logo na `0000`, usa `npm run db:push`.
+2. `npm run sync:fingerprints` — calcula as ~1 760 assinaturas a partir das imagens oficiais (~20 s).
+
+Até lá o scan continua a funcionar só com OCR (a app deteta que a coluna ainda não existe ou está vazia).
 
 ## CI (GitHub Actions)
 
@@ -131,8 +145,9 @@ Em cada push/PR para `main`, [`.github/workflows/ci.yml`](.github/workflows/ci.y
 |--------|-----|
 | `npm run dev` | Desenvolvimento |
 | `npm run lint` / `typecheck` | Qualidade |
-| `npm test` | Totais, cartas únicas, histórico e scan (geometria, deteção de cartas com OpenCV, leitura OCR, limiares de matching), sem precisar de base de dados |
+| `npm test` | Totais, cartas únicas, histórico e scan (geometria, deteção de cartas com OpenCV, leitura OCR, limiares de matching, reconhecimento pela imagem com fotos reais contra o catálogo inteiro), sem precisar de base de dados |
 | `npm run sync:catalog` | Import RiftHunt → DB |
+| `npm run sync:fingerprints` | Calcula as assinaturas da arte em falta (scan por imagem) |
 | `npm run db:migrate` | Migrações Drizzle |
 
 ## Atribuição

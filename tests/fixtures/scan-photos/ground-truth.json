@@ -28,7 +28,7 @@
           "whiteTextBox": true
         },
         {
-          "name": "Kayle",
+          "name": "Kayle, Justified",
           "corners": [[227, 605], [362, 607], [364, 799], [229, 800]],
           "orientation": "upright",
           "whiteTextBox": false
@@ -68,7 +68,7 @@
           "whiteTextBox": true
         },
         {
-          "name": "Kayle",
+          "name": "Kayle, Justified",
           "corners": [[214, 635], [363, 637], [364, 847], [214, 845]],
           "orientation": "upright",
           "whiteTextBox": false
@@ -109,7 +109,7 @@
           "whiteTextBox": true
         },
         {
-          "name": "Kayle",
+          "name": "Kayle, Justified",
           "corners": [[216, 571], [368, 569], [370, 781], [220, 782]],
           "orientation": "flipped",
           "whiteTextBox": false
@@ -149,7 +149,7 @@
           "whiteTextBox": true
         },
         {
-          "name": "Kayle",
+          "name": "Kayle, Justified",
           "corners": [[212, 591], [358, 576], [378, 776], [232, 792]],
           "orientation": "flipped",
           "whiteTextBox": false

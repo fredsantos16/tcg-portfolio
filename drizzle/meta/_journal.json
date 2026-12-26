@@ -8,6 +8,20 @@
       "when": 1798043932136,
       "tag": "0000_flawless_machine_man",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798294072552,
+      "tag": "0001_printings_art_fingerprint",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798294645226,
+      "tag": "0002_printings_riftbound_id_not_unique",
+      "breakpoints": true
     }
   ]
 }

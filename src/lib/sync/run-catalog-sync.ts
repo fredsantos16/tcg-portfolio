@@ -6,10 +6,10 @@ import { fetchBulkCardmarketPrices, fetchBulkCards } from "@/lib/rifthunt";
 
 function buildSearchText(card: {
   name: string;
-  cleanName?: string;
+  cleanName?: string | null;
   riftboundId: string;
   set: string;
-  setName?: string;
+  setName?: string | null;
 }) {
   return [
     card.name,

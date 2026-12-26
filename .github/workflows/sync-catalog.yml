@@ -32,3 +32,32 @@ jobs:
           if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
             exit 1
           fi
+
+      # ── Novo: assinaturas da arte para o reconhecimento por imagem no scan ──
+      - name: POST /api/sync/fingerprints (em lotes)
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          SYNC_SECRET: ${{ secrets.SYNC_SECRET }}
+        run: |
+          set -euo pipefail
+          BASE_URL="${APP_URL%/}"
+          # Cada chamada processa um lote (≤ 60 s na Vercel); 40 lotes cobrem
+          # o catálogo inteiro várias vezes.
+          for BATCH in $(seq 1 40); do
+            HTTP_CODE=$(curl -sS -o /tmp/fingerprints-response.json -w "%{http_code}" \
+              --max-time 90 \
+              -X POST "${BASE_URL}/api/sync/fingerprints" \
+              -H "x-sync-secret: ${SYNC_SECRET}" \
+              -H "Content-Type: application/json")
+            echo "Lote ${BATCH}: HTTP ${HTTP_CODE} $(cat /tmp/fingerprints-response.json)"
+            if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
+              exit 1
+            fi
+            REMAINING=$(jq -r '.result.remaining' /tmp/fingerprints-response.json)
+            PROCESSED=$(jq -r '.result.updated + .result.failed' /tmp/fingerprints-response.json)
+            if [ "$REMAINING" -eq 0 ] || [ "$PROCESSED" -eq 0 ]; then
+              exit 0
+            fi
+          done
+          echo "Ainda faltam ${REMAINING} assinaturas; o próximo sync continua."
+      # ── Fim do novo passo ──

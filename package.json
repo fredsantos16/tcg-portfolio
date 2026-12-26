@@ -13,6 +13,7 @@
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
     "sync:catalog": "tsx scripts/sync-catalog.ts",
+    "sync:fingerprints": "tsx scripts/sync-art-fingerprints.ts",
     "seed:invite": "tsx scripts/seed-invite.ts"
   },
   "dependencies": {
@@ -27,6 +28,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "recharts": "^3.11.3",
+    "sharp": "^0.35.6",
     "tesseract.js": "^6.0.1",
     "zod": "^4.6.7"
   },
@@ -41,7 +43,6 @@
     "drizzle-kit": "^0.31.11",
     "eslint": "^9.39.5",
     "eslint-config-next": "^15.5.31",
-    "sharp": "^0.35.6",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.16",
     "typescript": "^6.0.3"

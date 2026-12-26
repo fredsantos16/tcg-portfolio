@@ -10,7 +10,7 @@ Guia para alojar a **TCG Portfolio** na [Vercel](https://vercel.com) com HTTPS (
 
 - Conta Vercel ligada ao GitHub (acesso ao repo `tcg-portfolio`).
 - Projeto **Supabase** já criado, com migrações aplicadas (`npm run db:migrate`) e pelo menos um convite (`npm run seed:invite`).
-- Sync inicial do catálogo já feito uma vez (local `npm run sync:catalog` ou `POST /api/sync` após deploy).
+- Sync inicial do catálogo já feito uma vez (local `npm run sync:catalog` ou `POST /api/sync` após deploy) e assinaturas da arte calculadas (`npm run sync:fingerprints`) para o scan por imagem.
 
 ---
 
@@ -137,7 +137,7 @@ Quando souberes o URL final de produção:
 | `APP_URL` | URL de produção **sem** `/` final (ex. `https://tcg-portfolio.vercel.app`) |
 | `SYNC_SECRET` | **Idêntico** ao `SYNC_SECRET` na Vercel |
 
-O workflow [`.github/workflows/sync-catalog.yml`](../.github/workflows/sync-catalog.yml) faz `POST {APP_URL}/api/sync` com header `x-sync-secret`.
+O workflow [`.github/workflows/sync-catalog.yml`](../.github/workflows/sync-catalog.yml) faz `POST {APP_URL}/api/sync` com header `x-sync-secret` e depois `POST {APP_URL}/api/sync/fingerprints` em lotes (`maxDuration` 60 s cada) até `remaining` chegar a 0.
 
 Teste manual: **Actions → Sync catalog (daily) → Run workflow** (após primeiro deploy e sync).
 
@@ -205,7 +205,7 @@ Branch de feature exemplo: **`cursor/scan-mesa-grid-ocr-04f1`** (Mesa 2×3 + câ
 | Início OAuth | `src/app/api/auth/oauth/route.ts` |
 | URLs callback partilhados | `src/lib/auth-callback-url.ts` |
 | Callback Auth | `src/app/auth/callback/route.ts` |
-| Sync protegido | `src/app/api/sync/route.ts` |
+| Sync protegido | `src/app/api/sync/route.ts`, `src/app/api/sync/fingerprints/route.ts` (segredo em `src/lib/sync/sync-auth.ts`) |
 | Env exemplo | `.env.example` |
 | CI / build local | `.github/workflows/ci.yml` |
 
