@@ -80,31 +80,6 @@ function plural(n: number, singular: string, pluralForm: string): string {
   return `${n} ${n === 1 ? singular : pluralForm}`;
 }
 
-function summarizeRecognition(candidates: Candidate[], visionEnabled: boolean): string {
-  const count = (kinds: ScanRecognition["kind"][]) =>
-    candidates.filter((c) => kinds.includes(c.recognition.kind)).length;
-  const recognized = count(["number", "name", "image"]);
-  const uncertain = count(["uncertain"]);
-  const unknown = count(["none"]);
-  const empty = count(["empty"]);
-
-  const parts = [`${plural(recognized, "reconhecida", "reconhecidas")}`];
-  if (uncertain > 0) {
-    parts.push(plural(uncertain, "a confirmar", "a confirmar"));
-  }
-  if (unknown > 0) {
-    parts.push(plural(unknown, "sem leitura", "sem leitura"));
-  }
-  if (empty > 0) {
-    parts.push(plural(empty, "célula vazia ignorada", "células vazias ignoradas"));
-  }
-  const hint =
-    unknown > 0 && !visionEnabled
-      ? " Pesquisa as cartas sem leitura ou marca-as como Ignorar."
-      : " Revê o lote antes de adicionar.";
-  return `${parts.join(" · ")}.${hint}`;
-}
-
 function isAllowedImage(file: File): boolean {
   if (ACCEPTED_TYPES.has(file.type)) {
     return true;
@@ -415,7 +390,8 @@ export function ScanSessionClient({
       setSelections(initial);
       setSearchDraft(draft);
       setSearchResults({});
-      setStatus(summarizeRecognition(data.candidates, visionEnabled), false);
+      setMessage(null);
+      setMessageIsError(false);
     } catch {
       setStatus(
         "Sem ligação. Verifica a rede e tenta analisar outra vez.",
@@ -561,8 +537,13 @@ export function ScanSessionClient({
     }
   }
 
+  const confirming = candidates.length > 0 && !confirmSuccess;
+
   return (
-    <div className="min-w-0 space-y-6">
+    <div
+      className={`min-w-0 space-y-6 ${confirming ? "scan-session-confirming" : ""}`}
+    >
+      {!confirming ? (
       <div className="rounded-xl border border-brand-teal/30 bg-brand-teal/5 px-4 py-3 text-sm text-foreground">
         O passo de confirmar usa <strong>imagem do catálogo</strong> (quando
         disponível), <strong>número</strong> e <strong>texto</strong> (OCR no
@@ -572,7 +553,9 @@ export function ScanSessionClient({
           ? "Com OpenAI, fotos muito difíceis podem ainda ter ajuda por visão."
           : "Sem OpenAI, foils ou reflexos podem precisar de pesquisa manual."}
       </div>
+      ) : null}
 
+      {!confirming ? (
       <section className="card space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-display text-brand-teal">
@@ -835,6 +818,11 @@ export function ScanSessionClient({
           {loading ? "A processar…" : "Analisar"}
         </button>
       </section>
+      ) : null}
+
+      <p className="sr-only" role="status" aria-live="polite">
+        {message}
+      </p>
 
       {candidates.length > 0 || confirmSuccess ? (
         <ScanConfirmBatch
@@ -858,7 +846,7 @@ export function ScanSessionClient({
         />
       ) : null}
 
-      {message && candidates.length === 0 && !confirmSuccess ? (
+      {message && !confirming && !confirmSuccess ? (
         <p
           role={messageIsError ? "alert" : "status"}
           aria-live={messageIsError ? "assertive" : "polite"}
