@@ -2,10 +2,15 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Check, ChevronDown, ChevronUp, Minus, Plus, Search } from "lucide-react";
+import { Check, Minus, Plus, Search } from "lucide-react";
 import type { ScanRecognition, ScanSuggestion } from "@/lib/recognition";
+import {
+  hasNormalAndFoil,
+  type CardFinishOption,
+} from "@/lib/printings/available-finishes";
 import { formatCollectorLabel } from "@/lib/scan/collector-number";
 import {
+  canConfirmBatch,
   computeConfirmStats,
   type ConfirmBatchStats,
 } from "@/lib/scan/confirm-batch-stats";
@@ -17,10 +22,8 @@ export type ConfirmRowSelection = {
   finish: "normal" | "foil";
   /** Pesquisa manual aberta (botão Corrigir). */
   correcting: boolean;
-  /** Linha revista e minimizada. */
-  collapsed: boolean;
-  /** Incluir no lote ao carregar Adicionar (opt-out). */
-  included: boolean;
+  /** Utilizador confirmou a identificação (obrigatório em cartas reconhecidas). */
+  validated: boolean;
 };
 
 export type SearchResult = {
@@ -101,8 +104,8 @@ function statusShort(recognition: ScanRecognition, selection: ConfirmRowSelectio
   if (selection?.skip) {
     return recognition.kind === "empty" ? "Vazia" : "Ignorada";
   }
-  if (!selection?.included) {
-    return "Não incluída";
+  if (selection?.printingId && !selection.validated && AUTO_KINDS.has(recognition.kind)) {
+    return "Confirmar";
   }
   switch (recognition.kind) {
     case "number":
@@ -129,6 +132,7 @@ export function ScanConfirmBatch(props: {
   searchDraft: Record<string, string>;
   searchResults: Record<string, SearchResult[]>;
   pickedById: Record<string, PickedPrinting>;
+  finishesByPrintingId: Record<string, CardFinishOption[]>;
   loading: boolean;
   success: { added: number; skipped: number } | null;
   onSelectionChange: (candidateId: string, patch: Partial<ConfirmRowSelection>) => void;
@@ -147,6 +151,7 @@ export function ScanConfirmBatch(props: {
     searchDraft,
     searchResults,
     pickedById,
+    finishesByPrintingId,
     loading,
     success,
     onSelectionChange,
@@ -182,52 +187,16 @@ export function ScanConfirmBatch(props: {
   }
 
   const stats = computeConfirmStats(candidates, selections);
+  const confirmGate = canConfirmBatch(candidates, selections);
 
   return (
     <section className="space-y-3">
       <div className="space-y-1">
         <h2 className="font-display text-brand-teal">2. Confirmar lote</h2>
         <p className="text-sm text-muted">
-          As cartas reconhecidas entram no lote automaticamente. Desmarca <strong>Incluir</strong> para
-          excluir, ou usa <strong>Corrigir</strong> para pesquisar outra impressão.
+          Toca <strong>Está certa</strong> em cada carta reconhecida, resolve as dúvidas ou usa{" "}
+          <strong>Ignorar</strong> para excluir uma linha.
         </p>
-      </div>
-
-      <div className="card sticky top-0 z-10 space-y-3 p-3 shadow-sm">
-        <p className="text-sm font-medium text-foreground">
-          {stats.recognized} reconhecida{stats.recognized === 1 ? "" : "s"}
-          {stats.review > 0 ? (
-            <>
-              {" "}
-              · <span className="text-brand-amber">{stats.review} a rever</span>
-            </>
-          ) : null}
-        </p>
-        <p className="text-xs text-muted">
-          Vais adicionar {stats.included} carta{stats.included === 1 ? "" : "s"} (quantidade total {stats.totalQty})
-          {stats.excluded > 0 ? ` · ${stats.excluded} excluída${stats.excluded === 1 ? "" : "s"}` : ""}
-        </p>
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-muted">Qty todas:</span>
-          {([1, 2, 3] as const).map((n) => (
-            <button
-              key={n}
-              type="button"
-              className="min-h-8 rounded-lg border border-border bg-surface px-2.5 font-medium hover:bg-surface-elevated"
-              onClick={() => {
-                for (const c of candidates) {
-                  const sel = selections[c.id];
-                  if (sel?.printingId && sel.included && !sel.skip) {
-                    onSelectionChange(c.id, { quantity: n });
-                  }
-                }
-              }}
-            >
-              {n}
-            </button>
-          ))}
-        </div>
-        <FinishAllRow candidates={candidates} selections={selections} onSelectionChange={onSelectionChange} />
       </div>
 
       <ul className="space-y-2 pb-24">
@@ -242,6 +211,11 @@ export function ScanConfirmBatch(props: {
             searchDraft={searchDraft[c.id] ?? ""}
             searchHits={searchResults[c.id] ?? []}
             picked={resolvePicked(c, selections[c.id], pickedById[c.id])}
+            availableFinishes={
+              selections[c.id]?.printingId
+                ? finishesByPrintingId[selections[c.id].printingId!]
+                : undefined
+            }
             onSelectionChange={(patch) => onSelectionChange(c.id, patch)}
             onSearchChange={(v) => onSearchChange(c.id, v)}
             onPick={(p) => onPickPrinting(c.id, p)}
@@ -255,52 +229,20 @@ export function ScanConfirmBatch(props: {
         <button
           type="button"
           onClick={onConfirm}
-          disabled={loading || stats.included === 0}
+          disabled={loading || !confirmGate.ok}
           className="btn-primary w-full disabled:opacity-60"
         >
           {loading
             ? "A guardar…"
-            : stats.included > 0
-              ? `Adicionar ${stats.included} carta${stats.included === 1 ? "" : "s"} à coleção`
-              : "Escolhe cartas para adicionar"}
+            : confirmGate.ok
+              ? `Adicionar ${stats.ready} carta${stats.ready === 1 ? "" : "s"} à coleção`
+              : "Confirma todas as cartas"}
         </button>
-        {stats.review > 0 && stats.included > 0 ? (
-          <p className="mt-2 text-center text-xs text-muted">
-            {stats.review} por resolver não {stats.review === 1 ? "será adicionada" : "serão adicionadas"}
-          </p>
+        {!confirmGate.ok && confirmGate.message && stats.ready > 0 ? (
+          <p className="mt-2 text-center text-xs text-muted">{confirmGate.message}</p>
         ) : null}
       </div>
     </section>
-  );
-}
-
-function FinishAllRow(props: {
-  candidates: Candidate[];
-  selections: Record<string, ConfirmRowSelection>;
-  onSelectionChange: (id: string, patch: Partial<ConfirmRowSelection>) => void;
-}) {
-  const { candidates, selections, onSelectionChange } = props;
-  return (
-    <div className="flex flex-wrap items-center gap-2 text-xs">
-      <span className="text-muted">Acabamento todas:</span>
-      {(["normal", "foil"] as const).map((finish) => (
-        <button
-          key={finish}
-          type="button"
-          className="min-h-8 rounded-lg border border-border bg-surface px-2.5 capitalize hover:bg-surface-elevated"
-          onClick={() => {
-            for (const c of candidates) {
-              const sel = selections[c.id];
-              if (sel?.printingId && sel.included && !sel.skip) {
-                onSelectionChange(c.id, { finish });
-              }
-            }
-          }}
-        >
-          {finish === "normal" ? "Normal" : "Foil"}
-        </button>
-      ))}
-    </div>
   );
 }
 
@@ -338,6 +280,7 @@ function ConfirmRow(props: {
   searchDraft: string;
   searchHits: SearchResult[];
   picked: PickedPrinting | null;
+  availableFinishes: CardFinishOption[] | undefined;
   onSelectionChange: (patch: Partial<ConfirmRowSelection>) => void;
   onSearchChange: (value: string) => void;
   onPick: (printing: PickedPrinting) => void;
@@ -353,6 +296,7 @@ function ConfirmRow(props: {
     searchDraft,
     searchHits,
     picked,
+    availableFinishes,
     onSelectionChange,
     onSearchChange,
     onPick,
@@ -369,32 +313,9 @@ function ConfirmRow(props: {
         <button
           type="button"
           className="btn-ghost min-h-9 text-xs"
-          onClick={() => onSelectionChange({ skip: false, included: true })}
+          onClick={() => onSelectionChange({ skip: false, validated: false })}
         >
-          Incluir de novo
-        </button>
-      </li>
-    );
-  }
-
-  if (rowIsCompact(recognition, selection) && selection?.collapsed) {
-    return (
-      <li className="card flex items-center gap-2 px-3 py-2">
-        <Check className="size-4 shrink-0 text-brand-teal" aria-hidden />
-        <span className="min-w-0 flex-1 truncate text-sm">
-          <span className="font-medium">{picked?.name}</span>
-          {picked?.detail ? (
-            <span className="text-muted"> · {picked.detail}</span>
-          ) : null}
-        </span>
-        <span className="text-xs text-muted">×{selection.quantity}</span>
-        <button
-          type="button"
-          className="btn-ghost min-h-9 px-2"
-          aria-label="Expandir linha"
-          onClick={() => onSelectionChange({ collapsed: false })}
-        >
-          <ChevronDown className="size-4" />
+          Voltar a incluir
         </button>
       </li>
     );
@@ -403,7 +324,9 @@ function ConfirmRow(props: {
   if (rowIsCompact(recognition, selection)) {
     return (
       <li
-        className={`card p-3 ${selection?.included ? "border-l-4 border-l-brand-teal" : "opacity-70"}`}
+        className={`card p-3 ${
+          selection?.validated ? "border-l-4 border-l-brand-teal" : "border-l-4 border-l-brand-amber/60"
+        }`}
       >
         <CompactRowBody
           label={label}
@@ -411,6 +334,7 @@ function ConfirmRow(props: {
           selection={selection!}
           preview={preview}
           picked={picked}
+          availableFinishes={availableFinishes}
           onSelectionChange={onSelectionChange}
         />
       </li>
@@ -427,6 +351,7 @@ function ConfirmRow(props: {
         picked={picked}
         searchDraft={searchDraft}
         searchHits={searchHits}
+        availableFinishes={availableFinishes}
         onSelectionChange={onSelectionChange}
         onSearchChange={onSearchChange}
         onPick={onPick}
@@ -443,9 +368,18 @@ function CompactRowBody(props: {
   selection: ConfirmRowSelection;
   preview: string | null;
   picked: PickedPrinting | null;
+  availableFinishes: CardFinishOption[] | undefined;
   onSelectionChange: (patch: Partial<ConfirmRowSelection>) => void;
 }) {
-  const { label, recognition, selection, preview, picked, onSelectionChange } = props;
+  const {
+    label,
+    recognition,
+    selection,
+    preview,
+    picked,
+    availableFinishes,
+    onSelectionChange,
+  } = props;
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -475,14 +409,28 @@ function CompactRowBody(props: {
           ) : null}
         </div>
       </div>
-      <RowControls selection={selection} onSelectionChange={onSelectionChange} />
+      <RowControls
+        selection={selection}
+        availableFinishes={availableFinishes}
+        onSelectionChange={onSelectionChange}
+      />
+      {!selection.validated ? (
+        <button
+          type="button"
+          className="btn-mint w-full text-sm"
+          onClick={() => onSelectionChange({ validated: true })}
+        >
+          Está certa
+        </button>
+      ) : null}
       <RowActions
         selection={selection}
         correcting={selection.correcting}
-        onCorrect={() => onSelectionChange({ correcting: true, collapsed: false })}
+        onCorrect={() =>
+          onSelectionChange({ correcting: true, validated: false })
+        }
         onCloseSearch={() => onSelectionChange({ correcting: false })}
-        onCollapse={() => onSelectionChange({ collapsed: true, correcting: false })}
-        onSkip={() => onSelectionChange({ skip: true, included: false })}
+        onSkip={() => onSelectionChange({ skip: true })}
       />
     </div>
   );
@@ -498,6 +446,7 @@ function ExpandedRowBody(props: {
   searchHits: SearchResult[];
   onSelectionChange: (patch: Partial<ConfirmRowSelection>) => void;
   onSearchChange: (value: string) => void;
+  availableFinishes: CardFinishOption[] | undefined;
   onPick: (printing: PickedPrinting) => void;
   fromSearchResult: (hit: SearchResult) => PickedPrinting;
   fromSuggestion: (suggestion: ScanSuggestion) => PickedPrinting;
@@ -510,6 +459,7 @@ function ExpandedRowBody(props: {
     picked,
     searchDraft,
     searchHits,
+    availableFinishes,
     onSelectionChange,
     onSearchChange,
     onPick,
@@ -533,6 +483,7 @@ function ExpandedRowBody(props: {
       pending={pending}
       searchDraft={searchDraft}
       searchHits={searchHits}
+      availableFinishes={availableFinishes}
       onSelectionChange={onSelectionChange}
       onSearchChange={onSearchChange}
       onPick={onPick}
@@ -552,6 +503,7 @@ function ExpandedContent(props: {
   pending: ScanSuggestion[];
   searchDraft: string;
   searchHits: SearchResult[];
+  availableFinishes: CardFinishOption[] | undefined;
   onSelectionChange: (patch: Partial<ConfirmRowSelection>) => void;
   onSearchChange: (value: string) => void;
   onPick: (printing: PickedPrinting) => void;
@@ -568,6 +520,7 @@ function ExpandedContent(props: {
     pending,
     searchDraft,
     searchHits,
+    availableFinishes,
     onSelectionChange,
     onSearchChange,
     onPick,
@@ -597,7 +550,8 @@ function ExpandedContent(props: {
       ) : null}
       {picked && selection ? (
         <RowControls
-          selection={{ ...selection, quantity: selection.quantity, finish: selection.finish }}
+          selection={selection}
+          availableFinishes={availableFinishes}
           onSelectionChange={onSelectionChange}
         />
       ) : null}
@@ -607,9 +561,8 @@ function ExpandedContent(props: {
           onPick={(s) => {
             onPick(fromSuggestion(s));
             onSelectionChange({
-              included: true,
+              validated: true,
               correcting: false,
-              collapsed: true,
             });
           }}
         />
@@ -623,9 +576,8 @@ function ExpandedContent(props: {
           onPick={(hit) => {
             onPick(fromSearchResult(hit));
             onSelectionChange({
-              included: true,
+              validated: true,
               correcting: false,
-              collapsed: true,
             });
           }}
         />
@@ -633,12 +585,11 @@ function ExpandedContent(props: {
       <RowActions
         selection={selection}
         correcting={Boolean(selection?.correcting)}
-        onCorrect={() => onSelectionChange({ correcting: true, collapsed: false })}
-        onCloseSearch={() => onSelectionChange({ correcting: false })}
-        onCollapse={() =>
-          onSelectionChange({ collapsed: true, correcting: false })
+        onCorrect={() =>
+          onSelectionChange({ correcting: true, validated: false })
         }
-        onSkip={() => onSelectionChange({ skip: true, included: false })}
+        onCloseSearch={() => onSelectionChange({ correcting: false })}
+        onSkip={() => onSelectionChange({ skip: true })}
       />
     </div>
   );
@@ -776,20 +727,19 @@ function Thumb(props: { src: string | null; alt: string; catalog?: boolean }) {
 
 function RowControls(props: {
   selection: ConfirmRowSelection;
+  availableFinishes: CardFinishOption[] | undefined;
   onSelectionChange: (patch: Partial<ConfirmRowSelection>) => void;
 }) {
-  const { selection, onSelectionChange } = props;
+  const { selection, availableFinishes, onSelectionChange } = props;
+  const showFinish = hasNormalAndFoil(availableFinishes);
   return (
     <div className="flex flex-wrap items-center gap-3 text-sm">
-      <label className="flex items-center gap-2">
-        <input
-          type="checkbox"
-          className="size-4 rounded border-border accent-brand-teal"
-          checked={selection.included}
-          onChange={(e) => onSelectionChange({ included: e.target.checked })}
-        />
-        <span>Incluir</span>
-      </label>
+      {selection.validated ? (
+        <span className="flex items-center gap-1 text-xs text-brand-teal">
+          <Check className="size-4" aria-hidden />
+          Confirmada
+        </span>
+      ) : null}
       <div className="flex items-center gap-1">
         <span className="text-xs text-muted">Qty</span>
         <button
@@ -814,20 +764,24 @@ function RowControls(props: {
           <Plus className="size-4" />
         </button>
       </div>
-      <div className="flex rounded-lg border border-border p-0.5 text-xs">
-        {(["normal", "foil"] as const).map((finish) => (
-          <button
-            key={finish}
-            type="button"
-            className={`min-h-8 rounded-md px-2.5 capitalize ${
-              selection.finish === finish ? "bg-brand-teal/15 font-semibold text-brand-teal" : ""
-            }`}
-            onClick={() => onSelectionChange({ finish })}
-          >
-            {finish === "normal" ? "Normal" : "Foil"}
-          </button>
-        ))}
-      </div>
+      {showFinish ? (
+        <div className="flex rounded-lg border border-border p-0.5 text-xs">
+          {(["normal", "foil"] as const).map((finish) => (
+            <button
+              key={finish}
+              type="button"
+              className={`min-h-8 rounded-md px-2.5 capitalize ${
+                selection.finish === finish
+                  ? "bg-brand-teal/15 font-semibold text-brand-teal"
+                  : ""
+              }`}
+              onClick={() => onSelectionChange({ finish })}
+            >
+              {finish === "normal" ? "Normal" : "Foil"}
+            </button>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -837,10 +791,9 @@ function RowActions(props: {
   correcting: boolean;
   onCorrect: () => void;
   onCloseSearch: () => void;
-  onCollapse: () => void;
   onSkip: () => void;
 }) {
-  const { selection, correcting, onCorrect, onCloseSearch, onCollapse, onSkip } = props;
+  const { selection, correcting, onCorrect, onCloseSearch, onSkip } = props;
   if (!selection?.printingId) {
     return (
       <button type="button" className="btn-ghost text-sm" onClick={onSkip}>
@@ -863,15 +816,6 @@ function RowActions(props: {
           Fechar pesquisa
         </button>
       )}
-      <button
-        type="button"
-        className="btn-ghost min-h-9 text-sm"
-        onClick={onCollapse}
-        aria-label="Marcar como revista"
-      >
-        <ChevronUp className="mr-1 inline size-4" aria-hidden />
-        Revi
-      </button>
       <button type="button" className="btn-ghost min-h-9 text-sm text-muted" onClick={onSkip}>
         Ignorar
       </button>

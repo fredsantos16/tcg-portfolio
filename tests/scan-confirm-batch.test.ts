@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { computeConfirmStats } from "../src/lib/scan/confirm-batch-stats";
+import {
+  canConfirmBatch,
+  computeConfirmStats,
+} from "../src/lib/scan/confirm-batch-stats";
 import type { ScanRecognition } from "../src/lib/recognition";
 
 function rec(kind: ScanRecognition["kind"]): ScanRecognition {
   return {
     kind,
+    source: kind === "image" ? "image" : "none",
     printingId: kind === "image" ? "p1" : null,
     cardName: kind === "image" ? "Test" : null,
     setCode: null,
@@ -14,12 +18,28 @@ function rec(kind: ScanRecognition["kind"]): ScanRecognition {
     confidence: 0.9,
     alternatives: [],
     otherPrintings: 0,
-    source: kind === "image" ? "image" : "none",
   };
 }
 
-describe("computeConfirmStats", () => {
-  it("counts included rows with printingId and included flag", () => {
+describe("confirm batch stats", () => {
+  it("requires validation on recognized cards", () => {
+    const candidates = [{ id: "a", recognition: rec("image") }];
+    const selections = {
+      a: {
+        printingId: "p1",
+        quantity: 1,
+        finish: "normal" as const,
+        correcting: false,
+        validated: false,
+      },
+    };
+    const stats = computeConfirmStats(candidates, selections);
+    assert.equal(stats.ready, 0);
+    assert.equal(stats.pending, 1);
+    assert.equal(canConfirmBatch(candidates, selections).ok, false);
+  });
+
+  it("allows add when every active row is validated", () => {
     const candidates = [
       { id: "a", recognition: rec("image") },
       { id: "b", recognition: rec("uncertain") },
@@ -30,21 +50,19 @@ describe("computeConfirmStats", () => {
         quantity: 2,
         finish: "normal" as const,
         correcting: false,
-        collapsed: false,
-        included: true,
+        validated: true,
       },
       b: {
+        printingId: "p2",
         quantity: 1,
         finish: "normal" as const,
         correcting: false,
-        collapsed: false,
-        included: false,
+        validated: true,
       },
     };
     const stats = computeConfirmStats(candidates, selections);
-    assert.equal(stats.recognized, 1);
-    assert.equal(stats.review, 1);
-    assert.equal(stats.included, 1);
-    assert.equal(stats.totalQty, 2);
+    assert.equal(stats.ready, 2);
+    assert.equal(stats.totalQty, 3);
+    assert.equal(canConfirmBatch(candidates, selections).ok, true);
   });
 });
