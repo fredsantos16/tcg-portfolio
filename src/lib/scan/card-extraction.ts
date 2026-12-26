@@ -7,7 +7,7 @@ import {
   warpCardImage,
 } from "@/lib/scan/card-detection";
 import { uprightCardPixels } from "@/lib/scan/card-orientation";
-import { pickWarpUprightBase, resolveTablePhotoOrientations } from "@/lib/scan/table-orientation";
+import { resolveTablePhotoOrientations } from "@/lib/scan/table-orientation";
 import { pointInQuad, type Quad, quadArea, quadCentroid, quadSize } from "@/lib/scan/card-quad";
 import { CARD_ASPECT_RATIO } from "@/lib/scan/grid-layout";
 import { loadOpenCv, type OpenCv } from "@/lib/scan/opencv-loader";
@@ -100,7 +100,7 @@ function warpToCanvas(cv: OpenCv, src: Mat, quad: Quad): HTMLCanvasElement {
   );
   const height = Math.round(width / CARD_ASPECT_RATIO);
   const straightened = warpCardImage(cv, src, quad, width, height);
-  const warped = uprightCardPixels(pickWarpUprightBase(straightened));
+  const warped = uprightCardPixels(straightened);
   const { canvas, ctx } = create2d(width, height);
   ctx.putImageData(new ImageData(new Uint8ClampedArray(warped.data), width, height), 0, 0);
   return canvas;
@@ -159,9 +159,7 @@ export async function extractCardsFromPhoto(
       return warpCardImage(cv, src, quad, width, height);
     });
     const oriented =
-      quads.length > 1
-        ? resolveTablePhotoOrientations(warped)
-        : warped.map((img) => uprightCardPixels(pickWarpUprightBase(img)));
+      quads.length > 1 ? resolveTablePhotoOrientations(warped) : warped.map((img) => uprightCardPixels(img));
     for (let i = 0; i < oriented.length; i++) {
       const { width, height } = oriented[i]!;
       const { canvas, ctx } = create2d(width, height);
