@@ -3,6 +3,10 @@
 import Image from "next/image";
 import { Camera, FolderOpen, ImagePlus, LayoutGrid, Video } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  ScanConfirmBatch,
+  type ConfirmRowSelection,
+} from "@/components/scan-confirm-batch";
 import { ScanLiveCamera } from "@/components/scan-live-camera";
 import { ScanTableGridCamera } from "@/components/scan-table-grid-camera";
 import type { ScanRecognition, ScanSuggestion } from "@/lib/recognition";
@@ -16,50 +20,6 @@ type Candidate = {
   suggestedName: string | null;
   suggestedPrintingId: string | null;
   recognition: ScanRecognition;
-};
-
-type CandidateStatus = {
-  label: string;
-  tone: "ok" | "warn" | "muted";
-};
-
-function describeCandidate(
-  recognition: ScanRecognition,
-  selection: { printingId?: string; skip?: boolean } | undefined,
-): CandidateStatus {
-  if (selection?.skip) {
-    return recognition.kind === "empty"
-      ? { label: "Célula vazia — ignorada", tone: "muted" }
-      : { label: "Ignorada", tone: "muted" };
-  }
-  if (selection?.printingId && selection.printingId !== recognition.printingId) {
-    return { label: "Escolhida por ti", tone: "ok" };
-  }
-  const pct = `${Math.round(recognition.confidence * 100)}%`;
-  switch (recognition.kind) {
-    case "number":
-      return { label: "Reconhecida pelo número", tone: "ok" };
-    case "name":
-      return { label: `Reconhecida pelo nome · ${pct}`, tone: "ok" };
-    case "image":
-      return { label: `Reconhecida pela imagem · ${pct}`, tone: "ok" };
-    case "uncertain":
-      return selection?.printingId
-        ? { label: "Confirmada por ti", tone: "ok" }
-        : { label: `Possível correspondência · ${pct} — confirma`, tone: "warn" };
-    case "empty":
-      return { label: "Célula vazia", tone: "muted" };
-    default:
-      return selection?.printingId
-        ? { label: "Escolhida por ti", tone: "ok" }
-        : { label: "Não reconhecida — pesquisa ou ignora", tone: "warn" };
-  }
-}
-
-const STATUS_TONE_CLASS: Record<CandidateStatus["tone"], string> = {
-  ok: "bg-brand-teal/15 text-brand-teal",
-  warn: "bg-brand-amber/15 text-foreground",
-  muted: "bg-surface-elevated text-muted",
 };
 
 type SearchResult = {
@@ -89,24 +49,6 @@ function fromSuggestion(suggestion: ScanSuggestion): PickedPrinting {
     detail: formatCollectorLabel(suggestion.riftboundId),
     imgUrl: suggestion.imgUrl,
   };
-}
-
-/** A sugestão principal e as alternativas, para o utilizador escolher. */
-function suggestionsOf(recognition: ScanRecognition): ScanSuggestion[] {
-  const main: ScanSuggestion[] =
-    recognition.printingId && recognition.cardName && recognition.setCode && recognition.riftboundId
-      ? [
-          {
-            printingId: recognition.printingId,
-            cardName: recognition.cardName,
-            setCode: recognition.setCode,
-            riftboundId: recognition.riftboundId,
-            imgUrl: recognition.imgUrl,
-            confidence: recognition.confidence,
-          },
-        ]
-      : [];
-  return [...main, ...recognition.alternatives];
 }
 
 const MIN_FILES_GALLERY = 2;
@@ -174,9 +116,13 @@ export function ScanSessionClient({
   const [candidatePreviewById, setCandidatePreviewById] = useState<
     Record<string, string>
   >({});
-  const [selections, setSelections] = useState<
-    Record<string, { printingId?: string; quantity: number; skip?: boolean }>
-  >({});
+  const [selections, setSelections] = useState<Record<string, ConfirmRowSelection>>(
+    {},
+  );
+  const [confirmSuccess, setConfirmSuccess] = useState<{
+    added: number;
+    skipped: number;
+  } | null>(null);
   const [searchResults, setSearchResults] = useState<
     Record<string, SearchResult[]>
   >({});
@@ -245,6 +191,39 @@ export function ScanSessionClient({
     setSearchDraft({});
     setPickedById({});
     setCandidatePreviewById({});
+    setConfirmSuccess(null);
+  }
+
+  function patchSelection(
+    candidateId: string,
+    patch: Partial<ConfirmRowSelection>,
+  ) {
+    setSelections((prev) => {
+      const cur = prev[candidateId];
+      const defaults: ConfirmRowSelection = {
+        quantity: 1,
+        finish: "normal",
+        correcting: false,
+        collapsed: false,
+        included: false,
+      };
+      return {
+        ...prev,
+        [candidateId]: { ...defaults, ...cur, ...patch },
+      };
+    });
+  }
+
+  function scanAnotherAfterSuccess() {
+    setConfirmSuccess(null);
+    setFiles([]);
+    setMesaOverviewUrl(null);
+    resetConfirmStep();
+    setMessage(null);
+    setMessageIsError(false);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
   }
 
   function appendFiles(incoming: File[]) {
@@ -402,10 +381,15 @@ export function ScanSessionClient({
       for (const c of data.candidates) {
         const { kind, printingId, cardName } = c.recognition;
         const accepted = kind === "number" || kind === "name" || kind === "image";
+        const pid = accepted ? (printingId ?? undefined) : undefined;
         initial[c.id] = {
-          printingId: accepted ? (printingId ?? undefined) : undefined,
+          printingId: pid,
           quantity: 1,
           skip: kind === "empty",
+          finish: "normal",
+          correcting: false,
+          collapsed: false,
+          included: Boolean(pid) && kind !== "empty",
         };
         if (kind === "uncertain" && cardName) {
           draft[c.id] = cardName;
@@ -461,28 +445,15 @@ export function ScanSessionClient({
   }
 
   function pickPrinting(candidateId: string, printing: PickedPrinting) {
-    setSelections((prev) => ({
-      ...prev,
-      [candidateId]: { ...prev[candidateId], printingId: printing.id, skip: false },
-    }));
+    patchSelection(candidateId, {
+      printingId: printing.id,
+      skip: false,
+      included: true,
+      correcting: false,
+      collapsed: true,
+    });
     setPickedById((prev) => ({ ...prev, [candidateId]: printing }));
     setSearchResults((prev) => ({ ...prev, [candidateId]: [] }));
-  }
-
-  function toggleSkip(candidateId: string) {
-    setSelections((prev) => {
-      const cur = prev[candidateId];
-      const nextSkip = !cur?.skip;
-      return {
-        ...prev,
-        [candidateId]: {
-          ...cur,
-          quantity: cur?.quantity ?? 1,
-          skip: nextSkip,
-          printingId: nextSkip ? undefined : cur?.printingId,
-        },
-      };
-    });
   }
 
   function clampQuantity(value: number): number {
@@ -508,16 +479,22 @@ export function ScanSessionClient({
       }
     }
 
-    const items = candidates.map((c) => ({
-      candidateId: c.id,
-      printingId: selections[c.id]?.printingId,
-      quantity: clampQuantity(selections[c.id]?.quantity ?? 1),
-      skip: selections[c.id]?.skip,
-    }));
+    const items = candidates.map((c) => {
+      const sel = selections[c.id];
+      const printingId = sel?.printingId;
+      const included = Boolean(printingId && sel?.included && !sel?.skip);
+      return {
+        candidateId: c.id,
+        printingId,
+        quantity: clampQuantity(sel?.quantity ?? 1),
+        finish: sel?.finish ?? "normal",
+        skip: !included,
+      };
+    });
     const toAdd = items.filter((i) => i.printingId && !i.skip);
     if (toAdd.length === 0) {
       setStatus(
-        "Escolhe pelo menos uma carta na pesquisa ou marca as restantes como Ignorar.",
+        "Inclui pelo menos uma carta no lote (ou escolhe impressões nas linhas «a rever»).",
         true,
       );
       return;
@@ -551,15 +528,9 @@ export function ScanSessionClient({
         );
         return;
       }
-      setStatus(
-        `${added} carta${added === 1 ? "" : "s"} adicionada${added === 1 ? "" : "s"} · ${skipped} ignorada${skipped === 1 ? "" : "s"}.`,
-        false,
-      );
-      setFiles([]);
-      resetConfirmStep();
-      if (fileInputRef.current) {
-        fileInputRef.current.value = "";
-      }
+      setConfirmSuccess({ added, skipped });
+      setMessage(null);
+      setMessageIsError(false);
     } catch {
       setStatus("Sem ligação. As tuas selecções foram mantidas — tenta confirmar outra vez.", true);
     } finally {
@@ -570,11 +541,13 @@ export function ScanSessionClient({
   return (
     <div className="min-w-0 space-y-6">
       <div className="rounded-xl border border-brand-teal/30 bg-brand-teal/5 px-4 py-3 text-sm text-foreground">
-        A leitura do <strong>texto</strong> na carta (OCR gratuito no teu
-        dispositivo) sugere nomes antes de confirmares.{" "}
+        O passo de confirmar usa <strong>imagem do catálogo</strong> (quando
+        disponível), <strong>número</strong> e <strong>texto</strong> (OCR no
+        telemóvel). Cartas duvidosas mostram sugestões — o resto entra no lote
+        automaticamente até excluíres ou corrigires.{" "}
         {visionEnabled
-          ? "Com OpenAI configurada, fotos sem texto legível podem ainda ter sugestão por visão."
-          : "Sem OpenAI, cartas ilegíveis ou foils pedem pesquisa manual."}
+          ? "Com OpenAI, fotos muito difíceis podem ainda ter ajuda por visão."
+          : "Sem OpenAI, foils ou reflexos podem precisar de pesquisa manual."}
       </div>
 
       <section className="card space-y-3">
@@ -840,252 +813,25 @@ export function ScanSessionClient({
         </button>
       </section>
 
-      {candidates.length > 0 ? (
-        <section className="space-y-4">
-          <div className="space-y-1">
-            <h2 className="font-display text-brand-teal">2. Confirmar lote</h2>
-            <p className="text-sm text-muted">
-              Nada é guardado até carregares em Adicionar. Corrige linhas
-              incorrectas ou ignora células sem carta.
-            </p>
-          </div>
-          {candidates.map((c, index) => {
-            const selection = selections[c.id];
-            const skipped = selection?.skip;
-            const preview = candidatePreviewById[c.id] ?? null;
-            const { recognition } = c;
-            const status = describeCandidate(recognition, selection);
-            const picked = selection?.printingId
-              ? selection.printingId === recognition.printingId
-                ? {
-                    name: recognition.cardName ?? "",
-                    detail: recognition.riftboundId
-                      ? formatCollectorLabel(recognition.riftboundId)
-                      : (recognition.setCode ?? ""),
-                    imgUrl: recognition.imgUrl,
-                  }
-                : (pickedById[c.id] ?? null)
-              : null;
-            const pendingSuggestions =
-              !skipped && !selection?.printingId && recognition.kind === "uncertain"
-                ? suggestionsOf(recognition)
-                : [];
-            return (
-              <article
-                key={c.id}
-                className={`card p-4 ${skipped ? "opacity-60" : ""}`}
-              >
-                <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span className="font-medium text-muted">
-                    {batchUnit === "cell" ? `Célula ${index + 1}` : `Carta ${index + 1}`}
-                  </span>
-                  <span className={`rounded-full px-2 py-0.5 ${STATUS_TONE_CLASS[status.tone]}`}>
-                    {status.label}
-                  </span>
-                </div>
-                <div
-                  className={`flex gap-4 ${skipped ? "flex-row items-center" : "flex-col sm:flex-row"}`}
-                >
-                  <div className="flex shrink-0 gap-2">
-                    {preview ? (
-                      <figure className="space-y-1">
-                        <Image
-                          src={preview}
-                          alt={`Recorte da ${batchUnit === "cell" ? "célula" : "carta"} ${index + 1}`}
-                          width={96}
-                          height={134}
-                          className={`rounded object-cover ${skipped ? "h-16 w-12" : "h-32 w-24"}`}
-                          unoptimized
-                        />
-                        <figcaption className="text-center text-[11px] text-muted">
-                          Foto
-                        </figcaption>
-                      </figure>
-                    ) : null}
-                    {!skipped && picked?.imgUrl ? (
-                      <figure className="space-y-1">
-                        <Image
-                          src={picked.imgUrl}
-                          alt={picked.name}
-                          width={96}
-                          height={134}
-                          className="h-32 w-24 rounded object-cover"
-                          unoptimized
-                        />
-                        <figcaption className="text-center text-[11px] text-muted">
-                          Catálogo
-                        </figcaption>
-                      </figure>
-                    ) : null}
-                  </div>
-                  <div className="min-w-0 flex-1 space-y-2 text-sm">
-                    {picked ? (
-                      <p>
-                        <span className="font-medium text-foreground">{picked.name}</span>
-                        {picked.detail ? (
-                          <span className="block text-xs text-muted">{picked.detail}</span>
-                        ) : null}
-                      </p>
-                    ) : null}
-                    {picked &&
-                    (recognition.kind === "name" || recognition.kind === "image") &&
-                    selection?.printingId === recognition.printingId &&
-                    recognition.otherPrintings > 0 ? (
-                      <p className="text-xs text-muted">
-                        Há {recognition.otherPrintings}{" "}
-                        {recognition.otherPrintings === 1
-                          ? "outra impressão"
-                          : "outras impressões"}{" "}
-                        com este nome — confirma a edição na pesquisa se for
-                        outra.
-                      </p>
-                    ) : null}
-                    {pendingSuggestions.length > 0 ? (
-                      <div className="space-y-2 rounded-lg border border-brand-amber/60 bg-brand-amber/10 p-2">
-                        <p>{pendingSuggestions.length === 1 ? "Será esta?" : "Qual destas é?"}</p>
-                        <ul className="space-y-1">
-                          {pendingSuggestions.map((suggestion) => (
-                            <li key={suggestion.printingId}>
-                              <button
-                                type="button"
-                                onClick={() => pickPrinting(c.id, fromSuggestion(suggestion))}
-                                className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-md border border-border bg-surface px-2 py-1.5 text-left hover:bg-surface-elevated"
-                              >
-                                {suggestion.imgUrl ? (
-                                  <Image
-                                    src={suggestion.imgUrl}
-                                    alt=""
-                                    width={36}
-                                    height={50}
-                                    className="h-[50px] w-9 shrink-0 rounded object-cover"
-                                    unoptimized
-                                  />
-                                ) : null}
-                                <span className="min-w-0 flex-1">
-                                  <span className="block truncate font-medium text-foreground">
-                                    {suggestion.cardName}
-                                  </span>
-                                  <span className="text-xs text-muted">
-                                    {formatCollectorLabel(suggestion.riftboundId)} ·{" "}
-                                    {Math.round(suggestion.confidence * 100)}%
-                                  </span>
-                                </span>
-                                <span className="btn-mint min-h-8 shrink-0 px-3 text-xs">É esta</span>
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    ) : null}
-                    {skipped ? null : (
-                      <>
-                        <label className="flex flex-col gap-1.5">
-                          <span className="field-label">Pesquisar carta</span>
-                          <input
-                            placeholder="Nome da carta…"
-                            className="input-field w-full min-w-0"
-                            value={searchDraft[c.id] ?? ""}
-                            disabled={skipped}
-                            onChange={(e) => onSearchChange(c.id, e.target.value)}
-                          />
-                        </label>
-                        {(searchResults[c.id]?.length ?? 0) > 0 ? (
-                          <ul className="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-border p-1">
-                            {searchResults[c.id].map((r) => (
-                              <li key={r.id}>
-                                <button
-                                  type="button"
-                                  disabled={skipped}
-                                  onClick={() => pickPrinting(c.id, fromSearchResult(r))}
-                                  aria-pressed={
-                                    selections[c.id]?.printingId === r.id
-                                  }
-                                  className={`flex w-full min-w-0 items-center gap-2 rounded-md border border-transparent px-2 py-1.5 text-left hover:bg-surface-elevated ${
-                                    selections[c.id]?.printingId === r.id
-                                      ? "search-result-selected"
-                                      : ""
-                                  }`}
-                                >
-                                  {r.imgUrl ? (
-                                    <Image
-                                      src={r.imgUrl}
-                                      alt=""
-                                      width={28}
-                                      height={40}
-                                      className="h-10 w-7 shrink-0 rounded object-cover"
-                                      unoptimized
-                                    />
-                                  ) : null}
-                                  <span className="min-w-0">
-                                    <span className="block truncate font-medium">
-                                      {r.name}
-                                      {selections[c.id]?.printingId === r.id
-                                        ? " ✓"
-                                        : ""}
-                                    </span>
-                                    <span className="text-xs text-muted">
-                                      {r.setCode} · {r.setName}
-                                    </span>
-                                  </span>
-                                </button>
-                              </li>
-                            ))}
-                          </ul>
-                        ) : null}
-                        <label className="flex flex-col gap-1.5 sm:flex-row sm:items-center">
-                          <span className="field-label">Quantidade</span>
-                          <input
-                            type="number"
-                            min={1}
-                            max={99}
-                            disabled={skipped}
-                            value={selections[c.id]?.quantity ?? 1}
-                            onChange={(e) =>
-                              setSelections((prev) => ({
-                                ...prev,
-                                [c.id]: {
-                                  ...prev[c.id],
-                                  quantity: clampQuantity(Number(e.target.value)),
-                                },
-                              }))
-                            }
-                            className="input-field w-20"
-                          />
-                        </label>
-                      </>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => toggleSkip(c.id)}
-                      className={`btn-ghost text-sm ${skipped ? "ring-2 ring-brand-teal" : ""}`}
-                      aria-pressed={skipped}
-                    >
-                      {skipped ? "Incluir carta" : "Ignorar"}
-                    </button>
-                  </div>
-                </div>
-              </article>
-            );
-          })}
-          <button
-            type="button"
-            onClick={confirmAll}
-            disabled={loading}
-            className="btn-primary w-full"
-          >
-            {loading
-              ? "A guardar…"
-              : (() => {
-                  const n = candidates.filter(
-                    (c) =>
-                      selections[c.id]?.printingId && !selections[c.id]?.skip,
-                  ).length;
-                  return n > 0
-                    ? `Adicionar ${n} carta${n === 1 ? "" : "s"} à coleção`
-                    : "Adicionar à coleção";
-                })()}
-          </button>
-        </section>
+      {candidates.length > 0 || confirmSuccess ? (
+        <ScanConfirmBatch
+          batchUnit={batchUnit}
+          candidates={candidates}
+          previewById={candidatePreviewById}
+          selections={selections}
+          searchDraft={searchDraft}
+          searchResults={searchResults}
+          pickedById={pickedById}
+          loading={loading}
+          success={confirmSuccess}
+          onSelectionChange={patchSelection}
+          onSearchChange={onSearchChange}
+          onPickPrinting={pickPrinting}
+          onConfirm={() => void confirmAll()}
+          onScanAnother={scanAnotherAfterSuccess}
+          fromSearchResult={fromSearchResult}
+          fromSuggestion={fromSuggestion}
+        />
       ) : null}
 
       {message ? (
