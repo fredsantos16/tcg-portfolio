@@ -7,14 +7,15 @@ import { createRequire } from "node:module";
 import sharp from "sharp";
 import type { Mat } from "@techstark/opencv-js";
 import { detectCardQuads, TABLE_PHOTO_DETECTION, warpCardImage } from "../src/lib/scan/card-detection.ts";
+import { exportRectifiedCardPixels } from "../src/lib/scan/card-export.ts";
 import {
+  compositeUprightScore,
   detectCardOrientation,
   nameBannerStdDev,
   rotateRgba180,
-  traceOrientationDecision,
   uprightCardPixels,
 } from "../src/lib/scan/card-orientation.ts";
-import { resolveTablePhotoOrientations } from "../src/lib/scan/table-orientation.ts";
+import { rotateQuad180 } from "../src/lib/scan/card-quad.ts";
 import { CARD_ASPECT_RATIO } from "../src/lib/scan/grid-layout.ts";
 import type { OpenCv } from "../src/lib/scan/opencv-loader.ts";
 
@@ -57,25 +58,28 @@ try {
   for (let i = 0; i < warps.length; i++) {
     const w = warps[i]!;
     const r = rotateRgba180(w);
-    const trace = traceOrientationDecision(w);
-    const exported = uprightCardPixels(w);
+    const quad = quads[i]!;
+    const primary = uprightCardPixels(warpCardImage(cv, photo, quad, width, height));
+    const alt = uprightCardPixels(warpCardImage(cv, photo, rotateQuad180(quad), width, height));
+    const exported = exportRectifiedCardPixels(cv, photo, quad, width, height);
     console.log(`--- Card ${i + 1} ---`);
     console.log({
       warpDetect: detectCardOrientation(w),
       nameWarp: +nameBannerStdDev(w).toFixed(1),
       nameRot: +nameBannerStdDev(r).toFixed(1),
-      trace,
+      homographyPrimary: +compositeUprightScore(primary).toFixed(1),
+      homographyAlt: +compositeUprightScore(alt).toFixed(1),
+      pickedAlt: !pixelDigest(exported.data, primary.data),
       exportedDetect: detectCardOrientation(exported),
       nameExported: +nameBannerStdDev(exported).toFixed(1),
-      rotated: !pixelDigest(exported.data, w.data),
     });
   }
 
-  const batch = resolveTablePhotoOrientations(warps);
-  console.log("\n--- Exported batch ---");
+  console.log("\n--- Exported batch (dual homography) ---");
   for (let i = 0; i < warps.length; i++) {
+    const exp = exportRectifiedCardPixels(cv, photo, quads[i]!, width, height);
     console.log(
-      `Card ${i + 1}: finalDetect=${detectCardOrientation(batch[i]!)} name=${+nameBannerStdDev(batch[i]!).toFixed(1)}`,
+      `Card ${i + 1}: finalDetect=${detectCardOrientation(exp)} name=${+nameBannerStdDev(exp).toFixed(1)}`,
     );
   }
 } finally {
