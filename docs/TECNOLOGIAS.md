@@ -89,7 +89,7 @@ A geometria pura (cantos, perspetiva, divisão, escolha por pontuação, ordem d
 - **Cores:** a arte dividida em 6×4 zonas, com a proporção de vermelho e verde de cada uma (independente do brilho).
 - **Distância** = quantos sins/nãos diferem + 2 × a diferença das cores. 0 = idênticas; a carta certa costuma ficar abaixo de 15, as erradas acima.
 
-As assinaturas das ~1 760 impressões oficiais são calculadas uma vez pelo sync (`src/lib/sync/art-fingerprints.ts`, rota `POST /api/sync/fingerprints`, script `npm run sync:fingerprints`) e guardadas na coluna `printings.art_fingerprint` como texto curto (`v1.<hash>.<cores>`, 115 caracteres). Se a RiftHunt trocar a imagem de uma carta, a assinatura é recalculada; se um dia o algoritmo mudar, sobe a versão (`v2`) e o sync recalcula tudo.
+As assinaturas das ~1 760 impressões oficiais são calculadas uma vez pelo sync (`src/lib/sync/art-fingerprints.ts`, rota `POST /api/sync/fingerprints`, script `npm run sync:fingerprints`) e guardadas na coluna `printings.art_fingerprint` (cada lote numa só escrita, com um prazo rígido para caber nos 60 s de uma função da Vercel) como texto curto (`v1.<hash>.<cores>`, 115 caracteres). Se a RiftHunt trocar a imagem de uma carta, a assinatura é recalculada; se um dia o algoritmo mudar, sobe a versão (`v2`) e o sync recalcula tudo.
 
 No scan, o servidor (`src/lib/scan/art-fingerprint-server.ts`, com o **sharp**) recebe cada carta endireitada, calcula 54 assinaturas — a janela da arte ligeiramente deslocada e com 3 tamanhos (o contorno detetado pode estar uns % ao lado), nos dois sentidos (foils viradas) — e compara-as com o catálogo inteiro em poucos milissegundos (`src/lib/scan/art-match.ts`). Impressões do mesmo nome com a mesma arte (reimpressões em promos) ficam juntas e é escolhida a do set original.
 
@@ -117,7 +117,7 @@ Para testar estas regras sem câmara nem base de dados: `npm test` (`tests/scan-
 
 ### Vercel (hosting)
 
-A Vercel compila o projeto (`npm run build`) e serve cada push/PR. **Não** agendamos sync na Vercel (o cron nativo não envia o segredo `x-sync-secret`). O **scan** em produção usa a câmara do telemóvel e OCR **no browser** (Tesseract) — sem API extra na Vercel; só `OPENAI_API_KEY` se quiseres fallback por visão. Configuração detalhada: **`docs/DEPLOY_VERCEL.md`**.
+A Vercel compila o projeto (`npm run build`) e serve cada push/PR. **Não** agendamos sync na Vercel (o cron nativo não envia o segredo `x-sync-secret`). O **scan** em produção usa a câmara do telemóvel e OCR **no browser** (Tesseract) — sem API extra na Vercel; só `OPENAI_API_KEY` se quiseres fallback por visão. As funções do servidor correm em **Dublin** (`vercel.json`), ao lado da base de dados na Irlanda: cada consulta demora ~1 ms em vez de ~80 ms (ida e volta a Washington). Configuração detalhada: **`docs/DEPLOY_VERCEL.md`**.
 
 ### GitHub Actions (grátis)
 

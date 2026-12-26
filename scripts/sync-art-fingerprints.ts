@@ -18,7 +18,7 @@ async function main() {
     totalUpdated += result.updated;
     totalFailed += result.failed;
     console.log(
-      `+${result.updated} atualizadas, ${result.failed} falhadas, ${result.remaining} por fazer`,
+      `+${result.updated} atualizadas, ${result.failed} falhadas, ${result.skipped} adiadas, ${result.remaining} por fazer`,
     );
     for (const message of result.errors) {
       console.warn(`  falhou ${message}`);
