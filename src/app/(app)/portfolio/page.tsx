@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { PortfolioOverview } from "@/components/portfolio-overview";
+import { DatabaseUnavailableMessage } from "@/components/database-unavailable-message";
 import { getPortfolioValuation, getPortfolioHistory } from "@/lib/portfolio";
+import { runDbSafe } from "@/lib/db-errors";
 import { requireProfileForPage } from "@/lib/require-profile-page";
 import { createClient } from "@/lib/supabase/server";
 
@@ -23,15 +25,21 @@ export default async function PortfolioPage() {
   }
   const profile = profileGate.profile;
 
-  const [{ totals }, history] = await Promise.all([
-    getPortfolioValuation(profile.id),
-    getPortfolioHistory(profile.id),
-  ]);
+  const valuationResult = await runDbSafe("portfolio.valuation", async () => {
+    const [{ totals }, history] = await Promise.all([
+      getPortfolioValuation(profile.id),
+      getPortfolioHistory(profile.id),
+    ]);
+    return { totals, history };
+  });
+  if (!valuationResult.ok) {
+    return <DatabaseUnavailableMessage hint={valuationResult.failure.userHint} />;
+  }
 
-  const points = history.map((row) => ({
+  const points = valuationResult.value.history.map((row) => ({
     date: String(row.snapshotDate),
     totalEurTrend: Number(row.totalEurTrend),
   }));
 
-  return <PortfolioOverview totals={totals} points={points} />;
+  return <PortfolioOverview totals={valuationResult.value.totals} points={points} />;
 }

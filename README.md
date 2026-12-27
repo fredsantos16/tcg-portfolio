@@ -30,7 +30,7 @@ Branch principal: **`main`** (MVP fundacional). Branch de feature histórica: **
   - **Sync das assinaturas a funcionar na Vercel:** o 1.º sync diário (26/12) carregou o catálogo (1 758 cartas, 3 056 preços), mas o passo das assinaturas excedia os 60 s da Vercel. Causa: as funções corriam em Washington e a base de dados está na Irlanda, e cada carta era gravada à parte (150 idas e voltas pelo Atlântico por lote); além disso o limite de tempo não cancelava os downloads em curso. Agora: funções em **Dublin** (`vercel.json`, ao lado do Supabase — todas as páginas ficam mais rápidas), **uma só escrita por lote** (com 80 ms de latência: 19,4 s → 2,3 s por 150 cartas), **prazo rígido** de 40 s que cancela o que está em curso, e o workflow **repete** um lote falhado em vez de parar.
 - **Docs PT:** `docs/TECNOLOGIAS.md`, `docs/project-context.md`, `docs/DEPLOY_VERCEL.md` (deploy HTTPS).
 - **Marca SealedUp:** esquema UI **creme** (workspace) + faixas teal, Tondu/Sofia/Manrope; **`docs/branding/TOKENS.md`** e `src/app/globals.css`.
-- **Navegação:** no telemóvel a barra inferior (Coleção, Valor, Amigos, Scan) usa ligações nativas; o separador activo segue o URL. No Scan, a pré-visualização da câmara fica acima da barra e a câmara fecha ao sair, para os toques nas outras tabs funcionarem no iPhone.
+- **Navegação:** no telemóvel a barra inferior (Coleção, Valor, Amigos, Scan) abre cada página de raiz (`<a href>`), para o iPhone não ficar preso numa navegação interna que destaca a tab sem mudar o ecrã. O separador activo segue o URL. No Scan, a pré-visualização da câmara fica acima da barra e a câmara fecha ao sair.
 
 ## Próximas verificações da interface
 

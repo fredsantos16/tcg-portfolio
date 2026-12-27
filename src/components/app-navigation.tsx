@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   ChartNoAxesCombined,
   ChevronDown,
@@ -10,7 +10,7 @@ import {
   ScanLine,
   Users,
 } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { signOutAction } from "@/app/actions/auth";
 import { Avatar } from "@/components/avatar";
@@ -59,41 +59,30 @@ export function DesktopNav({ pathname }: { pathname: string }) {
   );
 }
 
+function leaveScanIfNeeded(pathname: string, href: string) {
+  if (pathname.startsWith("/scan") && href !== "/scan") {
+    stopActiveCameraStreams();
+  }
+}
+
 function MobileTabLink({
   href,
   label,
   icon: Icon,
   pathname,
-  pendingHref,
-  onPendingHref,
-}: (typeof NAV_LINKS)[number] & {
-  pathname: string;
-  pendingHref: string | null;
-  onPendingHref: (href: string | null) => void;
-}) {
+}: (typeof NAV_LINKS)[number] & { pathname: string }) {
   const active = isNavActive(pathname, href);
-  const pending = !active && pendingHref === href;
-
-  const prepareLeaveScan = useCallback(() => {
-    if (pathname.startsWith("/scan") && href !== "/scan") {
-      stopActiveCameraStreams();
-    }
-  }, [href, pathname]);
-
-  const markPending = useCallback(() => {
-    prepareLeaveScan();
-    onPendingHref(href);
-  }, [href, onPendingHref, prepareLeaveScan]);
 
   return (
-    <Link
+    // Document navigation: on iPhone the Next.js <Link> can mark the tab
+    // pending and leave the current page on screen when the RSC request for
+    // /collection or /portfolio does not finish. A real <a> loads the route.
+    <a
       href={href}
-      prefetch
       className={`mobile-tab-link relative z-[1] flex min-h-[3.75rem] flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-xs font-semibold transition-colors touch-manipulation select-none ${
-        active ? "text-brand-dark-teal" : pending ? "text-muted mobile-tab-link-pending" : "text-muted"
+        active ? "text-brand-dark-teal" : "text-muted"
       }`}
       aria-current={active ? "page" : undefined}
-      aria-busy={pending || undefined}
       onPointerDown={(event) => {
         if (event.pointerType === "mouse" && event.button !== 0) {
           return;
@@ -101,15 +90,7 @@ function MobileTabLink({
         if (active) {
           return;
         }
-        // Stop the camera on press so iOS can release the native video layer
-        // before the click / route change. Do not setState or preventDefault
-        // here: a re-render between pointerdown and click can drop the tap.
-        prepareLeaveScan();
-      }}
-      onPointerCancel={() => {
-        if (pendingHref === href) {
-          onPendingHref(null);
-        }
+        leaveScanIfNeeded(pathname, href);
       }}
       onClick={(event) => {
         if (active) {
@@ -119,10 +100,7 @@ function MobileTabLink({
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
           return;
         }
-        // Native <Link> owns navigation. Never cancel the click because the
-        // finger drifted: iOS still fires click after small thumb roll, and
-        // preventDefault here is what made tabs look dead.
-        markPending();
+        leaveScanIfNeeded(pathname, href);
       }}
     >
       {active ? (
@@ -133,42 +111,22 @@ function MobileTabLink({
       ) : null}
       <Icon
         size={20}
-        strokeWidth={active ? 2.5 : pending ? 2.25 : 1.75}
+        strokeWidth={active ? 2.5 : 1.75}
         aria-hidden
         className="pointer-events-none"
       />
       <span className="pointer-events-none">{label}</span>
-    </Link>
+    </a>
   );
 }
 
 export function MobileTabBar() {
   const pathname = usePathname();
-  const router = useRouter();
   const [mounted, setMounted] = useState(false);
-  const [pendingHref, setPendingHref] = useState<string | null>(null);
 
   useLayoutEffect(() => {
     setMounted(true);
   }, []);
-
-  useEffect(() => {
-    if (!pendingHref) {
-      return;
-    }
-    if (isNavActive(pathname, pendingHref)) {
-      setPendingHref(null);
-      return;
-    }
-    const handle = window.setTimeout(() => setPendingHref(null), 5_000);
-    return () => window.clearTimeout(handle);
-  }, [pathname, pendingHref]);
-
-  useEffect(() => {
-    for (const { href } of NAV_LINKS) {
-      router.prefetch(href);
-    }
-  }, [router]);
 
   const bar = (
     <nav
@@ -177,13 +135,7 @@ export function MobileTabBar() {
     >
       <div className="app-container flex">
         {NAV_LINKS.map((link) => (
-          <MobileTabLink
-            key={link.href}
-            {...link}
-            pathname={pathname}
-            pendingHref={pendingHref}
-            onPendingHref={setPendingHref}
-          />
+          <MobileTabLink key={link.href} {...link} pathname={pathname} />
         ))}
       </div>
     </nav>

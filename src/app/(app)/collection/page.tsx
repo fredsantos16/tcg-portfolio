@@ -62,7 +62,18 @@ export default async function CollectionPage({ searchParams }: Props) {
   const holdings = holdingsResult.value;
 
   const printingIds = holdings.map((h) => h.printingId);
-  const prices = await getLatestPricesForPrintings(printingIds);
+  const pricesResult = await runDbSafe("collection.prices", async () =>
+    getLatestPricesForPrintings(printingIds),
+  );
+  if (!pricesResult.ok) {
+    return (
+      <DatabaseUnavailableMessage
+        hint={pricesResult.failure.userHint}
+        fromCallback={dbQuery === "unavailable"}
+      />
+    );
+  }
+  const prices = pricesResult.value;
 
   const rows: CollectionRow[] = holdings.map((row) => {
     const price = pickPrice(prices, row.printingId, row.finish);
