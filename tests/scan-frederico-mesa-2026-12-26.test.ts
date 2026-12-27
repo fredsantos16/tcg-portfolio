@@ -11,7 +11,6 @@ import {
   compositeUprightScore,
   detectCardOrientation,
   nameBannerStdDev,
-  uprightCardPixels,
 } from "../src/lib/scan/card-orientation";
 import { CARD_ASPECT_RATIO } from "../src/lib/scan/grid-layout";
 import type { OpenCv } from "../src/lib/scan/opencv-loader";

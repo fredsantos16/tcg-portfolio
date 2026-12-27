@@ -249,7 +249,10 @@ export function ScanSessionClient({
     setStatus("A procurar as cartas na foto…");
     try {
       const { extractCardsFromPhoto } = await import("@/lib/scan/card-extraction");
-      const { cards, overview } = await extractCardsFromPhoto(photo);
+      const extracted = await extractCardsFromPhoto(photo);
+      const { orientCardFilesByRulesText } = await import("@/lib/scan/ocr-browser");
+      const cards = await orientCardFilesByRulesText(extracted.cards);
+      const overview = extracted.overview;
       setMesaOverviewUrl(URL.createObjectURL(overview));
       if (cards.length === 0) {
         setStatus(
@@ -309,10 +312,12 @@ export function ScanSessionClient({
         // Fotos soltas: encontra e endireita a carta em cada uma antes de ler.
         setStatus("A procurar a carta em cada foto…");
         const { straightenSingleCardPhoto } = await import("@/lib/scan/card-extraction");
-        batch = [];
+        const { orientCardFilesByRulesText } = await import("@/lib/scan/ocr-browser");
+        const straightened: File[] = [];
         for (const file of files) {
-          batch.push(await straightenSingleCardPhoto(file));
+          straightened.push(await straightenSingleCardPhoto(file));
         }
+        batch = await orientCardFilesByRulesText(straightened);
       }
       const { readCardFromFile } = await import("@/lib/scan/ocr-browser");
       const readings: (ScanOcrReading | undefined)[] = [];
