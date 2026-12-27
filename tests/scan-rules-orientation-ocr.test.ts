@@ -1,9 +1,18 @@
+import { createRequire } from "node:module";
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { before, describe, it } from "node:test";
 import sharp from "sharp";
 import { createWorker, PSM } from "tesseract.js";
+import type { Mat } from "@techstark/opencv-js";
+import { warpCardImage } from "../src/lib/scan/card-detection";
+import { detectCardOrientation } from "../src/lib/scan/card-orientation";
+import type { Quad } from "../src/lib/scan/card-quad";
 import { countLetters } from "../src/lib/scan/fuzzy-name";
-import { binarizeForText, toWhiteness } from "../src/lib/scan/image-preprocess";
+import { CARD_ASPECT_RATIO } from "../src/lib/scan/grid-layout";
+import { binarizeForText, toGrayscale, toWhiteness } from "../src/lib/scan/image-preprocess";
+import type { OpenCv } from "../src/lib/scan/opencv-loader";
 import {
   chooseOrientationByRulesText,
   RULES_TEXT_REGION,
@@ -24,7 +33,11 @@ const CARDS = [
   },
 ];
 
-async function rulesLetters(card: Buffer, worker: Awaited<ReturnType<typeof createWorker>>): Promise<number> {
+async function rulesLetters(
+  card: Buffer,
+  worker: Awaited<ReturnType<typeof createWorker>>,
+  channel: (pixels: { data: Uint8ClampedArray; width: number; height: number }) => Uint8Array = toWhiteness,
+): Promise<number> {
   const width = 744;
   const height = 1039;
   const left = Math.round(RULES_TEXT_REGION.x * width);
@@ -38,7 +51,7 @@ async function rulesLetters(card: Buffer, worker: Awaited<ReturnType<typeof crea
     .raw()
     .toBuffer({ resolveWithObject: true });
   const pixels = { data: new Uint8ClampedArray(data), width: info.width, height: info.height };
-  const binary = binarizeForText(toWhiteness(pixels));
+  const binary = binarizeForText(channel(pixels));
   const rgba = Buffer.alloc(info.width * info.height * 4);
   for (let i = 0; i < binary.length; i++) {
     rgba[i * 4] = binary[i]!;
@@ -52,6 +65,16 @@ async function rulesLetters(card: Buffer, worker: Awaited<ReturnType<typeof crea
     .toBuffer();
   const result = await worker.recognize(png);
   return countLetters(result.data.text ?? "");
+}
+
+/** Igual ao browser: fica com o canal (brancura ou cinzento) que leu mais letras. */
+async function bestRulesLetters(
+  card: Buffer,
+  worker: Awaited<ReturnType<typeof createWorker>>,
+): Promise<number> {
+  const white = await rulesLetters(card, worker, toWhiteness);
+  const gray = await rulesLetters(card, worker, toGrayscale);
+  return Math.max(white, gray);
 }
 
 describe("orientação de foils pelo texto das regras", () => {
@@ -87,6 +110,91 @@ describe("orientação de foils pelo texto das regras", () => {
           "flipped",
           `${card.name} a 180° (${flippedAsIs} vs ${flippedTurned} letras)`,
         );
+      }
+    } finally {
+      await worker.terminate();
+    }
+  });
+});
+
+const FIXTURES = path.join(import.meta.dirname, "fixtures", "scan-photos");
+
+type GroundTruthCard = {
+  name: string;
+  corners: [number, number][];
+  orientation: "upright" | "flipped";
+  whiteTextBox: boolean;
+};
+
+const groundTruth = JSON.parse(readFileSync(path.join(FIXTURES, "ground-truth.json"), "utf8")) as {
+  photos: Record<string, { cards: GroundTruthCard[] }>;
+};
+
+let cv: OpenCv;
+
+describe("orientação de foils nas fotos reais", () => {
+  before(async () => {
+    const require = createRequire(import.meta.url);
+    const mod = require("@techstark/opencv-js") as OpenCv & { onRuntimeInitialized?: () => void };
+    if (typeof mod.Mat !== "function") {
+      await new Promise<void>((resolve) => {
+        mod.onRuntimeInitialized = () => resolve();
+      });
+    }
+    cv = mod;
+  });
+
+  it("Kayle nas fotos do iPhone fica ao alto pelo texto das regras", async () => {
+    const worker = await createWorker("eng");
+    await worker.setParameters({
+      tessedit_pageseg_mode: PSM.SINGLE_BLOCK,
+      tessedit_char_whitelist:
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz',-.! ",
+    });
+    try {
+      for (const [file, photo] of Object.entries(groundTruth.photos)) {
+        const foils = photo.cards.filter((card) => !card.whiteTextBox);
+        if (foils.length === 0) {
+          continue;
+        }
+        const { data, info } = await sharp(path.join(FIXTURES, file))
+          .ensureAlpha()
+          .raw()
+          .toBuffer({ resolveWithObject: true });
+        const mat = new cv.Mat(info.height, info.width, cv.CV_8UC4) as Mat;
+        mat.data.set(data);
+        try {
+          for (const card of foils) {
+            const width = 744;
+            const height = Math.round(width / CARD_ASPECT_RATIO);
+            const quad = card.corners.map(([x, y]) => ({ x, y })) as Quad;
+            const warped = warpCardImage(cv, mat, quad, width, height);
+            const sample = warpCardImage(cv, mat, quad, 100, Math.round(100 / CARD_ASPECT_RATIO));
+            assert.equal(
+              detectCardOrientation(sample),
+              "unknown",
+              `${file} ${card.name}: a caixa visual tem de ficar por decidir para o OCR das regras correr`,
+            );
+            const jpeg = await sharp(Buffer.from(warped.data), {
+              raw: { width: warped.width, height: warped.height, channels: 4 },
+            })
+              .jpeg({ quality: 92 })
+              .toBuffer();
+            const asIs = await bestRulesLetters(jpeg, worker);
+            const turned = await bestRulesLetters(
+              await sharp(jpeg).rotate(180).jpeg({ quality: 92 }).toBuffer(),
+              worker,
+            );
+            const expected = card.orientation === "upright" ? "upright" : "flipped";
+            assert.equal(
+              chooseOrientationByRulesText(asIs, turned),
+              expected,
+              `${file} ${card.name} (${asIs} vs ${turned} letras)`,
+            );
+          }
+        } finally {
+          mat.delete();
+        }
       }
     } finally {
       await worker.terminate();

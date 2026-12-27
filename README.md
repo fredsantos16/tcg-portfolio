@@ -41,7 +41,7 @@ Branch principal: **`main`** (MVP fundacional). Branch de feature histórica: **
 ## Próximos passos
 
 - **Confirmar o próximo sync diário** (Actions → Sync catalog (daily)): os dois passos a verde.
-- **Scan:** corrigir uma caixa à mão na pré-visualização da Mesa; usar a imagem reconhecida para alinhar o recorte (cartas encontradas só pela metade); OCR mais robusto para cartas com capa.
+- **Scan:** no iPhone, repetir a foto em que Sabotage e Sett, The Boss saíram ao contrário e confirmar que a **Foto** fica ao alto. Depois: corrigir uma caixa à mão na pré-visualização da Mesa; usar a imagem reconhecida para alinhar o recorte (cartas encontradas só pela metade); OCR mais robusto para cartas com capa.
 
 ## Configuração inicial
 
