@@ -1,5 +1,9 @@
 import type { PSM, Worker } from "tesseract.js";
 import { detectCardOrientation } from "@/lib/scan/card-orientation";
+import {
+  chooseOrientationByRulesText,
+  RULES_TEXT_REGION,
+} from "@/lib/scan/rules-orientation";
 import { COLLECTOR_NUMBER_REGIONS, NAME_BANNER_REGION } from "@/lib/scan/card-regions";
 import type { ScanOcrReading } from "@/lib/scan/card-match";
 import { parseCollectorNumber } from "@/lib/scan/collector-number";
@@ -18,6 +22,7 @@ import { mapRectForStillImage } from "@/lib/scan/preview-mapping";
 
 /** Altura alvo (px) de cada zona depois de ampliar, para o texto ficar ~30–60 px. */
 const NAME_REGION_TARGET_HEIGHT = 180;
+const RULES_REGION_TARGET_HEIGHT = 200;
 const NUMBER_REGION_TARGET_HEIGHT = 110;
 const MAX_UPSCALE = 5;
 /** Margem branca à volta do texto — o Tesseract lê pior junto às bordas. */
@@ -220,6 +225,85 @@ async function readNameBanner(worker: Worker, card: HTMLCanvasElement, psm: PSM)
     }
   }
   return texts;
+}
+
+async function rulesLetterCount(
+  worker: Worker,
+  card: HTMLCanvasElement,
+  psm: PSM,
+): Promise<number> {
+  let best = 0;
+  for (const channel of CHANNELS) {
+    const text = await recognizeLine(
+      worker,
+      prepareRegion(card, RULES_TEXT_REGION, RULES_REGION_TARGET_HEIGHT, channel),
+      { psm, whitelist: NAME_WHITELIST },
+    );
+    best = Math.max(best, countLetters(text));
+  }
+  return best;
+}
+
+function canvasToJpegFile(canvas: HTMLCanvasElement, fileName: string): Promise<File> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) {
+          reject(new Error("Falha ao exportar imagem."));
+          return;
+        }
+        resolve(new File([blob], fileName, { type: "image/jpeg", lastModified: Date.now() }));
+      },
+      "image/jpeg",
+      0.92,
+    );
+  });
+}
+
+/**
+ * Põe ao alto uma carta cuja caixa de texto não decide a orientação (foil,
+ * full-art). Lê o texto das regras a 0° e a 180° e fica com a orientação em
+ * que esse texto produz claramente mais letras. Cartas com caixa branca já
+ * vêm decididas pela extração e não voltam a passar pelo OCR.
+ */
+export async function orientCardFileByRulesText(file: File): Promise<File> {
+  try {
+    const [tesseract, worker, img] = await Promise.all([
+      import("tesseract.js"),
+      getOcrWorker(),
+      loadImage(file),
+    ]);
+    const card = toCardCanvas(img);
+    const sample = create2d(EMPTY_CHECK_WIDTH, Math.round((card.height / card.width) * EMPTY_CHECK_WIDTH));
+    sample.ctx.drawImage(card, 0, 0, sample.canvas.width, sample.canvas.height);
+    const visual = detectCardOrientation(
+      sample.ctx.getImageData(0, 0, sample.canvas.width, sample.canvas.height),
+    );
+    if (visual !== "unknown" || looksEmpty(card)) {
+      return file;
+    }
+
+    const flipped = rotate180(card);
+    const uprightLetters = await rulesLetterCount(worker, card, tesseract.PSM.SINGLE_BLOCK);
+    const flippedLetters = await rulesLetterCount(worker, flipped, tesseract.PSM.SINGLE_BLOCK);
+    const choice = chooseOrientationByRulesText(uprightLetters, flippedLetters);
+    if (choice !== "flipped") {
+      return file;
+    }
+    return canvasToJpegFile(flipped, file.name);
+  } catch {
+    // Sem OCR a carta segue com a orientação visual.
+    return file;
+  }
+}
+
+/** Aplica `orientCardFileByRulesText` a um lote, pela ordem das cartas. */
+export async function orientCardFilesByRulesText(files: File[]): Promise<File[]> {
+  const oriented: File[] = [];
+  for (const file of files) {
+    oriented.push(await orientCardFileByRulesText(file));
+  }
+  return oriented;
 }
 
 /**

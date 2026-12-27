@@ -37,5 +37,7 @@ export async function captureGuidesFromVideo(
     ctx.drawImage(video, outer.sx, outer.sy, outer.sw, outer.sh, 0, 0, outer.sw, outer.sh);
     return { canvas, guide: inner };
   });
-  return straightenGuideCrops(crops, baseName);
+  const cards = await straightenGuideCrops(crops, baseName);
+  const { orientCardFilesByRulesText } = await import("@/lib/scan/ocr-browser");
+  return orientCardFilesByRulesText(cards);
 }

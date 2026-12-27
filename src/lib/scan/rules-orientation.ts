@@ -1,0 +1,41 @@
+/**
+ * Orientação pelo texto das regras. Em foils e full-art a caixa de texto não é
+ * branca, por isso a heurística visual fica «unknown» e uma carta a 180° pode
+ * ser exportada ao contrário. O texto das regras, na metade de baixo, lê-se
+ * numa orientação e quase não produz letras na outra.
+ */
+
+/** Região das regras numa carta ao alto (fração da carta rectificada). */
+export const RULES_TEXT_REGION = {
+  x: 0.06,
+  y: 0.66,
+  width: 0.88,
+  height: 0.26,
+} as const;
+
+/** Mínimo de letras para confiar na leitura de uma orientação. */
+export const RULES_TEXT_MIN_LETTERS = 28;
+/** A orientação certa tem de ter pelo menos o dobro das letras, mais esta folga. */
+export const RULES_TEXT_LETTER_GAP = 8;
+
+export type RulesOrientationChoice = "upright" | "flipped" | "unknown";
+
+/**
+ * Escolhe a orientação em que o texto das regras se lê.
+ * `uprightLetters` é a leitura da imagem como está; `flippedLetters`, depois de 180°.
+ */
+export function chooseOrientationByRulesText(
+  uprightLetters: number,
+  flippedLetters: number,
+): RulesOrientationChoice {
+  const uprightWins =
+    uprightLetters >= RULES_TEXT_MIN_LETTERS &&
+    uprightLetters >= flippedLetters * 2 + RULES_TEXT_LETTER_GAP;
+  const flippedWins =
+    flippedLetters >= RULES_TEXT_MIN_LETTERS &&
+    flippedLetters >= uprightLetters * 2 + RULES_TEXT_LETTER_GAP;
+  if (uprightWins === flippedWins) {
+    return "unknown";
+  }
+  return uprightWins ? "upright" : "flipped";
+}
