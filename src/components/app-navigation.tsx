@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ChartNoAxesCombined,
   ChevronDown,
@@ -10,8 +11,10 @@ import {
   Users,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { signOutAction } from "@/app/actions/auth";
 import { Avatar } from "@/components/avatar";
+import { stopActiveCameraStreams } from "@/lib/stop-active-camera-streams";
 
 export const NAV_LINKS = [
   { href: "/collection", label: "Coleção", icon: Layers },
@@ -56,39 +59,82 @@ export function DesktopNav({ pathname }: { pathname: string }) {
   );
 }
 
-export function MobileTabBar({ pathname }: { pathname: string }) {
+function MobileTabLink({
+  href,
+  label,
+  icon: Icon,
+  pathname,
+}: (typeof NAV_LINKS)[number] & { pathname: string }) {
+  const router = useRouter();
+  const active = isNavActive(pathname, href);
+
   return (
+    <Link
+      href={href}
+      prefetch
+      className={`mobile-tab-link relative flex min-h-[3.75rem] flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-xs font-semibold transition-colors touch-manipulation ${
+        active ? "text-brand-dark-teal" : "text-muted"
+      }`}
+      aria-current={active ? "page" : undefined}
+      onPointerDown={(event) => {
+        if (event.pointerType === "mouse" && event.button !== 0) {
+          return;
+        }
+        if (active) {
+          return;
+        }
+        if (pathname.startsWith("/scan")) {
+          stopActiveCameraStreams();
+        }
+      }}
+      onClick={(event) => {
+        if (active) {
+          return;
+        }
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+          return;
+        }
+        event.preventDefault();
+        router.push(href);
+      }}
+    >
+      {active ? (
+        <span
+          className="pointer-events-none absolute inset-x-3 top-0 h-0.5 rounded-full bg-brand-teal"
+          aria-hidden
+        />
+      ) : null}
+      <Icon size={20} strokeWidth={active ? 2.5 : 1.75} aria-hidden />
+      {label}
+    </Link>
+  );
+}
+
+export function MobileTabBar({ pathname }: { pathname: string }) {
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const bar = (
     <nav
-      className="safe-area-bottom fixed inset-x-0 bottom-0 z-30 border-t border-border bg-header-bg/98 backdrop-blur md:hidden"
+      className="mobile-tab-bar safe-area-bottom fixed inset-x-0 bottom-0 z-50 border-t border-border bg-header-bg md:hidden"
       aria-label="Navegação principal"
     >
       <div className="app-container flex">
-        {NAV_LINKS.map((link) => {
-          const active = isNavActive(pathname, link.href);
-          const Icon = link.icon;
-          return (
-            <Link
-              key={link.href}
-              href={link.href}
-              className={`relative flex min-h-15 flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-xs font-semibold transition-colors ${
-                active ? "text-brand-dark-teal" : "text-muted"
-              }`}
-              aria-current={active ? "page" : undefined}
-            >
-              {active ? (
-                <span
-                  className="absolute inset-x-3 top-0 h-0.5 rounded-full bg-brand-teal"
-                  aria-hidden
-                />
-              ) : null}
-              <Icon size={20} strokeWidth={active ? 2.5 : 1.75} aria-hidden />
-              {link.label}
-            </Link>
-          );
-        })}
+        {NAV_LINKS.map((link) => (
+          <MobileTabLink key={link.href} {...link} pathname={pathname} />
+        ))}
       </div>
     </nav>
   );
+
+  if (!mounted) {
+    return bar;
+  }
+
+  return createPortal(bar, document.body);
 }
 
 export function AccountMenu({ email }: { email?: string | null }) {

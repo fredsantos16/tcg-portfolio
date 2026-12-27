@@ -38,7 +38,7 @@ export function ScanCameraFrame({
         playsInline
         muted
         autoPlay
-        className={`absolute inset-0 h-full w-full object-cover ${phase === "live" ? "opacity-100" : "opacity-0"}`}
+        className={`pointer-events-none absolute inset-0 z-0 h-full w-full object-cover ${phase === "live" ? "opacity-100" : "opacity-0"}`}
       />
       {phase === "live" ? (
         <div className="pointer-events-none absolute inset-0" aria-hidden>
@@ -58,7 +58,7 @@ export function ScanCameraFrame({
         </div>
       ) : null}
       {phase !== "live" ? (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-4 text-center text-sm text-brand-off-white">
+        <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 px-4 text-center text-sm text-brand-off-white">
           {phase === "starting" ? (
             <p>A abrir câmara…</p>
           ) : phase === "denied" ? (
@@ -68,7 +68,7 @@ export function ScanCameraFrame({
           )}
         </div>
       ) : null}
-      {children}
+      {children ? <div className="relative z-10">{children}</div> : null}
     </div>
   );
 }

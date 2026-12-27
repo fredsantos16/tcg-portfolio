@@ -20,7 +20,7 @@ export function AppShell({
   const pathname = usePathname();
 
   return (
-    <div className="flex min-h-dvh min-w-0 flex-col overflow-x-clip bg-background text-foreground">
+    <div className="flex min-h-dvh min-w-0 flex-col bg-background text-foreground">
       <a href="#main-content" className="skip-link">
         Saltar para o conteúdo
       </a>
@@ -42,7 +42,7 @@ export function AppShell({
       </header>
       <main
         id="main-content"
-        className="main-with-mobile-nav app-container flex-1 py-6 md:py-8"
+        className="main-with-mobile-nav app-container flex-1 overflow-x-clip py-6 md:py-8"
       >
         {children}
       </main>

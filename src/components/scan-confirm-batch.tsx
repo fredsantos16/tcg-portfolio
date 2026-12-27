@@ -234,7 +234,7 @@ export function ScanConfirmBatch(props: {
         ))}
       </ul>
 
-      <div className="scan-confirm-footer safe-area-bottom fixed inset-x-0 z-30 border-t border-border bg-brand-off-white/95 px-4 py-3 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] backdrop-blur-sm">
+      <div className="scan-confirm-footer safe-area-bottom fixed inset-x-0 z-40 border-t border-border bg-brand-off-white/95 px-4 py-3 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] backdrop-blur-sm">
         <button
           type="button"
           onClick={onConfirm}
