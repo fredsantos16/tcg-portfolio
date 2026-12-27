@@ -163,6 +163,20 @@ body {
   padding-bottom: env(safe-area-inset-bottom);
 }
 
+/*
+ * iOS Safari: vídeo com getUserMedia cria camada nativa acima de position:fixed
+ * e ancestor com overflow clip pode desalinar toques. Tab bar em portal + z alto.
+ */
+.mobile-tab-bar {
+  isolation: isolate;
+  transform: translateZ(0);
+  box-shadow: 0 -4px 24px color-mix(in srgb, var(--brand-dark-teal) 8%, transparent);
+}
+
+.mobile-tab-link {
+  -webkit-tap-highlight-color: transparent;
+}
+
 .safe-area-x {
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);

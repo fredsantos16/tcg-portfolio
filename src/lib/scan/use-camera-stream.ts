@@ -122,6 +122,19 @@ export function useCameraStream({ idealWidth, idealHeight, onError }: Options) {
     };
   }, [cancelPendingRequest, startStream, stopStream]);
 
+  useEffect(() => {
+    function onVisibilityChange() {
+      if (document.visibilityState === "hidden") {
+        cancelPendingRequest();
+        stopStream();
+      } else if (document.visibilityState === "visible") {
+        void startStream();
+      }
+    }
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, [cancelPendingRequest, startStream, stopStream]);
+
   const toggleFacing = useCallback(() => setFacingUser((v) => !v), []);
 
   /** O `<video>` tem frames e dimensões conhecidas. */
