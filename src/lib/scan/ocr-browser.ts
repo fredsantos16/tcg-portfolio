@@ -261,10 +261,11 @@ function canvasToJpegFile(canvas: HTMLCanvasElement, fileName: string): Promise<
 }
 
 /**
- * Põe ao alto uma carta cuja caixa de texto não decide a orientação (foil,
- * full-art). Lê o texto das regras a 0° e a 180° e fica com a orientação em
- * que esse texto produz claramente mais letras. Cartas com caixa branca já
- * vêm decididas pela extração e não voltam a passar pelo OCR.
+ * Confirma a orientação pelo texto das regras. A caixa de texto visual pode
+ * falhar: numa foil invertida, o brilho da arte em baixo parece uma caixa
+ * branca e a carta fica «upright». Lê as regras a 0° e a 180° e só roda
+ * quando um dos lados produz claramente mais letras. Se a leitura for fraca
+ * ou parecida, mantém a orientação que a extração já escolheu.
  */
 export async function orientCardFileByRulesText(file: File): Promise<File> {
   try {
@@ -274,12 +275,7 @@ export async function orientCardFileByRulesText(file: File): Promise<File> {
       loadImage(file),
     ]);
     const card = toCardCanvas(img);
-    const sample = create2d(EMPTY_CHECK_WIDTH, Math.round((card.height / card.width) * EMPTY_CHECK_WIDTH));
-    sample.ctx.drawImage(card, 0, 0, sample.canvas.width, sample.canvas.height);
-    const visual = detectCardOrientation(
-      sample.ctx.getImageData(0, 0, sample.canvas.width, sample.canvas.height),
-    );
-    if (visual !== "unknown" || looksEmpty(card)) {
+    if (looksEmpty(card)) {
       return file;
     }
 

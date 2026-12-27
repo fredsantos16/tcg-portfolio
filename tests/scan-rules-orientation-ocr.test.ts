@@ -173,7 +173,7 @@ describe("orientação de foils nas fotos reais", () => {
             assert.equal(
               detectCardOrientation(sample),
               "unknown",
-              `${file} ${card.name}: a caixa visual tem de ficar por decidir para o OCR das regras correr`,
+              `${file} ${card.name}: nestas fotos a caixa visual da foil fica por decidir`,
             );
             const jpeg = await sharp(Buffer.from(warped.data), {
               raw: { width: warped.width, height: warped.height, channels: 4 },
@@ -196,6 +196,96 @@ describe("orientação de foils nas fotos reais", () => {
           mat.delete();
         }
       }
+    } finally {
+      await worker.terminate();
+    }
+  });
+
+  it("nenhuma carta das fotos reais é dada ao contrário pelo texto das regras", async () => {
+    const worker = await createWorker("eng");
+    await worker.setParameters({
+      tessedit_pageseg_mode: PSM.SINGLE_BLOCK,
+      tessedit_char_whitelist:
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz',-.! ",
+    });
+    try {
+      for (const [file, photo] of Object.entries(groundTruth.photos)) {
+        const { data, info } = await sharp(path.join(FIXTURES, file))
+          .ensureAlpha()
+          .raw()
+          .toBuffer({ resolveWithObject: true });
+        const mat = new cv.Mat(info.height, info.width, cv.CV_8UC4) as Mat;
+        mat.data.set(data);
+        try {
+          for (const card of photo.cards) {
+            const width = 744;
+            const height = Math.round(width / CARD_ASPECT_RATIO);
+            const quad = card.corners.map(([x, y]) => ({ x, y })) as Quad;
+            const warped = warpCardImage(cv, mat, quad, width, height);
+            const jpeg = await sharp(Buffer.from(warped.data), {
+              raw: { width: warped.width, height: warped.height, channels: 4 },
+            })
+              .jpeg({ quality: 92 })
+              .toBuffer();
+            const asIs = await bestRulesLetters(jpeg, worker);
+            const turned = await bestRulesLetters(
+              await sharp(jpeg).rotate(180).jpeg({ quality: 92 }).toBuffer(),
+              worker,
+            );
+            const choice = chooseOrientationByRulesText(asIs, turned);
+            const wrong = card.orientation === "upright" ? "flipped" : "upright";
+            assert.notEqual(
+              choice,
+              wrong,
+              `${file} ${card.name} (${asIs} vs ${turned} letras)`,
+            );
+          }
+        } finally {
+          mat.delete();
+        }
+      }
+    } finally {
+      await worker.terminate();
+    }
+  });
+});
+
+describe("Sabotage invertida no reteste de 27/12", () => {
+  it("a caixa visual diz ao alto, mas o texto das regras manda rodar", async () => {
+    const file = path.join(FIXTURES, "sabotage-foto-flipped-2026-12-27.jpg");
+    const { data, info } = await sharp(file)
+      .resize(100, Math.round(100 / CARD_ASPECT_RATIO), { fit: "fill" })
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    assert.equal(
+      detectCardOrientation({
+        data: new Uint8ClampedArray(data),
+        width: info.width,
+        height: info.height,
+      }),
+      "upright",
+      "neste recorte a arte foil em baixo passa por caixa branca",
+    );
+
+    const worker = await createWorker("eng");
+    await worker.setParameters({
+      tessedit_pageseg_mode: PSM.SINGLE_BLOCK,
+      tessedit_char_whitelist:
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz',-.! ",
+    });
+    try {
+      const jpeg = await sharp(file).resize(744, 1039, { fit: "fill" }).jpeg({ quality: 92 }).toBuffer();
+      const asIs = await bestRulesLetters(jpeg, worker);
+      const turned = await bestRulesLetters(
+        await sharp(jpeg).rotate(180).jpeg({ quality: 92 }).toBuffer(),
+        worker,
+      );
+      assert.equal(
+        chooseOrientationByRulesText(asIs, turned),
+        "flipped",
+        `Sabotage invertida (${asIs} vs ${turned} letras)`,
+      );
     } finally {
       await worker.terminate();
     }
