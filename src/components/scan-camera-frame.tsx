@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode, RefObject } from "react";
+import type { CSSProperties, ReactNode, RefObject } from "react";
 import { type NormalizedRect, rectToPercentStyle } from "@/lib/scan/grid-layout";
 import type { CameraPhase } from "@/lib/scan/use-camera-stream";
 
@@ -30,15 +30,20 @@ export function ScanCameraFrame({
 }: Props) {
   return (
     <div
-      className={`relative w-full overflow-hidden rounded-2xl bg-brand-dark-teal ring-1 ring-brand-teal/20 ${className}`}
-      style={{ aspectRatio }}
+      className={`scan-camera-frame relative w-full overflow-hidden rounded-2xl bg-brand-dark-teal ring-1 ring-brand-teal/20 ${className}`}
+      style={
+        {
+          aspectRatio,
+          "--scan-camera-aspect": String(aspectRatio),
+        } as CSSProperties
+      }
     >
       <video
         ref={videoRef}
         playsInline
         muted
         autoPlay
-        className={`pointer-events-none absolute inset-0 z-0 h-full w-full object-cover ${phase === "live" ? "opacity-100" : "opacity-0"}`}
+        className={`scan-camera-video pointer-events-none absolute inset-0 z-0 h-full w-full object-cover ${phase === "live" ? "opacity-100" : "opacity-0"}`}
       />
       {phase === "live" ? (
         <div className="pointer-events-none absolute inset-0" aria-hidden>

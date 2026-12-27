@@ -25,6 +25,10 @@ Sistema de estilos por classes utilitárias. Permite layout **mobile-first** (te
 ### Lucide React e Recharts
 
 - **Lucide React** fornece os ícones da navegação, pesquisa e ações. Em `src/components/app-navigation.tsx`, cada destino associa um ícone ao seu texto. Os botões só com ícone têm um nome para leitores de ecrã.
+
+### Navegação (telemóvel e computador)
+
+No computador as quatro áreas estão no topo. No telemóvel há uma **barra inferior** com Coleção, Valor, Amigos e Scan (`src/components/app-navigation.tsx`). Cada tab é uma ligação normal para a página; o destaque (barra teal) segue o endereço da página, não o último toque. A barra é colocada directamente no `body` para o Safari do iPhone não a “prender” dentro do conteúdo. No Scan a câmara ao vivo fecha no momento em que tocas noutra tab, e a pré-visualização fica acima da barra, para o vídeo não tapar os botões.
 - **Recharts** desenha o gráfico de Valor a partir dos registos diários. `src/lib/collection-summary.ts` calcula os totais e prepara o histórico. Os zeros anteriores ao primeiro valor positivo não desenham uma linha falsa; com um único valor, a página indica que falta outro dia para comparar.
 
 ### Supabase — Autenticação
