@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import Link, { useLinkStatus } from "next/link";
+import { usePathname } from "next/navigation";
 import {
   ChartNoAxesCombined,
   ChevronDown,
@@ -10,7 +10,7 @@ import {
   ScanLine,
   Users,
 } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { signOutAction } from "@/app/actions/auth";
 import { Avatar } from "@/components/avatar";
@@ -23,11 +23,62 @@ export const NAV_LINKS = [
   { href: "/scan", label: "Scan", icon: ScanLine },
 ] as const;
 
+/** If client navigation never commits, fall back to a full document load. */
+const SOFT_NAV_FALLBACK_MS = 2500;
+
 function isNavActive(pathname: string, href: string): boolean {
   if (href === "/collection") {
     return pathname === "/collection" || pathname === "/";
   }
   return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function leaveScanIfNeeded(pathname: string, href: string) {
+  if (pathname.startsWith("/scan") && href !== "/scan") {
+    stopActiveCameraStreams();
+  }
+}
+
+function useSoftNavFallback(href: string, active: boolean) {
+  const timerRef = useRef<number | null>(null);
+
+  function clearFallback() {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  }
+
+  useEffect(() => {
+    if (active) {
+      clearFallback();
+    }
+  }, [active]);
+
+  useEffect(() => () => clearFallback(), []);
+
+  function armFallback() {
+    clearFallback();
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = null;
+      if (!isNavActive(window.location.pathname, href)) {
+        window.location.assign(href);
+      }
+    }, SOFT_NAV_FALLBACK_MS);
+  }
+
+  return { armFallback, clearFallback };
+}
+
+function NavLinkPending({
+  active,
+  children,
+}: {
+  active: boolean;
+  children: (pending: boolean) => React.ReactNode;
+}) {
+  const { pending } = useLinkStatus();
+  return children(!active && pending);
 }
 
 function NavLink({
@@ -37,14 +88,35 @@ function NavLink({
   pathname,
 }: (typeof NAV_LINKS)[number] & { pathname: string }) {
   const active = isNavActive(pathname, href);
+  const { armFallback } = useSoftNavFallback(href, active);
+
   return (
     <Link
       href={href}
       className={`nav-pill ${active ? "nav-pill-active" : ""}`}
       aria-current={active ? "page" : undefined}
+      onClick={(event) => {
+        if (active) {
+          event.preventDefault();
+          return;
+        }
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+          return;
+        }
+        leaveScanIfNeeded(pathname, href);
+        armFallback();
+      }}
     >
-      <Icon size={18} aria-hidden />
-      {label}
+      <NavLinkPending active={active}>
+        {(pending) => (
+          <>
+            <Icon size={18} aria-hidden />
+            <span className={pending ? "nav-pill-pending rounded-full px-1" : undefined}>
+              {label}
+            </span>
+          </>
+        )}
+      </NavLinkPending>
     </Link>
   );
 }
@@ -64,36 +136,17 @@ function MobileTabLink({
   label,
   icon: Icon,
   pathname,
-  pendingHref,
-  onPendingHref,
-}: (typeof NAV_LINKS)[number] & {
-  pathname: string;
-  pendingHref: string | null;
-  onPendingHref: (href: string | null) => void;
-}) {
+}: (typeof NAV_LINKS)[number] & { pathname: string }) {
   const active = isNavActive(pathname, href);
-  const pending = !active && pendingHref === href;
-
-  const prepareLeaveScan = useCallback(() => {
-    if (pathname.startsWith("/scan") && href !== "/scan") {
-      stopActiveCameraStreams();
-    }
-  }, [href, pathname]);
-
-  const markPending = useCallback(() => {
-    prepareLeaveScan();
-    onPendingHref(href);
-  }, [href, onPendingHref, prepareLeaveScan]);
+  const { armFallback } = useSoftNavFallback(href, active);
 
   return (
     <Link
       href={href}
-      prefetch
       className={`mobile-tab-link relative z-[1] flex min-h-[3.75rem] flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-xs font-semibold transition-colors touch-manipulation select-none ${
-        active ? "text-brand-dark-teal" : pending ? "text-muted mobile-tab-link-pending" : "text-muted"
+        active ? "text-brand-dark-teal" : "text-muted"
       }`}
       aria-current={active ? "page" : undefined}
-      aria-busy={pending || undefined}
       onPointerDown={(event) => {
         if (event.pointerType === "mouse" && event.button !== 0) {
           return;
@@ -102,14 +155,8 @@ function MobileTabLink({
           return;
         }
         // Stop the camera on press so iOS can release the native video layer
-        // before the click / route change. Do not setState or preventDefault
-        // here: a re-render between pointerdown and click can drop the tap.
-        prepareLeaveScan();
-      }}
-      onPointerCancel={() => {
-        if (pendingHref === href) {
-          onPendingHref(null);
-        }
+        // before the route change. Do not preventDefault here.
+        leaveScanIfNeeded(pathname, href);
       }}
       onClick={(event) => {
         if (active) {
@@ -119,56 +166,42 @@ function MobileTabLink({
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
           return;
         }
-        // Native <Link> owns navigation. Never cancel the click because the
-        // finger drifted: iOS still fires click after small thumb roll, and
-        // preventDefault here is what made tabs look dead.
-        markPending();
+        leaveScanIfNeeded(pathname, href);
+        armFallback();
       }}
     >
-      {active ? (
-        <span
-          className="pointer-events-none absolute inset-x-3 top-0 h-0.5 rounded-full bg-brand-teal"
-          aria-hidden
-        />
-      ) : null}
-      <Icon
-        size={20}
-        strokeWidth={active ? 2.5 : pending ? 2.25 : 1.75}
-        aria-hidden
-        className="pointer-events-none"
-      />
-      <span className="pointer-events-none">{label}</span>
+      <NavLinkPending active={active}>
+        {(pending) => (
+          <>
+            {active ? (
+              <span
+                className="pointer-events-none absolute inset-x-3 top-0 h-0.5 rounded-full bg-brand-teal"
+                aria-hidden
+              />
+            ) : null}
+            <Icon
+              size={20}
+              strokeWidth={active || pending ? 2.5 : 1.75}
+              aria-hidden
+              className="pointer-events-none"
+            />
+            <span className={`pointer-events-none ${pending ? "text-brand-dark-teal" : ""}`}>
+              {label}
+            </span>
+          </>
+        )}
+      </NavLinkPending>
     </Link>
   );
 }
 
 export function MobileTabBar() {
   const pathname = usePathname();
-  const router = useRouter();
   const [mounted, setMounted] = useState(false);
-  const [pendingHref, setPendingHref] = useState<string | null>(null);
 
   useLayoutEffect(() => {
     setMounted(true);
   }, []);
-
-  useEffect(() => {
-    if (!pendingHref) {
-      return;
-    }
-    if (isNavActive(pathname, pendingHref)) {
-      setPendingHref(null);
-      return;
-    }
-    const handle = window.setTimeout(() => setPendingHref(null), 5_000);
-    return () => window.clearTimeout(handle);
-  }, [pathname, pendingHref]);
-
-  useEffect(() => {
-    for (const { href } of NAV_LINKS) {
-      router.prefetch(href);
-    }
-  }, [router]);
 
   const bar = (
     <nav
@@ -177,13 +210,7 @@ export function MobileTabBar() {
     >
       <div className="app-container flex">
         {NAV_LINKS.map((link) => (
-          <MobileTabLink
-            key={link.href}
-            {...link}
-            pathname={pathname}
-            pendingHref={pendingHref}
-            onPendingHref={setPendingHref}
-          />
+          <MobileTabLink key={link.href} {...link} pathname={pathname} />
         ))}
       </div>
     </nav>
