@@ -61,8 +61,8 @@ Cores, tipografia e logótipos vêm do **manual de marca** em `docs/branding/`. 
 Na página **Scan**:
 
 - **Mesa:** o botão «Fotografar mesa» abre a **câmara nativa** do telemóvel (foto em resolução máxima, ~12 MP). Espalhas até 6 cartas, com 1–2 cm entre elas, e a app encontra-as sozinha. Resulta melhor numa superfície lisa de uma só cor, com luz uniforme e o telemóvel perto (a Mesa mostra estas dicas). Alternativa: câmara ao vivo com grelha 2×3.
-- **Câmara ao vivo:** `getUserMedia` com um contorno de carta; captura carta a carta (1–6 por lote), útil ao abrir boosters.
-- **Ficheiros:** galeria (2–6 imagens, uma carta por imagem).
+- **Câmara ao vivo:** `getUserMedia` com um contorno de carta; captura carta a carta (1–14 por lote, até ao tamanho de um booster), útil ao abrir boosters — não és obrigado a scannear todas as cartas.
+- **Ficheiros:** galeria (2–14 imagens, uma carta por imagem).
 
 **Deteção automática das cartas — OpenCV.js, gratuito, no telemóvel:** OpenCV é a biblioteca de referência de visão computacional; a versão JavaScript (`@techstark/opencv-js`, ~3,4 MB) só é descarregada na página de scan. Em `src/lib/scan/card-detection.ts`:
 
