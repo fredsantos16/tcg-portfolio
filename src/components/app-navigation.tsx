@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   ChartNoAxesCombined,
   ChevronDown,
@@ -75,11 +75,10 @@ function MobileTabLink({
   pendingHref: string | null;
   onPendingHref: (href: string | null) => void;
 }) {
-  const router = useRouter();
   const active = isNavActive(pathname, href);
-  const pending = pendingHref === href;
+  const pending = !active && pendingHref === href;
   const tapStartRef = useRef<TapStart | null>(null);
-  const navigatedFromPointerRef = useRef(false);
+  const cancelClickRef = useRef(false);
 
   const prepareLeaveScan = useCallback(() => {
     if (pathname.startsWith("/scan")) {
@@ -87,22 +86,18 @@ function MobileTabLink({
     }
   }, [pathname]);
 
-  const goToTab = useCallback(() => {
-    if (active || pendingHref) {
-      return;
-    }
+  const beginNavigation = useCallback(() => {
     prepareLeaveScan();
     onPendingHref(href);
-    router.push(href);
-  }, [active, href, onPendingHref, pendingHref, prepareLeaveScan, router]);
+  }, [href, onPendingHref, prepareLeaveScan]);
 
   return (
     <Link
       href={href}
       prefetch
       className={`mobile-tab-link relative z-[1] flex min-h-[3.75rem] flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-xs font-semibold transition-colors touch-manipulation select-none active:scale-[0.98] ${
-        active || pending ? "text-brand-dark-teal" : "text-muted"
-      } ${pending ? "mobile-tab-link-pending" : ""}`}
+        active ? "text-brand-dark-teal" : pending ? "text-muted mobile-tab-link-pending" : "text-muted"
+      }`}
       aria-current={active ? "page" : undefined}
       aria-busy={pending || undefined}
       onPointerDown={(event) => {
@@ -112,12 +107,12 @@ function MobileTabLink({
         if (active) {
           return;
         }
+        cancelClickRef.current = false;
         tapStartRef.current = {
           pointerId: event.pointerId,
           x: event.clientX,
           y: event.clientY,
         };
-        prepareLeaveScan();
       }}
       onPointerCancel={() => {
         tapStartRef.current = null;
@@ -134,11 +129,8 @@ function MobileTabLink({
         const dx = event.clientX - start.x;
         const dy = event.clientY - start.y;
         if (dx * dx + dy * dy > TAP_MOVE_THRESHOLD_PX * TAP_MOVE_THRESHOLD_PX) {
-          return;
+          cancelClickRef.current = true;
         }
-        event.preventDefault();
-        navigatedFromPointerRef.current = true;
-        goToTab();
       }}
       onClick={(event) => {
         if (active) {
@@ -148,16 +140,15 @@ function MobileTabLink({
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
           return;
         }
-        if (navigatedFromPointerRef.current) {
+        if (cancelClickRef.current) {
           event.preventDefault();
-          navigatedFromPointerRef.current = false;
+          cancelClickRef.current = false;
           return;
         }
-        event.preventDefault();
-        goToTab();
+        beginNavigation();
       }}
     >
-      {active || pending ? (
+      {active ? (
         <span
           className="pointer-events-none absolute inset-x-3 top-0 h-0.5 rounded-full bg-brand-teal"
           aria-hidden
@@ -165,7 +156,7 @@ function MobileTabLink({
       ) : null}
       <Icon
         size={20}
-        strokeWidth={active || pending ? 2.5 : 1.75}
+        strokeWidth={active ? 2.5 : pending ? 2.25 : 1.75}
         aria-hidden
         className="pointer-events-none"
       />
@@ -174,7 +165,8 @@ function MobileTabLink({
   );
 }
 
-export function MobileTabBar({ pathname }: { pathname: string }) {
+export function MobileTabBar() {
+  const pathname = usePathname();
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
   const [pendingHref, setPendingHref] = useState<string | null>(null);
@@ -184,16 +176,16 @@ export function MobileTabBar({ pathname }: { pathname: string }) {
   }, []);
 
   useEffect(() => {
-    setPendingHref(null);
-  }, [pathname]);
-
-  useEffect(() => {
     if (!pendingHref) {
+      return;
+    }
+    if (isNavActive(pathname, pendingHref)) {
+      setPendingHref(null);
       return;
     }
     const handle = window.setTimeout(() => setPendingHref(null), 5_000);
     return () => window.clearTimeout(handle);
-  }, [pendingHref]);
+  }, [pathname, pendingHref]);
 
   useEffect(() => {
     for (const { href } of NAV_LINKS) {

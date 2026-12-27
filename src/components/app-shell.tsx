@@ -47,7 +47,7 @@ export function AppShell({
         {children}
       </main>
       <SiteFooter />
-      <MobileTabBar pathname={pathname} />
+      <MobileTabBar />
     </div>
   );
 }
