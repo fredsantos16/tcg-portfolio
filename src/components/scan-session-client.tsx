@@ -12,6 +12,7 @@ import { ScanTableGridCamera } from "@/components/scan-table-grid-camera";
 import type { ScanRecognition, ScanSuggestion } from "@/lib/recognition";
 import type { ScanOcrReading } from "@/lib/scan/card-match";
 import { formatCollectorLabel } from "@/lib/scan/collector-number";
+import { MAX_LIVE_BATCH, MAX_MESA_BATCH } from "@/lib/scan/batch-limits";
 import { TABLE_GRID_SLOTS } from "@/lib/scan/grid-layout";
 import {
   canConfirmBatch,
@@ -62,7 +63,6 @@ function fromSuggestion(suggestion: ScanSuggestion): PickedPrinting {
 
 const MIN_FILES_GALLERY = 2;
 const MIN_FILES_CAMERA = 1;
-const MAX_FILES = 6;
 
 type ScanInputMode = "camera" | "gallery" | "table";
 /** Mesa: foto completa (câmara nativa/galeria, deteção automática) ou câmara ao vivo com grelha. */
@@ -129,7 +129,8 @@ export function ScanSessionClient({
   const searchSeq = useRef<Record<string, number>>({});
 
   const minFiles = inputMode === "gallery" ? MIN_FILES_GALLERY : MIN_FILES_CAMERA;
-  const maxFilesForMode = inputMode === "table" ? TABLE_GRID_SLOTS : MAX_FILES;
+  const maxFilesForMode =
+    inputMode === "table" ? MAX_MESA_BATCH : MAX_LIVE_BATCH;
   const fileCountValid =
     files.length >= minFiles && files.length <= maxFilesForMode;
 
@@ -224,7 +225,7 @@ export function ScanSessionClient({
     resetConfirmStep();
     setBatchUnit("card");
     setFiles((prev) => {
-      const cap = inputMode === "table" ? TABLE_GRID_SLOTS : MAX_FILES;
+      const cap = inputMode === "table" ? MAX_MESA_BATCH : MAX_LIVE_BATCH;
       const merged = [...prev, ...allowed].slice(0, cap);
       if (prev.length + allowed.length > cap) {
         setStatus(`Máximo de ${cap} imagens — as extras foram ignoradas.`, true);
@@ -299,8 +300,8 @@ export function ScanSessionClient({
     if (!fileCountValid) {
       setStatus(
         inputMode === "camera"
-          ? `Captura entre ${MIN_FILES_CAMERA} e ${MAX_FILES} cartas antes de analisar.`
-          : `Escolhe entre ${MIN_FILES_GALLERY} e ${MAX_FILES} fotos ou ficheiros de imagem.`,
+          ? `Captura entre ${MIN_FILES_CAMERA} e ${MAX_LIVE_BATCH} cartas antes de analisar.`
+          : `Escolhe entre ${MIN_FILES_GALLERY} e ${MAX_LIVE_BATCH} fotos ou ficheiros de imagem.`,
         true,
       );
       return;
@@ -568,7 +569,7 @@ export function ScanSessionClient({
           <h2 className="font-display text-brand-teal">
             {inputMode === "table"
               ? "1. Mesa (até 6 cartas)"
-              : `1. Imagens (${minFiles}–${MAX_FILES} cartas)`}
+              : `1. Imagens (${minFiles}–${MAX_LIVE_BATCH} cartas)`}
           </h2>
           <div
             className="flex gap-1 rounded-full bg-surface-elevated p-1 text-sm"
@@ -733,13 +734,13 @@ export function ScanSessionClient({
           <>
             <p className="text-sm text-muted">
               Ideal para abrir boosters: mantém a câmara aberta, captura cada
-              carta e analisa o lote quando quiseres (até {MAX_FILES} de cada
+              carta e analisa o lote quando quiseres (até {MAX_LIVE_BATCH} de cada
               vez).
             </p>
             <ScanLiveCamera
               disabled={loading || candidates.length > 0}
               capturesInBatch={files.length}
-              maxCaptures={MAX_FILES}
+              maxCaptures={MAX_LIVE_BATCH}
               onCapture={(file) => appendFiles([file])}
               onError={(text) => setStatus(text, true)}
             />
@@ -755,7 +756,7 @@ export function ScanSessionClient({
                 Escolher imagens ou tirar foto
               </span>
               <span className="text-xs">
-                JPEG ou PNG · {MIN_FILES_GALLERY}–{MAX_FILES} ficheiros
+                JPEG ou PNG · {MIN_FILES_GALLERY}–{MAX_LIVE_BATCH} ficheiros
               </span>
               <input
                 ref={fileInputRef}

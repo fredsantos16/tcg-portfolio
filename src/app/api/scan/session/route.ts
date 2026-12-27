@@ -12,6 +12,7 @@ import { requireProfileForApi } from "@/lib/require-profile-api";
 import { getScanFinishesByPrintingId } from "@/lib/printings/available-finishes";
 import { recognizeScanImage } from "@/lib/recognition";
 import { createClient } from "@/lib/supabase/server";
+import { MAX_LIVE_BATCH } from "@/lib/scan/batch-limits";
 
 const createSchema = z.object({
   images: z
@@ -29,7 +30,7 @@ const createSchema = z.object({
       }),
     )
     .min(1)
-    .max(12),
+    .max(MAX_LIVE_BATCH),
 });
 
 export async function POST(request: Request) {

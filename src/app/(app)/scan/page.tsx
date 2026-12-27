@@ -16,9 +16,9 @@ export default function ScanPage() {
       <p className="text-sm text-muted">
         Modo <strong className="font-medium">Mesa</strong>: uma foto com até 6
         cartas espalhadas — cada uma é encontrada e endireitada
-        automaticamente. Modo câmara: captura carta a carta (1–6). O texto é
-        lido gratuitamente no dispositivo; revê o lote antes de guardar na
-        coleção.
+        automaticamente. Modo câmara: captura carta a carta (1–14 por lote). O
+        texto é lido gratuitamente no dispositivo; revê o lote antes de guardar
+        na coleção.
       </p>
       <ScanSessionClient visionEnabled={visionEnabled} />
     </div>
