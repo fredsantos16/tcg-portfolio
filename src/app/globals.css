@@ -171,6 +171,8 @@ body {
   isolation: isolate;
   transform: translateZ(0);
   box-shadow: 0 -4px 24px color-mix(in srgb, var(--brand-dark-teal) 8%, transparent);
+  /* Keep the bar above the iOS home indicator / Safari chrome hit area. */
+  padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
 }
 
 .mobile-tab-link {
@@ -179,6 +181,17 @@ body {
 
 .mobile-tab-link-pending {
   opacity: 0.92;
+}
+
+.scan-camera-frame {
+  isolation: isolate;
+  transform: translateZ(0);
+}
+
+.scan-camera-video {
+  pointer-events: none;
+  /* Contain the native iOS video layer inside the preview box. */
+  transform: translateZ(0);
 }
 
 .safe-area-x {
@@ -216,6 +229,51 @@ body {
   /* Evita «esticar» o confirm com o main flex-1 e criar vazio antes do CTA. */
   .scan-session-confirming {
     margin-bottom: -0.5rem;
+  }
+
+  /*
+   * A pré-visualização 3/4 da câmara ao vivo cresce para lá do viewport e
+   * fica por baixo da tab bar. No iPhone a camada nativa do <video> come
+   * os toques mesmo com pointer-events: none. Limitar a altura mantém a
+   * câmara acima da barra; a largura acompanha a proporção.
+   */
+  .scan-page > header {
+    margin-bottom: 0.75rem;
+  }
+
+  /*
+   * Mantém a câmara e os botões de captura acima da tab bar. Se o vídeo
+   * passar por baixo da barra, o iPhone entrega os toques à camada nativa
+   * do <video> e as tabs ficam mortas.
+   */
+  .scan-live-stage {
+    max-height: calc(
+      100dvh - 19.5rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+    );
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  .scan-capture-actions {
+    position: sticky;
+    bottom: calc(4.5rem + env(safe-area-inset-bottom));
+    z-index: 35;
+    padding-top: 0.35rem;
+    padding-bottom: 0.35rem;
+    background: color-mix(in srgb, var(--background) 94%, transparent);
+  }
+
+  .scan-camera-frame.scan-camera-frame {
+    --scan-camera-max-height: calc(
+      100dvh - 25rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+    );
+    max-height: var(--scan-camera-max-height);
+    width: min(
+      100%,
+      24rem,
+      calc(var(--scan-camera-max-height) * var(--scan-camera-aspect, 0.75))
+    );
+    scroll-margin-bottom: calc(5.5rem + env(safe-area-inset-bottom));
   }
 }
 

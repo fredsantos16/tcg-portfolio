@@ -549,10 +549,10 @@ export function ScanSessionClient({
 
   return (
     <div
-      className={`min-w-0 space-y-6 ${confirming ? "scan-session-confirming" : ""}`}
+      className={`min-w-0 space-y-4 md:space-y-6 ${confirming ? "scan-session-confirming" : ""}`}
     >
       {!confirming ? (
-      <div className="rounded-xl border border-brand-teal/30 bg-brand-teal/5 px-4 py-3 text-sm text-foreground">
+      <div className="hidden rounded-xl border border-brand-teal/30 bg-brand-teal/5 px-4 py-3 text-sm text-foreground md:block">
         O passo de confirmar usa <strong>imagem do catálogo</strong> (quando
         disponível), <strong>número</strong> e <strong>texto</strong> (OCR no
         telemóvel). Cartas duvidosas mostram sugestões — o resto entra no lote
@@ -706,17 +706,19 @@ export function ScanSessionClient({
             </>
           ) : (
             <>
-              <p className="text-sm text-muted">
+              <p className="hidden text-sm text-muted md:block">
                 Coloca até 6 cartas nos contornos (2 filas × 3 colunas) e
                 fotografa de cima. Não precisam de encaixar na perfeição: cada
                 carta é endireitada automaticamente e as células vazias são
                 ignoradas.
               </p>
-              <ScanTableGridCamera
-                disabled={loading || candidates.length > 0}
-                onMesaCapture={(cells) => replaceMesaBatch(cells, "cell")}
-                onError={(text) => setStatus(text, true)}
-              />
+              <div className="scan-live-stage">
+                <ScanTableGridCamera
+                  disabled={loading || candidates.length > 0}
+                  onMesaCapture={(cells) => replaceMesaBatch(cells, "cell")}
+                  onError={(text) => setStatus(text, true)}
+                />
+              </div>
               <button
                 type="button"
                 className="link-brand text-sm"
@@ -732,18 +734,20 @@ export function ScanSessionClient({
           )
         ) : inputMode === "camera" ? (
           <>
-            <p className="text-sm text-muted">
+            <p className="hidden text-sm text-muted md:block">
               Ideal para abrir boosters: mantém a câmara aberta, captura cada
               carta e analisa o lote quando quiseres (até {MAX_LIVE_BATCH} de cada
               vez).
             </p>
-            <ScanLiveCamera
-              disabled={loading || candidates.length > 0}
-              capturesInBatch={files.length}
-              maxCaptures={MAX_LIVE_BATCH}
-              onCapture={(file) => appendFiles([file])}
-              onError={(text) => setStatus(text, true)}
-            />
+            <div className="scan-live-stage">
+              <ScanLiveCamera
+                disabled={loading || candidates.length > 0}
+                capturesInBatch={files.length}
+                maxCaptures={MAX_LIVE_BATCH}
+                onCapture={(file) => appendFiles([file])}
+                onError={(text) => setStatus(text, true)}
+              />
+            </div>
           </>
         ) : (
           <>

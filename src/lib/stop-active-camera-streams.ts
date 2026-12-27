@@ -10,6 +10,8 @@ export function stopActiveCameraStreams(): void {
         track.stop();
       }
     }
+    video.pause();
     video.srcObject = null;
+    video.removeAttribute("src");
   }
 }

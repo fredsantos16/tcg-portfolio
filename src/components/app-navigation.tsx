@@ -23,8 +23,6 @@ export const NAV_LINKS = [
   { href: "/scan", label: "Scan", icon: ScanLine },
 ] as const;
 
-const TAP_MOVE_THRESHOLD_PX = 12;
-
 function isNavActive(pathname: string, href: string): boolean {
   if (href === "/collection") {
     return pathname === "/collection" || pathname === "/";
@@ -61,8 +59,6 @@ export function DesktopNav({ pathname }: { pathname: string }) {
   );
 }
 
-type TapStart = { pointerId: number; x: number; y: number };
-
 function MobileTabLink({
   href,
   label,
@@ -77,16 +73,14 @@ function MobileTabLink({
 }) {
   const active = isNavActive(pathname, href);
   const pending = !active && pendingHref === href;
-  const tapStartRef = useRef<TapStart | null>(null);
-  const cancelClickRef = useRef(false);
 
   const prepareLeaveScan = useCallback(() => {
-    if (pathname.startsWith("/scan")) {
+    if (pathname.startsWith("/scan") && href !== "/scan") {
       stopActiveCameraStreams();
     }
-  }, [pathname]);
+  }, [href, pathname]);
 
-  const beginNavigation = useCallback(() => {
+  const markPending = useCallback(() => {
     prepareLeaveScan();
     onPendingHref(href);
   }, [href, onPendingHref, prepareLeaveScan]);
@@ -95,7 +89,7 @@ function MobileTabLink({
     <Link
       href={href}
       prefetch
-      className={`mobile-tab-link relative z-[1] flex min-h-[3.75rem] flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-xs font-semibold transition-colors touch-manipulation select-none active:scale-[0.98] ${
+      className={`mobile-tab-link relative z-[1] flex min-h-[3.75rem] flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-xs font-semibold transition-colors touch-manipulation select-none ${
         active ? "text-brand-dark-teal" : pending ? "text-muted mobile-tab-link-pending" : "text-muted"
       }`}
       aria-current={active ? "page" : undefined}
@@ -107,29 +101,14 @@ function MobileTabLink({
         if (active) {
           return;
         }
-        cancelClickRef.current = false;
-        tapStartRef.current = {
-          pointerId: event.pointerId,
-          x: event.clientX,
-          y: event.clientY,
-        };
+        // Stop the camera on press so iOS can release the native video layer
+        // before the click / route change. Do not setState or preventDefault
+        // here: a re-render between pointerdown and click can drop the tap.
+        prepareLeaveScan();
       }}
       onPointerCancel={() => {
-        tapStartRef.current = null;
-      }}
-      onPointerUp={(event) => {
-        const start = tapStartRef.current;
-        tapStartRef.current = null;
-        if (active || !start || start.pointerId !== event.pointerId) {
-          return;
-        }
-        if (event.pointerType === "mouse") {
-          return;
-        }
-        const dx = event.clientX - start.x;
-        const dy = event.clientY - start.y;
-        if (dx * dx + dy * dy > TAP_MOVE_THRESHOLD_PX * TAP_MOVE_THRESHOLD_PX) {
-          cancelClickRef.current = true;
+        if (pendingHref === href) {
+          onPendingHref(null);
         }
       }}
       onClick={(event) => {
@@ -140,12 +119,10 @@ function MobileTabLink({
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
           return;
         }
-        if (cancelClickRef.current) {
-          event.preventDefault();
-          cancelClickRef.current = false;
-          return;
-        }
-        beginNavigation();
+        // Native <Link> owns navigation. Never cancel the click because the
+        // finger drifted: iOS still fires click after small thumb roll, and
+        // preventDefault here is what made tabs look dead.
+        markPending();
       }}
     >
       {active ? (
@@ -195,7 +172,7 @@ export function MobileTabBar() {
 
   const bar = (
     <nav
-      className="mobile-tab-bar safe-area-bottom fixed inset-x-0 bottom-0 z-50 border-t border-border bg-header-bg md:hidden"
+      className="mobile-tab-bar safe-area-bottom fixed inset-x-0 bottom-0 z-[60] border-t border-border bg-header-bg md:hidden"
       aria-label="Navegação principal"
     >
       <div className="app-container flex">

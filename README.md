@@ -30,10 +30,11 @@ Branch principal: **`main`** (MVP fundacional). Branch de feature histórica: **
   - **Sync das assinaturas a funcionar na Vercel:** o 1.º sync diário (26/12) carregou o catálogo (1 758 cartas, 3 056 preços), mas o passo das assinaturas excedia os 60 s da Vercel. Causa: as funções corriam em Washington e a base de dados está na Irlanda, e cada carta era gravada à parte (150 idas e voltas pelo Atlântico por lote); além disso o limite de tempo não cancelava os downloads em curso. Agora: funções em **Dublin** (`vercel.json`, ao lado do Supabase — todas as páginas ficam mais rápidas), **uma só escrita por lote** (com 80 ms de latência: 19,4 s → 2,3 s por 150 cartas), **prazo rígido** de 40 s que cancela o que está em curso, e o workflow **repete** um lote falhado em vez de parar.
 - **Docs PT:** `docs/TECNOLOGIAS.md`, `docs/project-context.md`, `docs/DEPLOY_VERCEL.md` (deploy HTTPS).
 - **Marca SealedUp:** esquema UI **creme** (workspace) + faixas teal, Tondu/Sofia/Manrope; **`docs/branding/TOKENS.md`** e `src/app/globals.css`.
+- **Navegação:** no telemóvel a barra inferior (Coleção, Valor, Amigos, Scan) usa ligações nativas; o separador activo segue o URL. No Scan, a pré-visualização da câmara fica acima da barra e a câmara fecha ao sair, para os toques nas outras tabs funcionarem no iPhone.
 
 ## Próximas verificações da interface
 
-- Confirmar a partilha nativa e a barra inferior num iPhone físico.
+- Confirmar a partilha nativa e a barra inferior num iPhone físico (Coleção → Valor, Amigos, Scan, e regresso de Scan com a câmara ao vivo).
 - Comparar os totais de uma coleção real antes e depois da sincronização diária, incluindo cartas sem preço.
 - **Scan Fase 3 no iPhone:** depois de aplicar a migração e calcular as assinaturas (ver [Ativar o reconhecimento por imagem](#ativar-o-reconhecimento-por-imagem)), repetir as fotos da mesa e confirmar «Reconhecida pela imagem» e a lista «Qual destas é?».
 - **Limitações conhecidas:** numa mesa escura os cantos ficam em média a ~6 % do lado curto da carta (no pano branco ~2 %) — a comparação da arte tolera isto experimentando a janela ligeiramente deslocada; numa das fotos de teste a Stalwart Goatherd só é encontrada pela metade de baixo e aí a imagem não a reconhece (fica «Qual destas é?»). Versões com a mesma arte (p.ex. «(Metal)» e a normal, ou reimpressões numa promo) não se distinguem pela imagem: fica a preferida do catálogo e o aviso «Há N outras impressões».

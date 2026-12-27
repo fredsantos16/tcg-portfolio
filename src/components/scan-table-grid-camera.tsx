@@ -72,7 +72,7 @@ export function ScanTableGridCamera({
         ) : null}
       </ScanCameraFrame>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="scan-capture-actions flex flex-wrap items-center gap-2">
         <button
           type="button"
           disabled={disabled || phase !== "live" || capturing}
