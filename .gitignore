@@ -12,6 +12,8 @@
 
 # testing
 /coverage
+/eng.traineddata
+/*.traineddata
 
 # next.js
 /.next/
