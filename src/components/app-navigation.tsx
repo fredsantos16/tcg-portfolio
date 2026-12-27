@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ChartNoAxesCombined,
@@ -23,11 +23,62 @@ export const NAV_LINKS = [
   { href: "/scan", label: "Scan", icon: ScanLine },
 ] as const;
 
+/** If client navigation never commits, fall back to a full document load. */
+const SOFT_NAV_FALLBACK_MS = 2500;
+
 function isNavActive(pathname: string, href: string): boolean {
   if (href === "/collection") {
     return pathname === "/collection" || pathname === "/";
   }
   return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function leaveScanIfNeeded(pathname: string, href: string) {
+  if (pathname.startsWith("/scan") && href !== "/scan") {
+    stopActiveCameraStreams();
+  }
+}
+
+function useSoftNavFallback(href: string, active: boolean) {
+  const timerRef = useRef<number | null>(null);
+
+  function clearFallback() {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  }
+
+  useEffect(() => {
+    if (active) {
+      clearFallback();
+    }
+  }, [active]);
+
+  useEffect(() => () => clearFallback(), []);
+
+  function armFallback() {
+    clearFallback();
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = null;
+      if (!isNavActive(window.location.pathname, href)) {
+        window.location.assign(href);
+      }
+    }, SOFT_NAV_FALLBACK_MS);
+  }
+
+  return { armFallback, clearFallback };
+}
+
+function NavLinkPending({
+  active,
+  children,
+}: {
+  active: boolean;
+  children: (pending: boolean) => React.ReactNode;
+}) {
+  const { pending } = useLinkStatus();
+  return children(!active && pending);
 }
 
 function NavLink({
@@ -37,14 +88,35 @@ function NavLink({
   pathname,
 }: (typeof NAV_LINKS)[number] & { pathname: string }) {
   const active = isNavActive(pathname, href);
+  const { armFallback } = useSoftNavFallback(href, active);
+
   return (
     <Link
       href={href}
       className={`nav-pill ${active ? "nav-pill-active" : ""}`}
       aria-current={active ? "page" : undefined}
+      onClick={(event) => {
+        if (active) {
+          event.preventDefault();
+          return;
+        }
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+          return;
+        }
+        leaveScanIfNeeded(pathname, href);
+        armFallback();
+      }}
     >
-      <Icon size={18} aria-hidden />
-      {label}
+      <NavLinkPending active={active}>
+        {(pending) => (
+          <>
+            <Icon size={18} aria-hidden />
+            <span className={pending ? "nav-pill-pending rounded-full px-1" : undefined}>
+              {label}
+            </span>
+          </>
+        )}
+      </NavLinkPending>
     </Link>
   );
 }
@@ -59,12 +131,6 @@ export function DesktopNav({ pathname }: { pathname: string }) {
   );
 }
 
-function leaveScanIfNeeded(pathname: string, href: string) {
-  if (pathname.startsWith("/scan") && href !== "/scan") {
-    stopActiveCameraStreams();
-  }
-}
-
 function MobileTabLink({
   href,
   label,
@@ -72,12 +138,10 @@ function MobileTabLink({
   pathname,
 }: (typeof NAV_LINKS)[number] & { pathname: string }) {
   const active = isNavActive(pathname, href);
+  const { armFallback } = useSoftNavFallback(href, active);
 
   return (
-    // Document navigation: on iPhone the Next.js <Link> can mark the tab
-    // pending and leave the current page on screen when the RSC request for
-    // /collection or /portfolio does not finish. A real <a> loads the route.
-    <a
+    <Link
       href={href}
       className={`mobile-tab-link relative z-[1] flex min-h-[3.75rem] flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-xs font-semibold transition-colors touch-manipulation select-none ${
         active ? "text-brand-dark-teal" : "text-muted"
@@ -90,6 +154,8 @@ function MobileTabLink({
         if (active) {
           return;
         }
+        // Stop the camera on press so iOS can release the native video layer
+        // before the route change. Do not preventDefault here.
         leaveScanIfNeeded(pathname, href);
       }}
       onClick={(event) => {
@@ -101,22 +167,31 @@ function MobileTabLink({
           return;
         }
         leaveScanIfNeeded(pathname, href);
+        armFallback();
       }}
     >
-      {active ? (
-        <span
-          className="pointer-events-none absolute inset-x-3 top-0 h-0.5 rounded-full bg-brand-teal"
-          aria-hidden
-        />
-      ) : null}
-      <Icon
-        size={20}
-        strokeWidth={active ? 2.5 : 1.75}
-        aria-hidden
-        className="pointer-events-none"
-      />
-      <span className="pointer-events-none">{label}</span>
-    </a>
+      <NavLinkPending active={active}>
+        {(pending) => (
+          <>
+            {active ? (
+              <span
+                className="pointer-events-none absolute inset-x-3 top-0 h-0.5 rounded-full bg-brand-teal"
+                aria-hidden
+              />
+            ) : null}
+            <Icon
+              size={20}
+              strokeWidth={active || pending ? 2.5 : 1.75}
+              aria-hidden
+              className="pointer-events-none"
+            />
+            <span className={`pointer-events-none ${pending ? "text-brand-dark-teal" : ""}`}>
+              {label}
+            </span>
+          </>
+        )}
+      </NavLinkPending>
+    </Link>
   );
 }
 

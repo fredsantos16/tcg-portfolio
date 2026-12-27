@@ -18,25 +18,26 @@ export async function getLatestPricesForPrintings(
   }
 
   const db = getDb();
+  // Latest row per printing+finish. DISTINCT ON avoids shipping the full
+  // Cardmarket history to Coleção and Valor on every navigation.
   const rows = await db
-    .select({
+    .selectDistinctOn([priceSnapshots.printingId, priceSnapshots.finish], {
       printingId: priceSnapshots.printingId,
       finish: priceSnapshots.finish,
       eurLow: priceSnapshots.eurLow,
       eurTrend: priceSnapshots.eurTrend,
-      snapshotDate: priceSnapshots.snapshotDate,
     })
     .from(priceSnapshots)
     .where(inArray(priceSnapshots.printingId, printingIds))
-    .orderBy(desc(priceSnapshots.snapshotDate));
+    .orderBy(
+      priceSnapshots.printingId,
+      priceSnapshots.finish,
+      desc(priceSnapshots.snapshotDate),
+    );
 
   const map: LatestPriceMap = new Map();
   for (const row of rows) {
-    const key = `${row.printingId}:${row.finish}`;
-    if (map.has(key)) {
-      continue;
-    }
-    map.set(key, {
+    map.set(`${row.printingId}:${row.finish}`, {
       eurLow: row.eurLow ? Number(row.eurLow) : null,
       eurTrend: row.eurTrend ? Number(row.eurTrend) : null,
     });
