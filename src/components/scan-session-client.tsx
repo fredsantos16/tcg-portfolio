@@ -250,6 +250,7 @@ export function ScanSessionClient({
     try {
       const { extractCardsFromPhoto } = await import("@/lib/scan/card-extraction");
       const extracted = await extractCardsFromPhoto(photo);
+      setStatus("A confirmar a orientação das cartas…");
       const { orientCardFilesByRulesText } = await import("@/lib/scan/ocr-browser");
       const cards = await orientCardFilesByRulesText(extracted.cards);
       const overview = extracted.overview;
@@ -317,6 +318,7 @@ export function ScanSessionClient({
         for (const file of files) {
           straightened.push(await straightenSingleCardPhoto(file));
         }
+        setStatus("A confirmar a orientação das cartas…");
         batch = await orientCardFilesByRulesText(straightened);
       }
       const { readCardFromFile } = await import("@/lib/scan/ocr-browser");

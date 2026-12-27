@@ -1,8 +1,9 @@
 /**
- * Orientação pelo texto das regras. Em foils e full-art a caixa de texto não é
- * branca, por isso a heurística visual fica «unknown» e uma carta a 180° pode
- * ser exportada ao contrário. O texto das regras, na metade de baixo, lê-se
- * numa orientação e quase não produz letras na outra.
+ * Orientação pelo texto das regras. A heurística da caixa branca pode ficar
+ * indecisa, ou enganar-se: numa foil invertida o brilho da arte em baixo
+ * parece uma caixa de texto e a carta é dada como ao alto. O texto das
+ * regras, na metade de baixo, lê-se numa orientação e quase não produz
+ * letras na outra.
  */
 
 /** Região das regras numa carta ao alto (fração da carta rectificada). */
