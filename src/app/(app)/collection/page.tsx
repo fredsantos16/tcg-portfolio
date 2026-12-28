@@ -5,6 +5,10 @@ import { DatabaseUnavailableMessage } from "@/components/database-unavailable-me
 import { PageTimeoutMessage } from "@/components/page-timeout-message";
 import { getDb } from "@/db";
 import { collectionEntries, printings } from "@/db/schema";
+import {
+  ensureCollectionCostBasis,
+  getHoldingEvents,
+} from "@/lib/collection-cost-basis";
 import { runDbSafe } from "@/lib/db-errors";
 import { getLatestPricesForPrintings, pickPrice } from "@/lib/pricing";
 import { getScanFinishesByPrintingId } from "@/lib/printings/available-finishes";
@@ -53,6 +57,19 @@ async function renderCollectionPage(searchParams: Props["searchParams"]) {
   }
   const profile = profileGate.profile;
 
+  const basisResult = await runDbSafe("collection.costBasis", async () => {
+    // As cópias que já existiam recebem o trend deste momento, como no Valor.
+    await ensureCollectionCostBasis(profile.id);
+  });
+  if (!basisResult.ok) {
+    return (
+      <DatabaseUnavailableMessage
+        hint={basisResult.failure.userHint}
+        fromCallback={dbQuery === "unavailable"}
+      />
+    );
+  }
+
   const holdingsResult = await runDbSafe("collection.holdings", async () => {
     const db = getDb();
     return db
@@ -85,7 +102,8 @@ async function renderCollectionPage(searchParams: Props["searchParams"]) {
     const db = getDb();
     const prices = await getLatestPricesForPrintings(printingIds);
     const finishes = await getScanFinishesByPrintingId(db, printingIds);
-    return { prices, finishes };
+    const holdingEvents = await getHoldingEvents(profile.id);
+    return { prices, finishes, holdingEvents };
   });
   if (!extrasResult.ok) {
     return (
@@ -95,7 +113,7 @@ async function renderCollectionPage(searchParams: Props["searchParams"]) {
       />
     );
   }
-  const { prices, finishes } = extrasResult.value;
+  const { prices, finishes, holdingEvents } = extrasResult.value;
 
   const rows: CollectionRow[] = holdings.map((row) => {
     const price = pickPrice(prices, row.printingId, row.finish);
@@ -106,5 +124,5 @@ async function renderCollectionPage(searchParams: Props["searchParams"]) {
     };
   });
 
-  return <CollectionManager initialRows={rows} />;
+  return <CollectionManager initialRows={rows} initialHoldingEvents={holdingEvents} />;
 }

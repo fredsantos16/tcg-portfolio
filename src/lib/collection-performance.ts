@@ -24,6 +24,14 @@ export type OpenLot = {
   quantity: number;
   entryTrend: number | null;
   openedOn: string;
+  /** `baseline` = cópia que já estava na coleção quando o desempenho começou. */
+  kind: "baseline" | "add";
+};
+
+/** Desempenho por carta, para o cartão da Coleção. */
+export type TileUnitPerformance = {
+  gainEur: number;
+  ratio: number;
 };
 
 export type PerformanceSummary = {
@@ -94,6 +102,7 @@ export function replayOpenLots(
       quantity: event.quantity,
       entryTrend: event.eurTrend,
       openedOn: event.occurredOn,
+      kind: event.kind === "baseline" ? "baseline" : "add",
     });
   }
 
@@ -130,6 +139,48 @@ export function summarizePerformance(
     marketEur,
     gainEur,
     ratio: basisEur > 0 ? gainEur / basisEur : null,
+  };
+}
+
+/**
+ * Desempenho por carta de uma impressão.
+ *
+ * Só entram cópias com preço de entrada real (`add`). As cópias de baseline
+ * ficam de fora: o cartão não mostra um 0 % inventado. Se a carta mistura
+ * baseline e cópias posteriores, a média usa só as posteriores.
+ * Normal e foil usam o trend de cada acabamento. O valor em euros é a média
+ * do ganho ou da perda dessas cópias; a percentagem é a mesma do total.
+ */
+export function tileUnitPerformance(
+  lots: readonly OpenLot[],
+  printingId: string,
+  currentTrend: (printingId: string, finish: CardFinishOption) => number | null,
+): TileUnitPerformance | null {
+  let pricedCopies = 0;
+  let basis = 0;
+  let market = 0;
+
+  for (const lot of lots) {
+    if (lot.printingId !== printingId || lot.kind !== "add" || lot.quantity <= 0) {
+      continue;
+    }
+    const current = currentTrend(lot.printingId, lot.finish);
+    if (lot.entryTrend == null || current == null) {
+      continue;
+    }
+    pricedCopies += lot.quantity;
+    basis += lot.entryTrend * lot.quantity;
+    market += current * lot.quantity;
+  }
+
+  if (pricedCopies === 0 || basis <= 0) {
+    return null;
+  }
+
+  const gainEur = roundEur((market - basis) / pricedCopies);
+  return {
+    gainEur,
+    ratio: (market - basis) / basis,
   };
 }
 
