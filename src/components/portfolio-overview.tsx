@@ -18,9 +18,11 @@ import { formatChartDatePt, formatEurPt } from "@/lib/format";
 export function PortfolioOverview({
   totals,
   points,
+  showHeader = true,
 }: {
   totals: ReturnType<typeof summarizeCollection>;
   points: PortfolioPoint[];
+  showHeader?: boolean;
 }) {
   const { cardCount, pricedCount, lowCount, totalEurLow, totalEurTrend } = totals;
   const { history, change } = portfolioHistory(points);
@@ -29,10 +31,12 @@ export function PortfolioOverview({
 
   return (
     <div className="min-w-0 space-y-6">
-      <PageHeader
-        title="Valor da coleção"
-        subtitle="Estimativa em euros com base nos preços de tendência da Cardmarket. Não é atualizada em tempo real."
-      />
+      {showHeader ? (
+        <PageHeader
+          title="Valor da coleção"
+          subtitle="Estimativa em euros com base nos preços de tendência da Cardmarket. Não é atualizada em tempo real."
+        />
+      ) : null}
       <section className="summary-teal-band flex flex-wrap items-center justify-between gap-5">
         <div className="min-w-0">
           <h2 className="summary-label font-display">Total estimado</h2>

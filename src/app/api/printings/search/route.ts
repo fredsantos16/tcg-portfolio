@@ -22,6 +22,8 @@ export async function GET(request: Request) {
       setName: printings.setName,
       imgUrl: printings.imgUrl,
       riftboundId: printings.riftboundId,
+      game: printings.game,
+      catalogFinishes: printings.catalogFinishes,
     })
     .from(printings)
     .where(sql`${printings.searchText} ILIKE ${`%${q}%`}`)

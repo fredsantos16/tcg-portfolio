@@ -4,7 +4,7 @@ Este documento descreve **com que ferramentas** a app é feita e **para quê**, 
 
 ## O que é a aplicação?
 
-É um **site que se comporta como app no telemóvel** (PWA): guardas a tua coleção de cartas Riftbound, vês quanto vale em euros, partilhas com amigos do grupo e podes fotografar várias cartas de uma vez para as adicionar.
+É um **site que se comporta como app no telemóvel** (PWA): guardas a tua coleção de cartas Riftbound, vês quanto vale em euros, partilhas com amigos do grupo e podes fotografar várias cartas de uma vez para as adicionar. Na **Coleção** podes filtrar por TCG (Todos ou Riftbound); o valor estimado dessa página segue o filtro. As cópias iguais juntam-se num cartão (2 normal + 1 foil = 3). Tocas na carta para veres as versões, o preço e um gráfico pequeno. O **Valor** tem outro filtro, só para o desempenho desse ecrã.
 
 ## Peças principais
 
@@ -25,7 +25,7 @@ Sistema de estilos por classes utilitárias. Permite layout **mobile-first** (te
 ### Lucide React e Recharts
 
 - **Lucide React** fornece os ícones da navegação, pesquisa e ações. Em `src/components/app-navigation.tsx`, cada destino associa um ícone ao seu texto. Os botões só com ícone têm um nome para leitores de ecrã.
-- **Recharts** desenha o gráfico de Valor a partir dos registos diários. `src/lib/collection-summary.ts` calcula os totais e prepara o histórico. Os zeros anteriores ao primeiro valor positivo não desenham uma linha falsa; com um único valor, a página indica que falta outro dia para comparar.
+- **Recharts** desenha o gráfico de Valor a partir dos registos diários e o gráfico pequeno no detalhe da carta, a partir de `price_snapshots`. `src/lib/collection-summary.ts` calcula os totais e prepara o histórico. `src/lib/collection-groups.ts` junta as cópias da mesma impressão e ordena pelo valor. Os zeros anteriores ao primeiro valor positivo não desenham uma linha falsa; com um único valor, a página indica que falta outro dia para comparar. O filtro de TCG da Coleção vive só nessa página; o do Valor vive só no Valor.
 
 ### Navegação (telemóvel e computador)
 
@@ -117,7 +117,7 @@ Para testar estas regras sem câmara nem base de dados: `npm test` (`tests/scan-
 2. `.env.local` — segredos e URLs (nunca vão para o Git).
 3. `npm run dev` — site local em `http://localhost:3000`.
 4. `npm run sync:catalog` — actualiza cartas e preços (ou `POST /api/sync` em produção); `npm run sync:fingerprints` — calcula as assinaturas da arte em falta.
-5. `npm test` — usa o executor de testes do Node.js com `tsx` para verificar os cálculos com exemplos conhecidos, sem tocar em contas ou cartas reais.
+5. `npm test` — usa o executor de testes do Node.js com `tsx` para verificar os cálculos, o agrupamento de cópias e o histórico com exemplos conhecidos, sem tocar em contas ou cartas reais.
 
 ### Vercel (hosting)
 
