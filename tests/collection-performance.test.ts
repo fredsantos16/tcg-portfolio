@@ -5,9 +5,11 @@ import {
   performanceHistory,
   replayOpenLots,
   summarizePerformance,
+  tileUnitPerformance,
   valueHistoryFromLots,
   type HoldingEvent,
 } from "../src/lib/collection-performance";
+import { formatTilePerformancePt } from "../src/lib/format";
 
 function event(
   partial: Partial<HoldingEvent> & Pick<HoldingEvent, "id" | "kind" | "quantity" | "occurredOn">,
@@ -98,4 +100,87 @@ test("cópias sem preço de entrada ficam de fora do desempenho", () => {
   assert.equal(summary.pricedCopies, 1);
   assert.equal(summary.gainEur, 1);
   assert.equal(filterEventsByGame(events, "riftbound").length, 2);
+});
+
+test("o cartão mostra o ganho médio por carta e a mesma percentagem", () => {
+  const events = [
+    event({ id: "a", kind: "add", quantity: 1, eurTrend: 5, occurredOn: "2026-12-01" }),
+    event({ id: "b", kind: "add", quantity: 1, eurTrend: 4, occurredOn: "2026-12-02" }),
+    event({ id: "c", kind: "add", quantity: 1, eurTrend: 6, occurredOn: "2026-12-03" }),
+  ];
+  const performance = tileUnitPerformance(replayOpenLots(events), "repulse", () => 6);
+  assert.ok(performance);
+  assert.equal(performance.gainEur, 1);
+  assert.equal(performance.ratio, 0.2);
+  assert.equal(formatTilePerformancePt(0.42, 0.08), "+0,42€ (+8%)");
+  assert.equal(formatTilePerformancePt(-0.42, -0.08), "-0,42€ (-8%)");
+});
+
+test("cópias só de baseline deixam o desempenho do cartão em branco", () => {
+  const events = [
+    event({ id: "a", kind: "baseline", quantity: 2, eurTrend: 5, occurredOn: "2026-12-01" }),
+  ];
+  assert.equal(tileUnitPerformance(replayOpenLots(events), "repulse", () => 7), null);
+});
+
+test("mistura de baseline e cópia posterior usa só o preço de entrada real", () => {
+  const events = [
+    event({ id: "a", kind: "baseline", quantity: 1, eurTrend: 5, occurredOn: "2026-12-01" }),
+    event({ id: "b", kind: "add", quantity: 1, eurTrend: 8, occurredOn: "2026-12-03" }),
+  ];
+  const performance = tileUnitPerformance(replayOpenLots(events), "repulse", () => 10);
+  assert.ok(performance);
+  assert.equal(performance.gainEur, 2);
+  assert.equal(performance.ratio, 0.25);
+});
+
+test("o cartão trata normal e foil em separado e respeita o FIFO", () => {
+  const events = [
+    event({
+      id: "a",
+      kind: "add",
+      quantity: 1,
+      finish: "normal",
+      eurTrend: 4,
+      occurredOn: "2026-12-01",
+    }),
+    event({
+      id: "b",
+      kind: "add",
+      quantity: 1,
+      finish: "foil",
+      eurTrend: 6,
+      occurredOn: "2026-12-01",
+    }),
+    event({
+      id: "c",
+      kind: "add",
+      quantity: 1,
+      finish: "normal",
+      eurTrend: 5,
+      occurredOn: "2026-12-02",
+    }),
+    event({
+      id: "d",
+      kind: "remove",
+      quantity: 1,
+      finish: "normal",
+      eurTrend: null,
+      occurredOn: "2026-12-03",
+    }),
+  ];
+  const lots = replayOpenLots(events);
+  assert.deepEqual(
+    lots.map((lot) => [lot.finish, lot.kind, lot.entryTrend]),
+    [
+      ["foil", "add", 6],
+      ["normal", "add", 5],
+    ],
+  );
+  const performance = tileUnitPerformance(lots, "repulse", (_id, finish) =>
+    finish === "foil" ? 7 : 6,
+  );
+  assert.ok(performance);
+  assert.equal(performance.gainEur, 1);
+  assert.equal(performance.ratio, 2 / 11);
 });

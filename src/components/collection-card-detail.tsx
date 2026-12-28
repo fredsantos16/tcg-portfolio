@@ -3,7 +3,12 @@
 import Image from "next/image";
 import { useEffect, useId, useRef, useState } from "react";
 import { CardPriceChart } from "@/components/card-price-chart";
-import type { CollectionGroup } from "@/lib/collection-groups";
+import { CollectionTilePerformance } from "@/components/collection-tile-performance";
+import type { TileUnitPerformance } from "@/lib/collection-performance";
+import {
+  displayUnitEurTrend,
+  type CollectionGroup,
+} from "@/lib/collection-groups";
 import { formatEurPt } from "@/lib/format";
 import type { FinishPriceHistory } from "@/lib/price-history-math";
 import type { CardFinishOption } from "@/lib/printings/available-finishes";
@@ -15,9 +20,11 @@ const FINISH_LABELS: Record<CardFinishOption, string> = {
 
 export function CollectionCardDetail({
   group,
+  performance,
   onClose,
 }: {
   group: CollectionGroup | null;
+  performance: TileUnitPerformance | null;
   onClose: () => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -115,10 +122,16 @@ export function CollectionCardDetail({
               </h2>
               <p className="mt-1 text-sm text-muted">{group.setCode}</p>
               <p className="mt-2 text-sm font-medium text-brand-teal">
-                {group.pricedQuantity
-                  ? formatEurPt(group.totalEurTrend)
+                {displayUnitEurTrend(group) != null
+                  ? formatEurPt(displayUnitEurTrend(group)!)
                   : "Sem preço"}
               </p>
+              <CollectionTilePerformance performance={performance} />
+              {group.pricedQuantity ? (
+                <p className="mt-1 text-xs text-muted">
+                  Total {formatEurPt(group.totalEurTrend)}
+                </p>
+              ) : null}
             </div>
           </div>
 

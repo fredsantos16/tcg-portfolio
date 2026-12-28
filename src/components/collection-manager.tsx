@@ -6,6 +6,7 @@ import { LayoutGrid, List, Plus, ScanLine, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CardStack } from "@/components/card-stack";
 import { CollectionCardDetail } from "@/components/collection-card-detail";
+import { CollectionTilePerformance } from "@/components/collection-tile-performance";
 import { FinishPickerDialog } from "@/components/finish-picker-dialog";
 import { PageHeader } from "@/components/page-header";
 import { TcgFilter } from "@/components/tcg-filter";
@@ -21,6 +22,13 @@ import {
   type CollectionGroup,
   type CollectionHolding,
 } from "@/lib/collection-groups";
+import {
+  filterEventsByGame,
+  replayOpenLots,
+  tileUnitPerformance,
+  type HoldingEvent,
+  type TileUnitPerformance,
+} from "@/lib/collection-performance";
 import { countUniqueCards, summarizeCollection } from "@/lib/collection-summary";
 import { formatEurPt } from "@/lib/format";
 import type { GameFilter, GameSlug } from "@/lib/games";
@@ -51,8 +59,15 @@ type SearchFinishPrompt = {
   finishes: CardFinishOption[];
 };
 
-export function CollectionManager({ initialRows }: { initialRows: CollectionRow[] }) {
+export function CollectionManager({
+  initialRows,
+  initialHoldingEvents,
+}: {
+  initialRows: CollectionRow[];
+  initialHoldingEvents: HoldingEvent[];
+}) {
   const [rows, setRows] = useState(initialRows);
+  const [holdingEvents, setHoldingEvents] = useState(initialHoldingEvents);
   const [saving, setSaving] = useState(false);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<PrintingSearchHit[]>([]);
@@ -82,6 +97,25 @@ export function CollectionManager({ initialRows }: { initialRows: CollectionRow[
   const filterEmpty = !isEmpty && groups.length === 0;
   const totals = useMemo(() => summarizeCollection(filteredRows), [filteredRows]);
   const uniqueCards = useMemo(() => countUniqueCards(filteredRows), [filteredRows]);
+  const openLots = useMemo(
+    () => replayOpenLots(filterEventsByGame(holdingEvents, gameFilter)),
+    [holdingEvents, gameFilter],
+  );
+  const performanceByPrinting = useMemo(() => {
+    const prices = new Map(
+      filteredRows.map((row) => [`${row.printingId}:${row.finish}`, row.eurTrend]),
+    );
+    const currentTrend = (printingId: string, finish: CollectionHolding["finish"]) =>
+      prices.get(`${printingId}:${finish}`) ?? prices.get(`${printingId}:normal`) ?? null;
+    const next = new Map<string, TileUnitPerformance | null>();
+    for (const group of groups) {
+      next.set(group.printingId, tileUnitPerformance(openLots, group.printingId, currentTrend));
+    }
+    return next;
+  }, [filteredRows, groups, openLots]);
+  const detailPerformance = detailGroup
+    ? (performanceByPrinting.get(detailGroup.printingId) ?? null)
+    : null;
 
   const visibleResults = useMemo(() => {
     if (gameFilter === "all") {
@@ -137,8 +171,14 @@ export function CollectionManager({ initialRows }: { initialRows: CollectionRow[
         setNetworkError("Não foi possível atualizar a coleção. Tenta outra vez.");
         return;
       }
-      const data = (await res.json()) as { eurTrend: number | null };
+      const data = (await res.json()) as {
+        eurTrend: number | null;
+        holdingEvents?: HoldingEvent[];
+      };
       eurTrend = data.eurTrend;
+      if (Array.isArray(data.holdingEvents)) {
+        setHoldingEvents(data.holdingEvents);
+      }
     } catch {
       setNetworkError("Sem ligação. A quantidade anterior foi mantida — tenta outra vez.");
       return;
@@ -431,6 +471,9 @@ export function CollectionManager({ initialRows }: { initialRows: CollectionRow[
                         {formatEurPt(displayUnitEurTrend(group)!)}
                       </p>
                     ) : null}
+                    <CollectionTilePerformance
+                      performance={performanceByPrinting.get(group.printingId) ?? null}
+                    />
                   </div>
                 </button>
                 <div className="flex items-center justify-center gap-2">
@@ -484,10 +527,15 @@ export function CollectionManager({ initialRows }: { initialRows: CollectionRow[
                     <p className="truncate font-medium">{group.name}</p>
                     <p className="text-xs text-muted">
                       {group.setCode} · {finishSummary(group)}
-                      {displayUnitEurTrend(group) != null
-                        ? ` · ${formatEurPt(displayUnitEurTrend(group)!)}`
-                        : ""}
                     </p>
+                    {displayUnitEurTrend(group) != null ? (
+                      <p className="text-xs font-medium text-brand-teal">
+                        {formatEurPt(displayUnitEurTrend(group)!)}
+                      </p>
+                    ) : null}
+                    <CollectionTilePerformance
+                      performance={performanceByPrinting.get(group.printingId) ?? null}
+                    />
                   </div>
                 </button>
                 <div className="flex items-center gap-2">
@@ -519,7 +567,11 @@ export function CollectionManager({ initialRows }: { initialRows: CollectionRow[
         )}
       </section>
 
-      <CollectionCardDetail group={detailGroup} onClose={() => setDetailId(null)} />
+      <CollectionCardDetail
+        group={detailGroup}
+        performance={detailPerformance}
+        onClose={() => setDetailId(null)}
+      />
 
       <FinishPickerDialog
         open={finishPrompt != null}

@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { collectionEntries } from "@/db/schema";
-import { setCollectionQuantity } from "@/lib/collection-cost-basis";
+import { getHoldingEvents, setCollectionQuantity } from "@/lib/collection-cost-basis";
 import { upsertTodayPortfolioSnapshot } from "@/lib/portfolio";
 import { pickPrice } from "@/lib/pricing";
 import { requireProfileForApi } from "@/lib/require-profile-api";
@@ -82,5 +82,6 @@ export async function PATCH(request: Request) {
 
   const { totals, prices } = await upsertTodayPortfolioSnapshot(profile.id);
   const { eurTrend } = pickPrice(prices, printingId, finish);
-  return NextResponse.json({ ok: true, totals, eurTrend });
+  const holdingEvents = await getHoldingEvents(profile.id);
+  return NextResponse.json({ ok: true, totals, eurTrend, holdingEvents });
 }
