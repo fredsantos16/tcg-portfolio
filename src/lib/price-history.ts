@@ -1,7 +1,10 @@
 import { and, asc, gte, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
 import { priceSnapshots } from "@/db/schema";
-import type { CardFinishOption } from "@/lib/printings/available-finishes";
+import {
+  getScanFinishesByPrintingId,
+  type CardFinishOption,
+} from "@/lib/printings/available-finishes";
 import type {
   FinishPriceHistory,
   HoldingPricePoint,
@@ -55,9 +58,18 @@ export async function getPriceHistoryForPrinting(
     byFinish.set(row.finish, points);
   }
 
-  return (["normal", "foil"] as const)
+  const series = (["normal", "foil"] as const)
     .filter((finish) => byFinish.has(finish))
     .map((finish) => ({ finish, points: byFinish.get(finish)! }));
+
+  // A Cardmarket pode trazer preço «normal» em cartas só-foil. O gráfico
+  // segue os acabamentos reais do catálogo, como o scan.
+  const finishes = await getScanFinishesByPrintingId(db, [printingId]);
+  const allowed = new Set(finishes[printingId] ?? []);
+  if (allowed.size === 0) {
+    return series;
+  }
+  return series.filter((entry) => allowed.has(entry.finish));
 }
 
 export async function getPriceHistoryForPrintings(

@@ -57,7 +57,13 @@ export function CollectionCardDetail({
       })
       .then((data) => {
         if (!cancelled) {
-          setSeries(Array.isArray(data.series) ? data.series : []);
+          const incoming = Array.isArray(data.series) ? data.series : [];
+          const allowed = new Set(group.availableFinishes);
+          setSeries(
+            allowed.size > 0
+              ? incoming.filter((entry) => allowed.has(entry.finish))
+              : incoming,
+          );
         }
       })
       .catch(() => {
