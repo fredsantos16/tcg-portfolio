@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import { eq } from "drizzle-orm";
 import { CollectionManager, type CollectionRow } from "@/components/collection-manager";
 import { DatabaseUnavailableMessage } from "@/components/database-unavailable-message";
+import { PageTimeoutMessage } from "@/components/page-timeout-message";
 import { getDb } from "@/db";
 import { collectionEntries, printings } from "@/db/schema";
 import { runDbSafe } from "@/lib/db-errors";
 import { getLatestPricesForPrintings, pickPrice } from "@/lib/pricing";
+import { PAGE_DATA_DEADLINE_MS, isPageDeadlineError, withDeadline } from "@/lib/page-deadline";
 import { requireProfileForPage } from "@/lib/require-profile-page";
 import { createClient } from "@/lib/supabase/server";
 
@@ -18,6 +20,21 @@ type Props = {
 };
 
 export default async function CollectionPage({ searchParams }: Props) {
+  try {
+    return await withDeadline(
+      renderCollectionPage(searchParams),
+      PAGE_DATA_DEADLINE_MS,
+      "collection",
+    );
+  } catch (error) {
+    if (isPageDeadlineError(error)) {
+      return <PageTimeoutMessage />;
+    }
+    throw error;
+  }
+}
+
+async function renderCollectionPage(searchParams: Props["searchParams"]) {
   const { db: dbQuery } = await searchParams;
   const supabase = await createClient();
   const {

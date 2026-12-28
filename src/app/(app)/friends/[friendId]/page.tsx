@@ -3,7 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { isUuid } from "@/lib/uuid";
 import { PageHeader } from "@/components/page-header";
+import { PageTimeoutMessage } from "@/components/page-timeout-message";
 import { getFriendCollection } from "@/lib/friends";
+import { PAGE_DATA_DEADLINE_MS, isPageDeadlineError, withDeadline } from "@/lib/page-deadline";
 import { formatEurPt } from "@/lib/format";
 import { requireProfileForPage } from "@/lib/require-profile-page";
 import { createClient } from "@/lib/supabase/server";
@@ -11,6 +13,21 @@ import { createClient } from "@/lib/supabase/server";
 type Params = { params: Promise<{ friendId: string }> };
 
 export default async function FriendCollectionPage({ params }: Params) {
+  try {
+    return await withDeadline(
+      renderFriendCollectionPage(params),
+      PAGE_DATA_DEADLINE_MS,
+      "friend-collection",
+    );
+  } catch (error) {
+    if (isPageDeadlineError(error)) {
+      return <PageTimeoutMessage />;
+    }
+    throw error;
+  }
+}
+
+async function renderFriendCollectionPage(params: Params["params"]) {
   const { friendId } = await params;
   if (!isUuid(friendId)) {
     notFound();

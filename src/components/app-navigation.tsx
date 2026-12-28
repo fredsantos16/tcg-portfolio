@@ -14,6 +14,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { signOutAction } from "@/app/actions/auth";
 import { Avatar } from "@/components/avatar";
+import { isNavActive } from "@/lib/navigation-recovery";
 import { stopActiveCameraStreams } from "@/lib/stop-active-camera-streams";
 
 export const NAV_LINKS = [
@@ -23,51 +24,10 @@ export const NAV_LINKS = [
   { href: "/scan", label: "Scan", icon: ScanLine },
 ] as const;
 
-/** If client navigation never commits, fall back to a full document load. */
-const SOFT_NAV_FALLBACK_MS = 2500;
-
-function isNavActive(pathname: string, href: string): boolean {
-  if (href === "/collection") {
-    return pathname === "/collection" || pathname === "/";
-  }
-  return pathname === href || pathname.startsWith(`${href}/`);
-}
-
 function leaveScanIfNeeded(pathname: string, href: string) {
   if (pathname.startsWith("/scan") && href !== "/scan") {
     stopActiveCameraStreams();
   }
-}
-
-function useSoftNavFallback(href: string, active: boolean) {
-  const timerRef = useRef<number | null>(null);
-
-  function clearFallback() {
-    if (timerRef.current !== null) {
-      window.clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-  }
-
-  useEffect(() => {
-    if (active) {
-      clearFallback();
-    }
-  }, [active]);
-
-  useEffect(() => () => clearFallback(), []);
-
-  function armFallback() {
-    clearFallback();
-    timerRef.current = window.setTimeout(() => {
-      timerRef.current = null;
-      if (!isNavActive(window.location.pathname, href)) {
-        window.location.assign(href);
-      }
-    }, SOFT_NAV_FALLBACK_MS);
-  }
-
-  return { armFallback, clearFallback };
 }
 
 function NavLinkPending({
@@ -88,7 +48,6 @@ function NavLink({
   pathname,
 }: (typeof NAV_LINKS)[number] & { pathname: string }) {
   const active = isNavActive(pathname, href);
-  const { armFallback } = useSoftNavFallback(href, active);
 
   return (
     <Link
@@ -104,7 +63,6 @@ function NavLink({
           return;
         }
         leaveScanIfNeeded(pathname, href);
-        armFallback();
       }}
     >
       <NavLinkPending active={active}>
@@ -138,7 +96,6 @@ function MobileTabLink({
   pathname,
 }: (typeof NAV_LINKS)[number] & { pathname: string }) {
   const active = isNavActive(pathname, href);
-  const { armFallback } = useSoftNavFallback(href, active);
 
   return (
     <Link
@@ -167,7 +124,6 @@ function MobileTabLink({
           return;
         }
         leaveScanIfNeeded(pathname, href);
-        armFallback();
       }}
     >
       <NavLinkPending active={active}>
