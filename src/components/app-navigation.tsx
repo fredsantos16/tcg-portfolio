@@ -1,6 +1,6 @@
 "use client";
 
-import Link, { useLinkStatus } from "next/link";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ChartNoAxesCombined,
@@ -14,7 +14,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { signOutAction } from "@/app/actions/auth";
 import { Avatar } from "@/components/avatar";
-import { isNavActive } from "@/lib/navigation-recovery";
+import { isNavActive } from "@/lib/nav-active";
 import { stopActiveCameraStreams } from "@/lib/stop-active-camera-streams";
 
 export const NAV_LINKS = [
@@ -30,17 +30,6 @@ function leaveScanIfNeeded(pathname: string, href: string) {
   }
 }
 
-function NavLinkPending({
-  active,
-  children,
-}: {
-  active: boolean;
-  children: (pending: boolean) => React.ReactNode;
-}) {
-  const { pending } = useLinkStatus();
-  return children(!active && pending);
-}
-
 function NavLink({
   href,
   label,
@@ -54,27 +43,10 @@ function NavLink({
       href={href}
       className={`nav-pill ${active ? "nav-pill-active" : ""}`}
       aria-current={active ? "page" : undefined}
-      onClick={(event) => {
-        if (active) {
-          event.preventDefault();
-          return;
-        }
-        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-          return;
-        }
-        leaveScanIfNeeded(pathname, href);
-      }}
+      onClick={() => leaveScanIfNeeded(pathname, href)}
     >
-      <NavLinkPending active={active}>
-        {(pending) => (
-          <>
-            <Icon size={18} aria-hidden />
-            <span className={pending ? "nav-pill-pending rounded-full px-1" : undefined}>
-              {label}
-            </span>
-          </>
-        )}
-      </NavLinkPending>
+      <Icon size={18} aria-hidden />
+      <span>{label}</span>
     </Link>
   );
 }
@@ -108,45 +80,25 @@ function MobileTabLink({
         if (event.pointerType === "mouse" && event.button !== 0) {
           return;
         }
-        if (active) {
-          return;
-        }
         // Stop the camera on press so iOS can release the native video layer
         // before the route change. Do not preventDefault here.
         leaveScanIfNeeded(pathname, href);
       }}
-      onClick={(event) => {
-        if (active) {
-          event.preventDefault();
-          return;
-        }
-        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-          return;
-        }
-        leaveScanIfNeeded(pathname, href);
-      }}
+      onClick={() => leaveScanIfNeeded(pathname, href)}
     >
-      <NavLinkPending active={active}>
-        {(pending) => (
-          <>
-            {active ? (
-              <span
-                className="pointer-events-none absolute inset-x-3 top-0 h-0.5 rounded-full bg-brand-teal"
-                aria-hidden
-              />
-            ) : null}
-            <Icon
-              size={20}
-              strokeWidth={active || pending ? 2.5 : 1.75}
-              aria-hidden
-              className="pointer-events-none"
-            />
-            <span className={`pointer-events-none ${pending ? "text-brand-dark-teal" : ""}`}>
-              {label}
-            </span>
-          </>
-        )}
-      </NavLinkPending>
+      {active ? (
+        <span
+          className="pointer-events-none absolute inset-x-3 top-0 h-0.5 rounded-full bg-brand-teal"
+          aria-hidden
+        />
+      ) : null}
+      <Icon
+        size={20}
+        strokeWidth={active ? 2.5 : 1.75}
+        aria-hidden
+        className="pointer-events-none"
+      />
+      <span className="pointer-events-none">{label}</span>
     </Link>
   );
 }
