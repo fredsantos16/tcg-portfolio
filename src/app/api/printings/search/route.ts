@@ -22,6 +22,7 @@ export async function GET(request: Request) {
       setName: printings.setName,
       imgUrl: printings.imgUrl,
       riftboundId: printings.riftboundId,
+      collectorNumber: printings.collectorNumber,
       game: printings.game,
       catalogFinishes: printings.catalogFinishes,
     })

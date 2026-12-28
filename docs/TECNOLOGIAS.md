@@ -4,7 +4,7 @@ Este documento descreve **com que ferramentas** a app é feita e **para quê**, 
 
 ## O que é a aplicação?
 
-É um **site que se comporta como app no telemóvel** (PWA): guardas a tua coleção de cartas Riftbound, vês quanto vale em euros, partilhas com amigos do grupo e podes fotografar várias cartas de uma vez para as adicionar. Na **Coleção** podes filtrar por TCG (Todos ou Riftbound); o valor estimado dessa página segue o filtro. As cópias iguais juntam-se num cartão (2 normal + 1 foil = 3). O preço no cartão é o de uma carta, da versão mais cara que tens. Por baixo aparece o desempenho por carta, por exemplo `+0,42€ (+8%)`. As cartas que já tinhas quando isto começou ficam sem essa linha até adicionares uma cópia nova. Tocas na carta para veres as versões, o mesmo preço e desempenho, e um gráfico pequeno só com os acabamentos que o catálogo diz que existem. O **Valor** tem outro filtro, só para esse ecrã. Mostra o valor de hoje, a variação desse valor e o desempenho: o trend de hoje comparado com o trend do dia em que cada cópia entrou. O gráfico alterna entre **Valor** e **Desempenho**.
+É um **site que se comporta como app no telemóvel** (PWA): guardas a tua coleção de cartas Riftbound, vês quanto vale em euros, partilhas com amigos do grupo e podes fotografar várias cartas de uma vez para as adicionar. Na **Coleção** podes filtrar por TCG (Todos ou Riftbound); o valor estimado dessa página segue o filtro. Na pesquisa, cada sugestão mostra a imagem, o nome e o set com o número de coleção (`OGN 196/298`), lidos do catálogo local (`set_code`, `collector_number` e `riftbound_id`). Sem número, a linha de baixo continua a ser o set como antes. As cópias iguais juntam-se num cartão (2 normal + 1 foil = 3). O preço no cartão é o de uma carta, da versão mais cara que tens. Por baixo aparece o desempenho por carta, por exemplo `+0,42€ (+8%)`. As cartas que já tinhas quando isto começou ficam sem essa linha até adicionares uma cópia nova. Tocas na carta para veres as versões, o mesmo preço e desempenho, e um gráfico pequeno só com os acabamentos que o catálogo diz que existem. O **Valor** tem outro filtro, só para esse ecrã. Mostra o valor de hoje, a variação desse valor e o desempenho: o trend de hoje comparado com o trend do dia em que cada cópia entrou. O gráfico alterna entre **Valor** e **Desempenho**.
 
 ## Peças principais
 
@@ -50,7 +50,7 @@ A ligação usa `DATABASE_URL` (string de conexão do Supabase).
 
 ### RiftHunt (API externa)
 
-Importamos listas de cartas e preços EUR Cardmarket em bulk. A app guarda **cópia local** para pesquisa rápida e gráficos, e actualiza com sync diário.
+Importamos listas de cartas e preços EUR Cardmarket em bulk. A app guarda **cópia local** para pesquisa rápida e gráficos, e actualiza com sync diário. A pesquisa da Coleção (`/api/printings/search`) devolve esses campos já gravados; `src/lib/printings/search-collector-label.ts` monta a etiqueta `OGN 196/298` sem pedir dados novos à RiftHunt.
 
 ### PWA (manifest)
 
@@ -117,7 +117,7 @@ Para testar estas regras sem câmara nem base de dados: `npm test` (`tests/scan-
 2. `.env.local` — segredos e URLs (nunca vão para o Git).
 3. `npm run dev` — site local em `http://localhost:3000`.
 4. `npm run sync:catalog` — actualiza cartas e preços (ou `POST /api/sync` em produção); `npm run sync:fingerprints` — calcula as assinaturas da arte em falta.
-5. `npm test` — usa o executor de testes do Node.js com `tsx` para verificar os cálculos, o agrupamento de cópias, o desempenho por cópia, o desempenho por carta no cartão da Coleção e o histórico com exemplos conhecidos, sem tocar em contas ou cartas reais.
+5. `npm test` — usa o executor de testes do Node.js com `tsx` para verificar os cálculos, o agrupamento de cópias, o desempenho por cópia, o desempenho por carta no cartão da Coleção, a etiqueta de set e número nas sugestões da pesquisa e o histórico com exemplos conhecidos, sem tocar em contas ou cartas reais.
 
 ### Vercel (hosting)
 

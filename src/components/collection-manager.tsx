@@ -36,6 +36,7 @@ import {
   defaultFinishFor,
   type CardFinishOption,
 } from "@/lib/printings/available-finishes";
+import { searchSuggestionDetail } from "@/lib/printings/search-collector-label";
 import {
   fetchPrintingFinishes,
   fetchPrintingSearch,
@@ -385,7 +386,7 @@ export function CollectionManager({
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{card.name}</span>
                     <span className="text-xs text-muted">
-                      {card.setCode} · {card.setName}
+                      {searchSuggestionDetail(card)}
                     </span>
                   </span>
                   <Plus size={20} className="shrink-0 text-brand-teal" aria-hidden />

@@ -8,6 +8,8 @@ export type PrintingSearchHit = {
   setCode: string;
   setName: string;
   imgUrl: string | null;
+  riftboundId: string | null;
+  collectorNumber: number | null;
   game: GameSlug;
   catalogFinishes: CardFinishOption[] | null;
 };
@@ -28,7 +30,15 @@ export async function fetchPrintingSearch(
       return [];
     }
     const data = (await res.json()) as { results?: PrintingSearchHit[] };
-    return Array.isArray(data.results) ? data.results : [];
+    if (!Array.isArray(data.results)) {
+      return [];
+    }
+    return data.results.map((hit) => ({
+      ...hit,
+      riftboundId: hit.riftboundId ?? null,
+      collectorNumber:
+        typeof hit.collectorNumber === "number" ? hit.collectorNumber : null,
+    }));
   } catch {
     return [];
   }
