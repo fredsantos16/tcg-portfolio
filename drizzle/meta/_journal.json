@@ -29,6 +29,13 @@
       "when": 1798326000000,
       "tag": "0003_printings_catalog_finishes",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798466400000,
+      "tag": "0004_collection_holding_events",
+      "breakpoints": true
     }
   ]
 }

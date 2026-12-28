@@ -14,15 +14,19 @@ import { formatChartDatePt, formatEurPt } from "@/lib/format";
 
 export function PortfolioChart({
   points,
+  seriesLabel = "Valor estimado",
+  description = "Gráfico do valor estimado da coleção em euros ao longo do tempo.",
 }: {
   points: PortfolioPoint[];
+  seriesLabel?: string;
+  description?: string;
 }) {
   const axisStyle = { fill: "var(--chart-axis)", fontSize: 12 };
 
   return (
     <div className="h-64 w-full min-w-0 sm:h-72">
       <p className="sr-only" id="portfolio-chart-desc">
-        Gráfico do valor estimado da coleção em euros ao longo do tempo.
+        {description}
       </p>
       <ResponsiveContainer width="100%" height="100%">
         <LineChart
@@ -53,10 +57,7 @@ export function PortfolioChart({
           />
           <Tooltip
             labelFormatter={(label) => `Data: ${formatChartDatePt(String(label))}`}
-            formatter={(value) => [
-              formatEurPt(Number(value ?? 0)),
-              "Valor estimado",
-            ]}
+            formatter={(value) => [formatEurPt(Number(value ?? 0)), seriesLabel]}
             contentStyle={{
               background: "var(--chart-tooltip-bg)",
               border: "1px solid var(--chart-tooltip-border)",
@@ -68,7 +69,7 @@ export function PortfolioChart({
           <Line
             type="monotone"
             dataKey="totalEurTrend"
-            name="Valor estimado"
+            name={seriesLabel}
             stroke="var(--chart-line)"
             strokeWidth={3}
             dot={points.length <= 14 ? { r: 4, fill: "var(--surface)", strokeWidth: 2 } : false}
