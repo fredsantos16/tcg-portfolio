@@ -366,10 +366,6 @@ body {
     @apply bg-brand-aquamarine/50 font-semibold text-brand-dark-teal ring-1 ring-brand-teal/25;
   }
 
-  .nav-pill-pending {
-    @apply bg-nav-hover font-semibold text-brand-dark-teal;
-  }
-
   .finish-pill-active {
     @apply bg-brand-dark-teal font-semibold text-brand-off-white hover:bg-brand-teal hover:text-brand-off-white;
   }

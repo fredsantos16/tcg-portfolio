@@ -8,8 +8,8 @@ import {
   DesktopNav,
   MobileTabBar,
 } from "@/components/app-navigation";
-import { NavigationRecovery } from "@/components/navigation-recovery";
 import { SiteFooter } from "@/components/site-footer";
+import { stopActiveCameraStreams } from "@/lib/stop-active-camera-streams";
 
 export function AppShell({
   children,
@@ -27,7 +27,15 @@ export function AppShell({
       </a>
       <header className="safe-area-top sticky top-0 z-20 border-b border-brand-teal/15 bg-header-bg/95 backdrop-blur">
         <div className="app-container flex items-center justify-between gap-3 py-3">
-          <Link href="/collection" className="shrink-0">
+          <Link
+            href="/collection"
+            className="shrink-0"
+            onClick={() => {
+              if (pathname.startsWith("/scan")) {
+                stopActiveCameraStreams();
+              }
+            }}
+          >
             <BrandLogo
               variant="full"
               color="dark"
@@ -48,7 +56,6 @@ export function AppShell({
         {children}
       </main>
       <SiteFooter />
-      <NavigationRecovery />
       <MobileTabBar />
     </div>
   );

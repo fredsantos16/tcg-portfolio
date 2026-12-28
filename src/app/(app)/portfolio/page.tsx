@@ -39,10 +39,10 @@ async function renderPortfolioPage() {
   const profile = profileGate.profile;
 
   const valuationResult = await runDbSafe("portfolio.valuation", async () => {
-    const [{ totals }, history] = await Promise.all([
-      getPortfolioValuation(profile.id),
-      getPortfolioHistory(profile.id),
-    ]);
+    // One connection on Vercel. Run these in order so Valor does not queue
+    // behind itself while Amigos and Coleção wait for the same pool.
+    const { totals } = await getPortfolioValuation(profile.id);
+    const history = await getPortfolioHistory(profile.id);
     return { totals, history };
   });
   if (!valuationResult.ok) {

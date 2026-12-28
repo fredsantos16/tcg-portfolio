@@ -1,4 +1,4 @@
-/** Server pages must finish or fail; a hung query otherwise leaves `loading.tsx` on screen. */
+/** Server pages must finish or fail with a retry, instead of hanging the request. */
 export const PAGE_DATA_DEADLINE_MS = 8000;
 
 export class PageDeadlineError extends Error {

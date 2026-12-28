@@ -38,6 +38,10 @@ export function postgresOptionsForServerless(connectionString: string) {
     max: onVercel ? 1 : 10,
     idle_timeout: 20,
     connect_timeout: 15,
+    // Seconds. A query that cannot get the single Vercel connection, or that
+    // the server never finishes, must fail so the page can show a retry.
+    queue_timeout: 8,
+    query_timeout: 8,
     ...(shouldRequireSsl(connectionString) ? { ssl: "require" as const } : {}),
   };
 }
