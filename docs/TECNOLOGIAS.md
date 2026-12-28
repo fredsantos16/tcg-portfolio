@@ -4,7 +4,7 @@ Este documento descreve **com que ferramentas** a app é feita e **para quê**, 
 
 ## O que é a aplicação?
 
-É um **site que se comporta como app no telemóvel** (PWA): guardas a tua coleção de cartas Riftbound, vês quanto vale em euros, partilhas com amigos do grupo e podes fotografar várias cartas de uma vez para as adicionar. Na **Coleção** podes filtrar por TCG (Todos ou Riftbound); o valor estimado dessa página segue o filtro. As cópias iguais juntam-se num cartão (2 normal + 1 foil = 3). Tocas na carta para veres as versões, o preço e um gráfico pequeno. O **Valor** tem outro filtro, só para o desempenho desse ecrã.
+É um **site que se comporta como app no telemóvel** (PWA): guardas a tua coleção de cartas Riftbound, vês quanto vale em euros, partilhas com amigos do grupo e podes fotografar várias cartas de uma vez para as adicionar. Na **Coleção** podes filtrar por TCG (Todos ou Riftbound); o valor estimado dessa página segue o filtro. As cópias iguais juntam-se num cartão (2 normal + 1 foil = 3). O preço no cartão é o de uma carta, da versão mais cara que tens. Tocas na carta para veres as versões, o preço e um gráfico pequeno só com os acabamentos que o catálogo diz que existem. O **Valor** tem outro filtro, só para o desempenho desse ecrã.
 
 ## Peças principais
 
@@ -25,7 +25,7 @@ Sistema de estilos por classes utilitárias. Permite layout **mobile-first** (te
 ### Lucide React e Recharts
 
 - **Lucide React** fornece os ícones da navegação, pesquisa e ações. Em `src/components/app-navigation.tsx`, cada destino associa um ícone ao seu texto. Os botões só com ícone têm um nome para leitores de ecrã.
-- **Recharts** desenha o gráfico de Valor a partir dos registos diários e o gráfico pequeno no detalhe da carta, a partir de `price_snapshots`. `src/lib/collection-summary.ts` calcula os totais e prepara o histórico. `src/lib/collection-groups.ts` junta as cópias da mesma impressão e ordena pelo valor. Os zeros anteriores ao primeiro valor positivo não desenham uma linha falsa; com um único valor, a página indica que falta outro dia para comparar. O filtro de TCG da Coleção vive só nessa página; o do Valor vive só no Valor.
+- **Recharts** desenha o gráfico de Valor a partir dos registos diários e o gráfico pequeno no detalhe da carta, a partir de `price_snapshots`. `src/lib/collection-summary.ts` calcula os totais e prepara o histórico. `src/lib/collection-groups.ts` junta as cópias da mesma impressão e ordena pelo preço unitário da versão mais cara que se tem. O gráfico do detalhe ignora acabamentos que o catálogo não tem, mesmo que a Cardmarket traga um preço. Os zeros anteriores ao primeiro valor positivo não desenham uma linha falsa; com um único valor, a página indica que falta outro dia para comparar. O filtro de TCG da Coleção vive só nessa página; o do Valor vive só no Valor.
 
 ### Navegação (telemóvel e computador)
 

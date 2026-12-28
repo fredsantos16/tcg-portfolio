@@ -94,16 +94,32 @@ export function groupCollectionRows(rows: readonly CollectionHolding[]): Collect
   return [...groups.values()];
 }
 
-/** Maior valor total primeiro; cartas sem preço ficam no fim, depois por nome. */
+/** Preço unitário da versão mais cara que o utilizador tem. */
+export function displayUnitEurTrend(group: CollectionGroup): number | null {
+  let max: number | null = null;
+  for (const copy of group.copies) {
+    if (copy.quantity <= 0 || copy.eurTrend == null) {
+      continue;
+    }
+    if (max == null || copy.eurTrend > max) {
+      max = copy.eurTrend;
+    }
+  }
+  return max;
+}
+
+/** Maior preço unitário primeiro; cartas sem preço ficam no fim, depois por nome. */
 export function sortGroupsByValueDesc(groups: readonly CollectionGroup[]): CollectionGroup[] {
   return [...groups].sort((a, b) => {
-    const aPriced = a.pricedQuantity > 0;
-    const bPriced = b.pricedQuantity > 0;
+    const aPrice = displayUnitEurTrend(a);
+    const bPrice = displayUnitEurTrend(b);
+    const aPriced = aPrice != null;
+    const bPriced = bPrice != null;
     if (aPriced !== bPriced) {
       return aPriced ? -1 : 1;
     }
-    if (a.totalEurTrend !== b.totalEurTrend) {
-      return b.totalEurTrend - a.totalEurTrend;
+    if (aPrice != null && bPrice != null && aPrice !== bPrice) {
+      return bPrice - aPrice;
     }
     return a.name.localeCompare(b.name, "pt");
   });

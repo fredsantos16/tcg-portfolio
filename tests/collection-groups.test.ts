@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  displayUnitEurTrend,
   filterHoldingsByGame,
   groupCollectionRows,
   sortGroupsByValueDesc,
@@ -56,15 +57,39 @@ test("agrupa normal e foil da mesma impressão numa só carta", () => {
   assert.equal(repulse.totalEurTrend, 9);
 });
 
-test("ordena do valor mais alto para o mais baixo e deixa cartas sem preço no fim", () => {
+test("o cartão mostra o preço unitário da versão mais cara que se tem", () => {
+  const mixed = groupCollectionRows([
+    holding({ printingId: "repulse", finish: "normal", quantity: 2, eurTrend: 1.5 }),
+    holding({ printingId: "repulse", finish: "foil", quantity: 1, eurTrend: 6 }),
+  ])[0]!;
+  assert.equal(displayUnitEurTrend(mixed), 6);
+
+  const onlyNormal = groupCollectionRows([
+    holding({ printingId: "repulse", finish: "normal", quantity: 2, eurTrend: 1.5 }),
+  ])[0]!;
+  assert.equal(displayUnitEurTrend(onlyNormal), 1.5);
+
+  const sabotage = groupCollectionRows([
+    holding({
+      printingId: "sabotage",
+      finish: "foil",
+      quantity: 2,
+      eurTrend: 4.14,
+      availableFinishes: ["foil"],
+    }),
+  ])[0]!;
+  assert.equal(displayUnitEurTrend(sabotage), 4.14);
+});
+
+test("ordena do preço unitário mais alto para o mais baixo e deixa cartas sem preço no fim", () => {
   const groups = sortGroupsByValueDesc(
     groupCollectionRows([
       holding({
-        printingId: "cheap",
+        printingId: "many-cheap",
         finish: "normal",
-        quantity: 1,
-        name: "Barata",
-        eurTrend: 1,
+        quantity: 10,
+        name: "Muitas baratas",
+        eurTrend: 2,
         availableFinishes: ["normal"],
       }),
       holding({
@@ -88,7 +113,7 @@ test("ordena do valor mais alto para o mais baixo e deixa cartas sem preço no f
 
   assert.deepEqual(
     groups.map((group) => group.printingId),
-    ["dear", "cheap", "unknown"],
+    ["dear", "many-cheap", "unknown"],
   );
 });
 

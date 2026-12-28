@@ -11,6 +11,7 @@ import { PageHeader } from "@/components/page-header";
 import { TcgFilter } from "@/components/tcg-filter";
 import {
   defaultFinishForGroup,
+  displayUnitEurTrend,
   filterHoldingsByGame,
   finishesForStepper,
   groupCollectionRows,
@@ -425,9 +426,9 @@ export function CollectionManager({ initialRows }: { initialRows: CollectionRow[
                     <p className="text-xs text-muted">
                       {group.setCode} · {finishSummary(group)}
                     </p>
-                    {group.pricedQuantity > 0 ? (
+                    {displayUnitEurTrend(group) != null ? (
                       <p className="mt-1 text-xs font-medium text-brand-teal">
-                        {formatEurPt(group.totalEurTrend)}
+                        {formatEurPt(displayUnitEurTrend(group)!)}
                       </p>
                     ) : null}
                   </div>
@@ -483,8 +484,8 @@ export function CollectionManager({ initialRows }: { initialRows: CollectionRow[
                     <p className="truncate font-medium">{group.name}</p>
                     <p className="text-xs text-muted">
                       {group.setCode} · {finishSummary(group)}
-                      {group.pricedQuantity > 0
-                        ? ` · ${formatEurPt(group.totalEurTrend)}`
+                      {displayUnitEurTrend(group) != null
+                        ? ` · ${formatEurPt(displayUnitEurTrend(group)!)}`
                         : ""}
                     </p>
                   </div>
