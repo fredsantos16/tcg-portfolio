@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { PortfolioOverview } from "@/components/portfolio-overview";
 import { DatabaseUnavailableMessage } from "@/components/database-unavailable-message";
+import { PageTimeoutMessage } from "@/components/page-timeout-message";
 import { getPortfolioValuation, getPortfolioHistory } from "@/lib/portfolio";
 import { runDbSafe } from "@/lib/db-errors";
+import { PAGE_DATA_DEADLINE_MS, isPageDeadlineError, withDeadline } from "@/lib/page-deadline";
 import { requireProfileForPage } from "@/lib/require-profile-page";
 import { createClient } from "@/lib/supabase/server";
 
@@ -11,6 +13,17 @@ export const metadata: Metadata = {
 };
 
 export default async function PortfolioPage() {
+  try {
+    return await withDeadline(renderPortfolioPage(), PAGE_DATA_DEADLINE_MS, "portfolio");
+  } catch (error) {
+    if (isPageDeadlineError(error)) {
+      return <PageTimeoutMessage />;
+    }
+    throw error;
+  }
+}
+
+async function renderPortfolioPage() {
   const supabase = await createClient();
   const {
     data: { user },

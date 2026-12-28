@@ -3,9 +3,11 @@ import { and, eq } from "drizzle-orm";
 import { FriendsPanel } from "@/components/friends-panel";
 import { DatabaseUnavailableMessage } from "@/components/database-unavailable-message";
 import { PageHeader } from "@/components/page-header";
+import { PageTimeoutMessage } from "@/components/page-timeout-message";
 import { getDb } from "@/db";
 import { friendships, profiles } from "@/db/schema";
 import { runDbSafe } from "@/lib/db-errors";
+import { PAGE_DATA_DEADLINE_MS, isPageDeadlineError, withDeadline } from "@/lib/page-deadline";
 import { requireProfileForPage } from "@/lib/require-profile-page";
 import { createClient } from "@/lib/supabase/server";
 
@@ -14,6 +16,17 @@ export const metadata: Metadata = {
 };
 
 export default async function FriendsPage() {
+  try {
+    return await withDeadline(renderFriendsPage(), PAGE_DATA_DEADLINE_MS, "friends");
+  } catch (error) {
+    if (isPageDeadlineError(error)) {
+      return <PageTimeoutMessage />;
+    }
+    throw error;
+  }
+}
+
+async function renderFriendsPage() {
   const supabase = await createClient();
   const {
     data: { user },

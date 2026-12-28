@@ -8,6 +8,7 @@ import {
   DesktopNav,
   MobileTabBar,
 } from "@/components/app-navigation";
+import { NavigationRecovery } from "@/components/navigation-recovery";
 import { SiteFooter } from "@/components/site-footer";
 
 export function AppShell({
@@ -47,6 +48,7 @@ export function AppShell({
         {children}
       </main>
       <SiteFooter />
+      <NavigationRecovery />
       <MobileTabBar />
     </div>
   );
