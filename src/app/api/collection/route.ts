@@ -1,8 +1,9 @@
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { collectionEntries } from "@/db/schema";
+import { setCollectionQuantity } from "@/lib/collection-cost-basis";
 import { upsertTodayPortfolioSnapshot } from "@/lib/portfolio";
 import { pickPrice } from "@/lib/pricing";
 import { requireProfileForApi } from "@/lib/require-profile-api";
@@ -71,36 +72,13 @@ export async function PATCH(request: Request) {
   }
 
   const { printingId, finish, quantity } = parsed.data;
-  const db = getDb();
 
-  if (quantity === 0) {
-    await db
-      .delete(collectionEntries)
-      .where(
-        and(
-          eq(collectionEntries.userId, profile.id),
-          eq(collectionEntries.printingId, printingId),
-          eq(collectionEntries.finish, finish),
-        ),
-      );
-  } else {
-    await db
-      .insert(collectionEntries)
-      .values({
-        userId: profile.id,
-        printingId,
-        finish,
-        quantity,
-      })
-      .onConflictDoUpdate({
-        target: [
-          collectionEntries.userId,
-          collectionEntries.printingId,
-          collectionEntries.finish,
-        ],
-        set: { quantity, updatedAt: new Date() },
-      });
-  }
+  await setCollectionQuantity({
+    userId: profile.id,
+    printingId,
+    finish,
+    quantity,
+  });
 
   const { totals, prices } = await upsertTodayPortfolioSnapshot(profile.id);
   const { eurTrend } = pickPrice(prices, printingId, finish);

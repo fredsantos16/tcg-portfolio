@@ -1,12 +1,12 @@
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/db";
+import { scanCandidates, scanSessions } from "@/db/schema";
 import {
-  collectionEntries,
-  scanCandidates,
-  scanSessions,
-} from "@/db/schema";
+  addCollectionCopies,
+  ensureCollectionCostBasis,
+} from "@/lib/collection-cost-basis";
 import { upsertTodayPortfolioSnapshot } from "@/lib/portfolio";
 import { requireProfileForApi } from "@/lib/require-profile-api";
 import { getScanFinishesByPrintingId } from "@/lib/printings/available-finishes";
@@ -170,6 +170,8 @@ export async function PUT(request: Request) {
   let added = 0;
   let skipped = 0;
 
+  await ensureCollectionCostBasis(profile.id);
+
   for (const item of parsed.data.items) {
     if (item.skip || !item.printingId) {
       skipped += 1;
@@ -180,36 +182,12 @@ export async function PUT(request: Request) {
       continue;
     }
 
-    const [existing] = await db
-      .select()
-      .from(collectionEntries)
-      .where(
-        and(
-          eq(collectionEntries.userId, profile.id),
-          eq(collectionEntries.printingId, item.printingId),
-          eq(collectionEntries.finish, item.finish),
-        ),
-      )
-      .limit(1);
-
-    const nextQty = (existing?.quantity ?? 0) + item.quantity;
-
-    await db
-      .insert(collectionEntries)
-      .values({
-        userId: profile.id,
-        printingId: item.printingId,
-        finish: item.finish,
-        quantity: nextQty,
-      })
-      .onConflictDoUpdate({
-        target: [
-          collectionEntries.userId,
-          collectionEntries.printingId,
-          collectionEntries.finish,
-        ],
-        set: { quantity: nextQty, updatedAt: new Date() },
-      });
+    await addCollectionCopies({
+      userId: profile.id,
+      printingId: item.printingId,
+      finish: item.finish,
+      quantity: item.quantity,
+    });
 
     await db
       .update(scanCandidates)

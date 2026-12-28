@@ -21,6 +21,12 @@ export const friendshipStatus = pgEnum("friendship_status", [
 
 export const cardFinish = pgEnum("card_finish", ["normal", "foil"]);
 
+export const collectionHoldingEventKind = pgEnum("collection_holding_event_kind", [
+  "baseline",
+  "add",
+  "remove",
+]);
+
 export const scanSessionStatus = pgEnum("scan_session_status", [
   "draft",
   "recognizing",
@@ -180,6 +186,47 @@ export const collectionEntries = pgTable(
       table.finish,
     ),
     index("collection_user_id_idx").on(table.userId),
+  ],
+);
+
+/** Marca que as cópias já existentes receberam um preço de entrada de referência. */
+export const collectionCostBasis = pgTable("collection_cost_basis", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => profiles.id, { onDelete: "cascade" }),
+  baselinedAt: timestamp("baselined_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+/**
+ * Cada entrada ou saída de cópias. O preço trend fica gravado no momento
+ * da entrada; a saída consome as cópias mais antigas (FIFO).
+ */
+export const collectionHoldingEvents = pgTable(
+  "collection_holding_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    printingId: uuid("printing_id")
+      .notNull()
+      .references(() => printings.id, { onDelete: "restrict" }),
+    finish: cardFinish("finish").notNull().default("normal"),
+    kind: collectionHoldingEventKind("kind").notNull(),
+    quantity: integer("quantity").notNull(),
+    eurTrend: numeric("eur_trend", { precision: 12, scale: 4 }),
+    occurredAt: timestamp("occurred_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("collection_holding_events_user_id_idx").on(table.userId),
+    index("collection_holding_events_user_occurred_idx").on(
+      table.userId,
+      table.occurredAt,
+    ),
   ],
 );
 

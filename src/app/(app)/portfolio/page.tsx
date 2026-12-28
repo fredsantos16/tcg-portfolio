@@ -57,6 +57,7 @@ async function renderPortfolioPage() {
       holdings={valuationResult.value.holdings}
       snapshotPoints={snapshotPoints}
       priceHistory={valuationResult.value.priceHistory}
+      holdingEvents={valuationResult.value.holdingEvents}
     />
   );
 }

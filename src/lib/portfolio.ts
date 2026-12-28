@@ -2,6 +2,11 @@ import { desc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { collectionEntries, printings, userPortfolioSnapshots } from "@/db/schema";
 import { summarizeCollection } from "@/lib/collection-summary";
+import {
+  ensureCollectionCostBasis,
+  getHoldingEvents,
+} from "@/lib/collection-cost-basis";
+import type { HoldingEvent } from "@/lib/collection-performance";
 import { getPriceHistoryForPrintings } from "@/lib/price-history";
 import { getLatestPricesForPrintings, pickPrice } from "@/lib/pricing";
 import type { PortfolioHolding } from "@/lib/portfolio-types";
@@ -90,11 +95,19 @@ export async function getPortfolioHistory(userId: string, limit = 90) {
 }
 
 export async function getPortfolioDashboard(userId: string) {
+  // As cópias que já existiam recebem o trend de hoje antes de lermos o desempenho.
+  await ensureCollectionCostBasis(userId);
   const holdings = await getPortfolioHoldings(userId);
   const history = await getPortfolioHistory(userId);
-  const printingIds = [...new Set(holdings.map((h) => h.printingId))];
+  const holdingEvents: HoldingEvent[] = await getHoldingEvents(userId);
+  const printingIds = [
+    ...new Set([
+      ...holdings.map((h) => h.printingId),
+      ...holdingEvents.map((event) => event.printingId),
+    ]),
+  ];
   const priceHistory = await getPriceHistoryForPrintings(printingIds);
-  return { holdings, history, priceHistory };
+  return { holdings, history, priceHistory, holdingEvents };
 }
 
 export async function refreshAllUserPortfolioSnapshots() {
