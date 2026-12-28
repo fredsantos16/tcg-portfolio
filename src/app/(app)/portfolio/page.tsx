@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { PortfolioOverview } from "@/components/portfolio-overview";
+import { PortfolioDashboard } from "@/components/portfolio-dashboard";
 import { DatabaseUnavailableMessage } from "@/components/database-unavailable-message";
 import { PageTimeoutMessage } from "@/components/page-timeout-message";
-import { getPortfolioValuation, getPortfolioHistory } from "@/lib/portfolio";
+import { getPortfolioDashboard } from "@/lib/portfolio";
 import { runDbSafe } from "@/lib/db-errors";
 import { PAGE_DATA_DEADLINE_MS, isPageDeadlineError, withDeadline } from "@/lib/page-deadline";
 import { requireProfileForPage } from "@/lib/require-profile-page";
@@ -41,18 +41,22 @@ async function renderPortfolioPage() {
   const valuationResult = await runDbSafe("portfolio.valuation", async () => {
     // One connection on Vercel. Run these in order so Valor does not queue
     // behind itself while Amigos and Coleção wait for the same pool.
-    const { totals } = await getPortfolioValuation(profile.id);
-    const history = await getPortfolioHistory(profile.id);
-    return { totals, history };
+    return getPortfolioDashboard(profile.id);
   });
   if (!valuationResult.ok) {
     return <DatabaseUnavailableMessage hint={valuationResult.failure.userHint} />;
   }
 
-  const points = valuationResult.value.history.map((row) => ({
+  const snapshotPoints = valuationResult.value.history.map((row) => ({
     date: String(row.snapshotDate),
     totalEurTrend: Number(row.totalEurTrend),
   }));
 
-  return <PortfolioOverview totals={valuationResult.value.totals} points={points} />;
+  return (
+    <PortfolioDashboard
+      holdings={valuationResult.value.holdings}
+      snapshotPoints={snapshotPoints}
+      priceHistory={valuationResult.value.priceHistory}
+    />
+  );
 }

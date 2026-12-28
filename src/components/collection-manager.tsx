@@ -5,25 +5,49 @@ import Link from "next/link";
 import { LayoutGrid, List, Plus, ScanLine, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CardStack } from "@/components/card-stack";
+import { CollectionCardDetail } from "@/components/collection-card-detail";
+import { FinishPickerDialog } from "@/components/finish-picker-dialog";
 import { PageHeader } from "@/components/page-header";
+import { TcgFilter } from "@/components/tcg-filter";
+import {
+  defaultFinishForGroup,
+  filterHoldingsByGame,
+  finishesForStepper,
+  groupCollectionRows,
+  quantityForFinish,
+  sortGroupsByValueDesc,
+  stepperNeedsFinishChoice,
+  type CollectionGroup,
+  type CollectionHolding,
+} from "@/lib/collection-groups";
 import { countUniqueCards, summarizeCollection } from "@/lib/collection-summary";
 import { formatEurPt } from "@/lib/format";
-import { fetchPrintingSearch, type PrintingSearchHit } from "@/lib/search-client";
+import type { GameFilter, GameSlug } from "@/lib/games";
+import {
+  defaultFinishFor,
+  type CardFinishOption,
+} from "@/lib/printings/available-finishes";
+import {
+  fetchPrintingFinishes,
+  fetchPrintingSearch,
+  type PrintingSearchHit,
+} from "@/lib/search-client";
 
-export type CollectionRow = {
-  printingId: string;
-  oracleId: string | null;
-  name: string;
-  setCode: string;
-  imgUrl: string | null;
-  finish: "normal" | "foil";
-  quantity: number;
-  eurTrend: number | null;
-};
+export type CollectionRow = CollectionHolding;
 
-const FINISH_LABELS: Record<"normal" | "foil", string> = {
+const FINISH_LABELS: Record<CardFinishOption, string> = {
   normal: "Normal",
   foil: "Foil",
+};
+
+type FinishPrompt = {
+  group: CollectionGroup;
+  direction: "increment" | "decrement";
+};
+
+type SearchFinishPrompt = {
+  card: PrintingSearchHit;
+  finishes: CardFinishOption[];
 };
 
 export function CollectionManager({ initialRows }: { initialRows: CollectionRow[] }) {
@@ -31,21 +55,39 @@ export function CollectionManager({ initialRows }: { initialRows: CollectionRow[
   const [saving, setSaving] = useState(false);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<PrintingSearchHit[]>([]);
-  const [finish, setFinish] = useState<"normal" | "foil">("normal");
   const [networkError, setNetworkError] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
   const [searchHint, setSearchHint] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const [gameFilter, setGameFilter] = useState<GameFilter>("all");
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [finishPrompt, setFinishPrompt] = useState<FinishPrompt | null>(null);
+  const [searchFinishPrompt, setSearchFinishPrompt] = useState<SearchFinishPrompt | null>(
+    null,
+  );
   const searchSeq = useRef(0);
 
-  const sortedRows = useMemo(
-    () => [...rows].sort((a, b) => a.name.localeCompare(b.name)),
-    [rows],
+  const filteredRows = useMemo(
+    () => filterHoldingsByGame(rows, gameFilter),
+    [rows, gameFilter],
   );
+  const groups = useMemo(
+    () => sortGroupsByValueDesc(groupCollectionRows(filteredRows)),
+    [filteredRows],
+  );
+  const detailGroup = groups.find((group) => group.printingId === detailId) ?? null;
 
-  const isEmpty = sortedRows.length === 0;
-  const totals = useMemo(() => summarizeCollection(rows), [rows]);
-  const uniqueCards = useMemo(() => countUniqueCards(rows), [rows]);
+  const isEmpty = rows.length === 0;
+  const filterEmpty = !isEmpty && groups.length === 0;
+  const totals = useMemo(() => summarizeCollection(filteredRows), [filteredRows]);
+  const uniqueCards = useMemo(() => countUniqueCards(filteredRows), [filteredRows]);
+
+  const visibleResults = useMemo(() => {
+    if (gameFilter === "all") {
+      return results;
+    }
+    return results.filter((card) => card.game === gameFilter);
+  }, [results, gameFilter]);
 
   useEffect(() => {
     const trimmed = query.trim();
@@ -76,9 +118,10 @@ export function CollectionManager({ initialRows }: { initialRows: CollectionRow[
 
   async function setQuantity(
     printingId: string,
-    rowFinish: "normal" | "foil",
+    rowFinish: CardFinishOption,
     quantity: number,
     card?: PrintingSearchHit,
+    availableFinishes?: CardFinishOption[],
   ) {
     setNetworkError(null);
     setSaving(true);
@@ -104,22 +147,29 @@ export function CollectionManager({ initialRows }: { initialRows: CollectionRow[
 
     setRows((prev) => {
       const idx = prev.findIndex((r) => r.printingId === printingId && r.finish === rowFinish);
+      const source = prev.find((r) => r.printingId === printingId);
       if (quantity <= 0) {
         return prev.filter((_, i) => i !== idx);
       }
       if (idx === -1) {
-        if (!card) return prev;
+        if (!card && !source) return prev;
         return [
           ...prev,
           {
             printingId,
-            oracleId: card.oracleId,
+            oracleId: card?.oracleId ?? source?.oracleId ?? null,
+            game: (card?.game ?? source?.game ?? "riftbound") as GameSlug,
             finish: rowFinish,
             quantity,
-            name: card.name,
-            setCode: card.setCode,
-            imgUrl: card.imgUrl,
+            name: card?.name ?? source?.name ?? "",
+            setCode: card?.setCode ?? source?.setCode ?? "",
+            imgUrl: card?.imgUrl ?? source?.imgUrl ?? null,
             eurTrend,
+            availableFinishes:
+              availableFinishes ??
+              source?.availableFinishes ??
+              card?.catalogFinishes ??
+              [rowFinish],
           },
         ];
       }
@@ -134,9 +184,54 @@ export function CollectionManager({ initialRows }: { initialRows: CollectionRow[
     }
   }
 
+  async function resolveSearchFinishes(card: PrintingSearchHit): Promise<CardFinishOption[]> {
+    if (card.catalogFinishes?.length) {
+      return card.catalogFinishes;
+    }
+    const fetched = await fetchPrintingFinishes([card.id]);
+    return fetched[card.id]?.length ? fetched[card.id]! : ["normal"];
+  }
+
   async function addFromSearch(card: PrintingSearchHit) {
+    const finishes = await resolveSearchFinishes(card);
+    if (finishes.length > 1) {
+      setSearchFinishPrompt({ card, finishes });
+      return;
+    }
+    const finish = defaultFinishFor(finishes);
     const existing = rows.find((r) => r.printingId === card.id && r.finish === finish);
-    await setQuantity(card.id, finish, (existing?.quantity ?? 0) + 1, card);
+    await setQuantity(card.id, finish, (existing?.quantity ?? 0) + 1, card, finishes);
+  }
+
+  async function applyStepper(
+    group: CollectionGroup,
+    direction: "increment" | "decrement",
+    finish?: CardFinishOption,
+  ) {
+    const chosen = finish ?? defaultFinishForGroup(group);
+    const current = quantityForFinish(group, chosen);
+    const next = direction === "increment" ? current + 1 : current - 1;
+    await setQuantity(group.printingId, chosen, next);
+  }
+
+  function requestStepper(group: CollectionGroup, direction: "increment" | "decrement") {
+    if (direction === "decrement" && group.totalQuantity <= 0) {
+      return;
+    }
+    if (stepperNeedsFinishChoice(group, direction)) {
+      setFinishPrompt({ group, direction });
+      return;
+    }
+    void applyStepper(group, direction);
+  }
+
+  function finishSummary(group: CollectionGroup): string {
+    if (group.copies.length === 1) {
+      return FINISH_LABELS[group.copies[0]!.finish];
+    }
+    return group.copies
+      .map((copy) => `${copy.quantity} ${FINISH_LABELS[copy.finish].toLowerCase()}`)
+      .join(" · ");
   }
 
   return (
@@ -151,6 +246,12 @@ export function CollectionManager({ initialRows }: { initialRows: CollectionRow[
         </div>
       ) : null}
 
+      <TcgFilter
+        value={gameFilter}
+        onChange={setGameFilter}
+        label="Filtrar coleção por TCG"
+      />
+
       <section className="summary-teal-band flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
         {isEmpty ? (
           <p className="font-hero">Adiciona a tua primeira carta</p>
@@ -162,7 +263,11 @@ export function CollectionManager({ initialRows }: { initialRows: CollectionRow[
             <div className="w-full min-w-0 sm:w-auto">
               <dt className="summary-label font-display">Valor estimado</dt>
               <dd className="font-hero mt-1">
-                {totals.pricedCount ? formatEurPt(totals.totalEurTrend) : "Sem preço"}
+                {totals.cardCount === 0
+                  ? "Sem cartas"
+                  : totals.pricedCount
+                    ? formatEurPt(totals.totalEurTrend)
+                    : "Sem preço"}
               </dd>
               {totals.pricedCount > 0 && totals.pricedCount < totals.cardCount && (
                 <dd className="summary-label mt-1">
@@ -191,48 +296,32 @@ export function CollectionManager({ initialRows }: { initialRows: CollectionRow[
 
       <section className="space-y-3">
         <h2 className="font-display text-brand-teal">Adicionar carta</h2>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <label className="relative min-w-0 flex-1">
-            <span className="sr-only">Pesquisar carta</span>
-            <Search
-              className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-brand-teal"
-              size={21}
-              aria-hidden
-            />
-            <input
-              type="search"
-              value={query}
-              readOnly={saving}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Nome ou código da edição…"
-              className="input-field min-h-13 w-full pl-12 shadow-sm"
-            />
-          </label>
-          <div
-            className="flex gap-1 self-start rounded-full bg-surface-elevated p-1"
-            role="group"
-            aria-label="Acabamento"
-          >
-            {(["normal", "foil"] as const).map((f) => (
-              <button
-                key={f}
-                type="button"
-                aria-pressed={finish === f}
-                onClick={() => setFinish(f)}
-                className={`nav-pill min-h-11 px-4 ${
-                  finish === f ? "finish-pill-active" : "bg-surface-elevated text-foreground"
-                }`}
-              >
-                {FINISH_LABELS[f]}
-              </button>
-            ))}
-          </div>
-        </div>
+        <label className="relative block min-w-0">
+          <span className="sr-only">Pesquisar carta</span>
+          <Search
+            className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-brand-teal"
+            size={21}
+            aria-hidden
+          />
+          <input
+            type="search"
+            value={query}
+            readOnly={saving}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Nome ou código da edição…"
+            className="input-field min-h-13 w-full pl-12 shadow-sm"
+          />
+        </label>
         {searching ? <p className="text-xs text-muted">A pesquisar…</p> : null}
         {searchHint ? <p className="text-sm text-muted">{searchHint}</p> : null}
-        {results.length > 0 ? (
+        {!searching && results.length > 0 && visibleResults.length === 0 ? (
+          <p className="text-sm text-muted">
+            Nenhuma carta deste TCG corresponde à pesquisa.
+          </p>
+        ) : null}
+        {visibleResults.length > 0 ? (
           <ul className="grid max-h-72 gap-2 overflow-y-auto sm:grid-cols-2">
-            {results.map((card) => (
+            {visibleResults.map((card) => (
               <li key={card.id}>
                 <button
                   type="button"
@@ -300,55 +389,68 @@ export function CollectionManager({ initialRows }: { initialRows: CollectionRow[
               Pesquisa uma carta pelo nome ou usa o scan para adicionar várias de uma vez.
             </p>
           </div>
+        ) : filterEmpty ? (
+          <div className="empty-state-brand px-6 py-9 text-center">
+            <h2 className="text-lg font-bold">Nenhuma carta neste TCG</h2>
+            <p className="mx-auto mt-2 max-w-sm text-sm text-muted">
+              Escolhe Todos para ver a coleção completa.
+            </p>
+          </div>
         ) : viewMode === "grid" ? (
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-            {sortedRows.map((row) => (
-              <li
-                key={`${row.printingId}-${row.finish}`}
-                className="card flex min-w-0 flex-col gap-2 p-3"
-              >
-                <div className="relative aspect-[5/7] w-full overflow-hidden rounded-lg bg-surface-elevated shadow-sm">
-                  {row.imgUrl ? (
-                    <Image
-                      src={row.imgUrl}
-                      alt=""
-                      fill
-                      className="object-cover"
-                      sizes="(max-width:640px) 45vw, 180px"
-                      unoptimized
-                    />
-                  ) : null}
-                  <span className="absolute right-1 top-1 rounded-full bg-brand-dark-teal/85 px-2 py-0.5 text-xs font-semibold text-brand-off-white">
-                    ×{row.quantity}
-                  </span>
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="line-clamp-2 text-sm font-semibold leading-snug">{row.name}</p>
-                  <p className="text-xs text-muted">
-                    {row.setCode} · {FINISH_LABELS[row.finish]}
-                  </p>
-                  {row.eurTrend != null ? (
-                    <p className="mt-1 text-xs font-medium text-brand-teal">
-                      {formatEurPt(row.eurTrend * row.quantity)}
+            {groups.map((group) => (
+              <li key={group.printingId} className="card flex min-w-0 flex-col gap-2 p-3">
+                <button
+                  type="button"
+                  className="min-w-0 text-left"
+                  onClick={() => setDetailId(group.printingId)}
+                >
+                  <div className="relative aspect-[5/7] w-full overflow-hidden rounded-lg bg-surface-elevated shadow-sm">
+                    {group.imgUrl ? (
+                      <Image
+                        src={group.imgUrl}
+                        alt=""
+                        fill
+                        className="object-cover"
+                        sizes="(max-width:640px) 45vw, 180px"
+                        unoptimized
+                      />
+                    ) : null}
+                    <span className="absolute right-1 top-1 rounded-full bg-brand-dark-teal/85 px-2 py-0.5 text-xs font-semibold text-brand-off-white">
+                      ×{group.totalQuantity}
+                    </span>
+                  </div>
+                  <div className="mt-2 min-w-0">
+                    <p className="line-clamp-2 text-sm font-semibold leading-snug">{group.name}</p>
+                    <p className="text-xs text-muted">
+                      {group.setCode} · {finishSummary(group)}
                     </p>
-                  ) : null}
-                </div>
+                    {group.pricedQuantity > 0 ? (
+                      <p className="mt-1 text-xs font-medium text-brand-teal">
+                        {formatEurPt(group.totalEurTrend)}
+                      </p>
+                    ) : null}
+                  </div>
+                </button>
                 <div className="flex items-center justify-center gap-2">
                   <button
                     type="button"
                     className="flex h-11 w-11 items-center justify-center rounded-full border border-border bg-surface text-lg"
-                    aria-label={`Menos uma ${row.name}`}
+                    aria-label={`Menos uma ${group.name}`}
                     disabled={saving}
-                    onClick={() => setQuantity(row.printingId, row.finish, row.quantity - 1)}
+                    onClick={() => requestStepper(group, "decrement")}
                   >
                     −
                   </button>
+                  <span className="min-w-8 text-center tabular-nums font-medium">
+                    {group.totalQuantity}
+                  </span>
                   <button
                     type="button"
                     className="flex h-11 w-11 items-center justify-center rounded-full border border-border bg-surface text-lg"
-                    aria-label={`Mais uma ${row.name}`}
+                    aria-label={`Mais uma ${group.name}`}
                     disabled={saving}
-                    onClick={() => setQuantity(row.printingId, row.finish, row.quantity + 1)}
+                    onClick={() => requestStepper(group, "increment")}
                   >
                     +
                   </button>
@@ -358,51 +460,54 @@ export function CollectionManager({ initialRows }: { initialRows: CollectionRow[
           </ul>
         ) : (
           <ul className="space-y-2">
-            {sortedRows.map((row) => (
-              <li
-                key={`${row.printingId}-${row.finish}`}
-                className="card flex items-center gap-3 p-3"
-              >
-                {row.imgUrl ? (
-                  <Image
-                    src={row.imgUrl}
-                    alt=""
-                    width={48}
-                    height={68}
-                    className="h-[68px] w-12 rounded-md object-cover shadow-sm"
-                    unoptimized
-                  />
-                ) : (
-                  <div className="h-[68px] w-12 rounded-md bg-surface-elevated" />
-                )}
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">{row.name}</p>
-                  <p className="text-xs text-muted">
-                    {row.setCode} · {FINISH_LABELS[row.finish]}
-                    {row.eurTrend != null
-                      ? ` · ${formatEurPt(row.eurTrend * row.quantity)}`
-                      : ""}
-                  </p>
-                </div>
+            {groups.map((group) => (
+              <li key={group.printingId} className="card flex items-center gap-3 p-3">
+                <button
+                  type="button"
+                  className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                  onClick={() => setDetailId(group.printingId)}
+                >
+                  {group.imgUrl ? (
+                    <Image
+                      src={group.imgUrl}
+                      alt=""
+                      width={48}
+                      height={68}
+                      className="h-[68px] w-12 rounded-md object-cover shadow-sm"
+                      unoptimized
+                    />
+                  ) : (
+                    <div className="h-[68px] w-12 rounded-md bg-surface-elevated" />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium">{group.name}</p>
+                    <p className="text-xs text-muted">
+                      {group.setCode} · {finishSummary(group)}
+                      {group.pricedQuantity > 0
+                        ? ` · ${formatEurPt(group.totalEurTrend)}`
+                        : ""}
+                    </p>
+                  </div>
+                </button>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     className="flex h-11 w-11 items-center justify-center rounded-full border border-border bg-surface text-lg"
-                    aria-label={`Menos uma ${row.name}`}
+                    aria-label={`Menos uma ${group.name}`}
                     disabled={saving}
-                    onClick={() => setQuantity(row.printingId, row.finish, row.quantity - 1)}
+                    onClick={() => requestStepper(group, "decrement")}
                   >
                     −
                   </button>
                   <span className="w-8 text-center tabular-nums font-medium">
-                    {row.quantity}
+                    {group.totalQuantity}
                   </span>
                   <button
                     type="button"
                     className="flex h-11 w-11 items-center justify-center rounded-full border border-border bg-surface text-lg"
-                    aria-label={`Mais uma ${row.name}`}
+                    aria-label={`Mais uma ${group.name}`}
                     disabled={saving}
-                    onClick={() => setQuantity(row.printingId, row.finish, row.quantity + 1)}
+                    onClick={() => requestStepper(group, "increment")}
                   >
                     +
                   </button>
@@ -412,6 +517,60 @@ export function CollectionManager({ initialRows }: { initialRows: CollectionRow[
           </ul>
         )}
       </section>
+
+      <CollectionCardDetail group={detailGroup} onClose={() => setDetailId(null)} />
+
+      <FinishPickerDialog
+        open={finishPrompt != null}
+        title={
+          finishPrompt?.direction === "decrement"
+            ? "Que versão queres retirar?"
+            : "Que versão queres adicionar?"
+        }
+        finishes={
+          finishPrompt
+            ? finishesForStepper(finishPrompt.group, finishPrompt.direction)
+            : []
+        }
+        quantities={
+          finishPrompt
+            ? Object.fromEntries(
+                finishPrompt.group.copies.map((copy) => [copy.finish, copy.quantity]),
+              )
+            : undefined
+        }
+        onClose={() => setFinishPrompt(null)}
+        onPick={(finish) => {
+          if (!finishPrompt) {
+            return;
+          }
+          const { group, direction } = finishPrompt;
+          setFinishPrompt(null);
+          void applyStepper(group, direction, finish);
+        }}
+      />
+
+      <FinishPickerDialog
+        open={searchFinishPrompt != null}
+        title="Que versão queres adicionar?"
+        finishes={searchFinishPrompt?.finishes ?? []}
+        onClose={() => setSearchFinishPrompt(null)}
+        onPick={(finish) => {
+          if (!searchFinishPrompt) {
+            return;
+          }
+          const { card } = searchFinishPrompt;
+          setSearchFinishPrompt(null);
+          const existing = rows.find((r) => r.printingId === card.id && r.finish === finish);
+          void setQuantity(
+            card.id,
+            finish,
+            (existing?.quantity ?? 0) + 1,
+            card,
+            searchFinishPrompt.finishes,
+          );
+        }}
+      />
     </div>
   );
 }

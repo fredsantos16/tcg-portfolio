@@ -1,8 +1,37 @@
 import { desc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { collectionEntries, userPortfolioSnapshots } from "@/db/schema";
+import { collectionEntries, printings, userPortfolioSnapshots } from "@/db/schema";
 import { summarizeCollection } from "@/lib/collection-summary";
+import { getPriceHistoryForPrintings } from "@/lib/price-history";
 import { getLatestPricesForPrintings, pickPrice } from "@/lib/pricing";
+import type { PortfolioHolding } from "@/lib/portfolio-types";
+
+export type { PortfolioHolding } from "@/lib/portfolio-types";
+
+export async function getPortfolioHoldings(userId: string): Promise<PortfolioHolding[]> {
+  const db = getDb();
+  const holdings = await db
+    .select({
+      printingId: collectionEntries.printingId,
+      finish: collectionEntries.finish,
+      quantity: collectionEntries.quantity,
+      game: printings.game,
+    })
+    .from(collectionEntries)
+    .innerJoin(printings, eq(printings.id, collectionEntries.printingId))
+    .where(eq(collectionEntries.userId, userId));
+
+  const printingIds = [...new Set(holdings.map((h) => h.printingId))];
+  const prices = await getLatestPricesForPrintings(printingIds);
+
+  return holdings.map((row) => ({
+    printingId: row.printingId,
+    game: row.game,
+    finish: row.finish,
+    quantity: row.quantity,
+    ...pickPrice(prices, row.printingId, row.finish),
+  }));
+}
 
 export async function getPortfolioValuation(userId: string) {
   const db = getDb();
@@ -58,6 +87,14 @@ export async function getPortfolioHistory(userId: string, limit = 90) {
     .where(eq(userPortfolioSnapshots.userId, userId))
     .orderBy(desc(userPortfolioSnapshots.snapshotDate))
     .limit(limit);
+}
+
+export async function getPortfolioDashboard(userId: string) {
+  const holdings = await getPortfolioHoldings(userId);
+  const history = await getPortfolioHistory(userId);
+  const printingIds = [...new Set(holdings.map((h) => h.printingId))];
+  const priceHistory = await getPriceHistoryForPrintings(printingIds);
+  return { holdings, history, priceHistory };
 }
 
 export async function refreshAllUserPortfolioSnapshots() {

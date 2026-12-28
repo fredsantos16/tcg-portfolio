@@ -7,6 +7,7 @@ import { getDb } from "@/db";
 import { collectionEntries, printings } from "@/db/schema";
 import { runDbSafe } from "@/lib/db-errors";
 import { getLatestPricesForPrintings, pickPrice } from "@/lib/pricing";
+import { getScanFinishesByPrintingId } from "@/lib/printings/available-finishes";
 import { PAGE_DATA_DEADLINE_MS, isPageDeadlineError, withDeadline } from "@/lib/page-deadline";
 import { requireProfileForPage } from "@/lib/require-profile-page";
 import { createClient } from "@/lib/supabase/server";
@@ -58,6 +59,7 @@ async function renderCollectionPage(searchParams: Props["searchParams"]) {
       .select({
         printingId: collectionEntries.printingId,
         oracleId: printings.oracleId,
+        game: printings.game,
         finish: collectionEntries.finish,
         quantity: collectionEntries.quantity,
         name: printings.name,
@@ -79,24 +81,28 @@ async function renderCollectionPage(searchParams: Props["searchParams"]) {
   const holdings = holdingsResult.value;
 
   const printingIds = holdings.map((h) => h.printingId);
-  const pricesResult = await runDbSafe("collection.prices", async () =>
-    getLatestPricesForPrintings(printingIds),
-  );
-  if (!pricesResult.ok) {
+  const extrasResult = await runDbSafe("collection.prices", async () => {
+    const db = getDb();
+    const prices = await getLatestPricesForPrintings(printingIds);
+    const finishes = await getScanFinishesByPrintingId(db, printingIds);
+    return { prices, finishes };
+  });
+  if (!extrasResult.ok) {
     return (
       <DatabaseUnavailableMessage
-        hint={pricesResult.failure.userHint}
+        hint={extrasResult.failure.userHint}
         fromCallback={dbQuery === "unavailable"}
       />
     );
   }
-  const prices = pricesResult.value;
+  const { prices, finishes } = extrasResult.value;
 
   const rows: CollectionRow[] = holdings.map((row) => {
     const price = pickPrice(prices, row.printingId, row.finish);
     return {
       ...row,
       eurTrend: price.eurTrend,
+      availableFinishes: finishes[row.printingId] ?? [row.finish],
     };
   });
 

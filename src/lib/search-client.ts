@@ -1,3 +1,4 @@
+import type { GameSlug } from "@/lib/games";
 import type { CardFinishOption } from "@/lib/printings/available-finishes";
 
 export type PrintingSearchHit = {
@@ -7,6 +8,8 @@ export type PrintingSearchHit = {
   setCode: string;
   setName: string;
   imgUrl: string | null;
+  game: GameSlug;
+  catalogFinishes: CardFinishOption[] | null;
 };
 
 /** Resposta segura de `/api/printings/search` (nunca lança). */
