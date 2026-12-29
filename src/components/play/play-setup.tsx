@@ -189,7 +189,7 @@ export function PlaySetup({
               }
             />
             <span className="block text-sm text-muted">
-              0 desliga o relógio. Com relógio, de 5 a 180 minutos.
+              Vazio ou 0 desliga o relógio. Com relógio, de 5 a 180 minutos.
             </span>
           </label>
         </div>

@@ -371,7 +371,12 @@ test("o campo de minutos pode ficar vazio e voltar a 60 sem 060", () => {
   let value = "60";
   value = sanitizeRoundMinutesInput("");
   assert.equal(value, "");
-  assert.equal(parseRoundMinutesInput(value).ok, false);
+  const empty = parseRoundMinutesInput(value);
+  assert.equal(empty.ok, true);
+  if (empty.ok) {
+    assert.equal(empty.minutes, 0);
+    assert.equal(empty.timeLimitSeconds, 0);
+  }
   value = sanitizeRoundMinutesInput(`${value}6`);
   assert.equal(value, "6");
   value = sanitizeRoundMinutesInput(`${value}0`);
@@ -384,7 +389,7 @@ test("o campo de minutos pode ficar vazio e voltar a 60 sem 060", () => {
   }
 });
 
-test("o tempo por ronda aceita 0 e 5 a 180, e recusa vazio e 1 a 4", () => {
+test("o tempo por ronda aceita vazio, 0 e 5 a 180, e recusa 1 a 4", () => {
   const zero = parseRoundMinutesInput("0");
   assert.equal(zero.ok, true);
   if (zero.ok) {
@@ -396,7 +401,12 @@ test("o tempo por ronda aceita 0 e 5 a 180, e recusa vazio e 1 a 4", () => {
     assert.equal(five.timeLimitSeconds, 300);
   }
   assert.equal(parseRoundMinutesInput("180").ok, true);
-  assert.equal(parseRoundMinutesInput("").ok, false);
+  const blank = parseRoundMinutesInput("");
+  assert.equal(blank.ok, true);
+  if (blank.ok) {
+    assert.equal(blank.timeLimitSeconds, 0);
+  }
+  assert.equal(parseRoundMinutesInput("   ").ok, true);
   assert.equal(parseRoundMinutesInput("1").ok, false);
   assert.equal(parseRoundMinutesInput("2").ok, false);
   assert.equal(parseRoundMinutesInput("3").ok, false);

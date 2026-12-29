@@ -1,4 +1,6 @@
+import { sql } from "drizzle-orm";
 import {
+  check,
   date,
   index,
   integer,
@@ -315,6 +317,10 @@ export const playMatches = pgTable(
       .defaultNow(),
   },
   (table) => [
+    check(
+      "play_matches_time_limit_non_negative",
+      sql`${table.timeLimitSeconds} >= 0`,
+    ),
     index("play_matches_user_id_idx").on(table.userId),
     index("play_matches_user_ended_idx").on(table.userId, table.endedAt),
   ],

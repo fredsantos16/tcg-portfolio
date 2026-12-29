@@ -24,7 +24,11 @@ export function parseRoundMinutesInput(
   | { ok: true; minutes: number; timeLimitSeconds: number }
   | { ok: false; error: string } {
   const trimmed = raw.trim();
-  if (trimmed === "" || !/^\d+$/.test(trimmed)) {
+  // Vazio no Continuar é uma partida sem relógio, igual a 0.
+  if (trimmed === "") {
+    return { ok: true, minutes: 0, timeLimitSeconds: 0 };
+  }
+  if (!/^\d+$/.test(trimmed)) {
     return { ok: false, error: ROUND_MINUTES_ERROR };
   }
   const minutes = Number(trimmed);
