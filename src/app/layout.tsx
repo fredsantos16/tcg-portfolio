@@ -5,7 +5,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Riftbound Portfolio · SealedUp",
   description:
-    "Coleção privada Riftbound com valor EUR, amigos e scan de cartas — SealedUp",
+    "Coleção privada Riftbound com valor EUR, amigos, Play e scan de cartas — SealedUp",
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [

@@ -2,7 +2,7 @@
 
 ## Objectivo
 
-MVP para **Frederico Santos** e um grupo privado: acompanhar coleções **Riftbound**, valor de portfolio em **EUR**, visibilidade entre amigos e entrada rápida de cartas (scan multi-carta).
+MVP para **Frederico Santos** e um grupo privado: acompanhar coleções **Riftbound**, valor de portfolio em **EUR**, visibilidade entre amigos, marcador de partidas (Play) e entrada rápida de cartas (scan multi-carta).
 
 ## Decisões fixas (v1)
 

@@ -41,6 +41,27 @@ export const scanCandidateStatus = pgEnum("scan_candidate_status", [
   "skipped",
 ]);
 
+export const playMatchFormat = pgEnum("play_match_format", ["bo1", "bo3"]);
+
+export const playMatchStatus = pgEnum("play_match_status", [
+  "in_progress",
+  "completed",
+]);
+
+export const playMatchResult = pgEnum("play_match_result", [
+  "win",
+  "loss",
+  "draw",
+]);
+
+export const playSide = pgEnum("play_side", ["self", "opponent"]);
+
+export const playPointMethod = pgEnum("play_point_method", [
+  "hold",
+  "conquer",
+  "ability",
+]);
+
 export const printings = pgTable(
   "printings",
   {
@@ -268,6 +289,77 @@ export const scanSessions = pgTable("scan_sessions", {
     .defaultNow(),
   completedAt: timestamp("completed_at", { withTimezone: true }),
 });
+
+export const playMatches = pgTable(
+  "play_matches",
+  {
+    id: uuid("id").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    game: gameSlug("game").notNull().default("riftbound"),
+    format: playMatchFormat("format").notNull(),
+    status: playMatchStatus("status").notNull().default("completed"),
+    timeLimitSeconds: integer("time_limit_seconds").notNull(),
+    selfLegend: text("self_legend").notNull(),
+    opponentLegend: text("opponent_legend").notNull(),
+    firstPlayer: playSide("first_player"),
+    result: playMatchResult("result"),
+    selfGamesWon: integer("self_games_won").notNull().default(0),
+    opponentGamesWon: integer("opponent_games_won").notNull().default(0),
+    overtimeSeconds: integer("overtime_seconds").notNull().default(0),
+    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("play_matches_user_id_idx").on(table.userId),
+    index("play_matches_user_ended_idx").on(table.userId, table.endedAt),
+  ],
+);
+
+export const playMatchGames = pgTable(
+  "play_match_games",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    matchId: uuid("match_id")
+      .notNull()
+      .references(() => playMatches.id, { onDelete: "cascade" }),
+    gameIndex: integer("game_index").notNull(),
+    selfBattlefields: text("self_battlefields").array().notNull(),
+    opponentBattlefields: text("opponent_battlefields").array().notNull(),
+    firstPlayer: playSide("first_player"),
+    winner: playSide("winner"),
+    selfScore: integer("self_score").notNull().default(0),
+    opponentScore: integer("opponent_score").notNull().default(0),
+  },
+  (table) => [
+    uniqueIndex("play_match_games_match_index_uidx").on(
+      table.matchId,
+      table.gameIndex,
+    ),
+    index("play_match_games_match_id_idx").on(table.matchId),
+  ],
+);
+
+export const playMatchPoints = pgTable(
+  "play_match_points",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    gameId: uuid("game_id")
+      .notNull()
+      .references(() => playMatchGames.id, { onDelete: "cascade" }),
+    seq: integer("seq").notNull(),
+    side: playSide("side").notNull(),
+    method: playPointMethod("method").notNull(),
+  },
+  (table) => [
+    uniqueIndex("play_match_points_game_seq_uidx").on(table.gameId, table.seq),
+    index("play_match_points_game_id_idx").on(table.gameId),
+  ],
+);
 
 export const scanCandidates = pgTable("scan_candidates", {
   id: uuid("id").primaryKey().defaultRandom(),

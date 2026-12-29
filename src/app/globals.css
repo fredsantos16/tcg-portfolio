@@ -277,6 +277,22 @@ body {
   }
 }
 
+body[data-play-match="1"] .app-header,
+body[data-play-match="1"] .mobile-tab-bar,
+body[data-play-match="1"] footer,
+body[data-play-match="1"] .skip-link {
+  display: none;
+}
+
+body[data-play-match="1"] .main-with-mobile-nav {
+  padding: 0;
+  max-width: none;
+}
+
+.play-clock-overtime {
+  color: var(--brand-amber);
+}
+
 .skip-link {
   position: absolute;
   left: -9999px;
