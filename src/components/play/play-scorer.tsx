@@ -2,8 +2,15 @@
 
 import { Maximize2, Minimize2 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { PlayHomeScreenHintDialog } from "@/components/play/play-home-screen-hint";
 import { PlayMatchMenu } from "@/components/play/play-match-menu";
 import { PlayNamePicker } from "@/components/play/play-name-picker";
+import {
+  canRequestPageFullscreen,
+  exitPageFullscreen,
+  pageFullscreenElement,
+  requestPageFullscreen,
+} from "@/lib/page-fullscreen";
 import { snapshotPlayClock } from "@/lib/play/clock";
 import { hasPlayTimer } from "@/lib/play/time-limit";
 import {
@@ -456,6 +463,7 @@ export function PlayScorer({
 }) {
   const [now, setNow] = useState(() => Date.now());
   const [fullscreen, setFullscreen] = useState(false);
+  const [homeScreenHintOpen, setHomeScreenHintOpen] = useState(false);
   const timed = hasPlayTimer(match.timeLimitSeconds);
 
   useEffect(() => {
@@ -475,11 +483,28 @@ export function PlayScorer({
 
   useEffect(() => {
     function onFs() {
-      setFullscreen(Boolean(document.fullscreenElement));
+      setFullscreen(Boolean(pageFullscreenElement(document)));
     }
     document.addEventListener("fullscreenchange", onFs);
-    return () => document.removeEventListener("fullscreenchange", onFs);
+    document.addEventListener("webkitfullscreenchange", onFs);
+    return () => {
+      document.removeEventListener("fullscreenchange", onFs);
+      document.removeEventListener("webkitfullscreenchange", onFs);
+    };
   }, []);
+
+  useEffect(() => {
+    if (!homeScreenHintOpen) {
+      return;
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setHomeScreenHintOpen(false);
+      }
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [homeScreenHintOpen]);
 
   const clock = snapshotPlayClock(match.startedAt, match.timeLimitSeconds, now);
   const game = currentGame(match);
@@ -494,14 +519,18 @@ export function PlayScorer({
   const inProgress = match.phase !== "finished";
 
   async function toggleFullscreen() {
+    if (!canRequestPageFullscreen(document)) {
+      setHomeScreenHintOpen(true);
+      return;
+    }
     try {
-      if (document.fullscreenElement) {
-        await document.exitFullscreen();
+      if (pageFullscreenElement(document)) {
+        await exitPageFullscreen(document);
       } else {
-        await document.documentElement.requestFullscreen();
+        await requestPageFullscreen(document);
       }
     } catch {
-      setFullscreen((value) => !value);
+      setFullscreen(Boolean(pageFullscreenElement(document)));
     }
   }
 
@@ -543,6 +572,12 @@ export function PlayScorer({
           ) : null}
         </div>
       </header>
+
+      {homeScreenHintOpen ? (
+        <PlayHomeScreenHintDialog
+          onClose={() => setHomeScreenHintOpen(false)}
+        />
+      ) : null}
 
       {playing ? (
         <div className="play-match-stage">

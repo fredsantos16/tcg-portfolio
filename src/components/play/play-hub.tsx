@@ -2,9 +2,16 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { PageHeader } from "@/components/page-header";
+import { PlayHomeScreenHintCard } from "@/components/play/play-home-screen-hint";
 import { PlayRecentMatches, PlayStatsPanel } from "@/components/play/play-history";
 import { PlayScorer } from "@/components/play/play-scorer";
 import { PlaySetup } from "@/components/play/play-setup";
+import {
+  readBrowserHomeScreenHintEnvironment,
+  readHomeScreenHintDismissed,
+  shouldShowAutomaticHomeScreenHint,
+  writeHomeScreenHintDismissed,
+} from "@/lib/home-screen-hint";
 import {
   GAME_LABELS,
   GAME_SLUGS,
@@ -49,6 +56,7 @@ export function PlayHub({
   const [stats, setStats] = useState(initialStats);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [showHomeScreenHint, setShowHomeScreenHint] = useState(false);
 
   useEffect(() => {
     const stored = readStoredMatch(userId);
@@ -63,6 +71,20 @@ export function PlayHub({
   useEffect(() => {
     writeStoredMatch(userId, match);
   }, [userId, match]);
+
+  useEffect(() => {
+    setShowHomeScreenHint(
+      shouldShowAutomaticHomeScreenHint({
+        environment: readBrowserHomeScreenHintEnvironment(window),
+        dismissed: readHomeScreenHintDismissed(window.localStorage),
+      }),
+    );
+  }, []);
+
+  function dismissHomeScreenHint() {
+    writeHomeScreenHintDismissed(window.localStorage);
+    setShowHomeScreenHint(false);
+  }
 
   const resumeAvailable = Boolean(match && match.phase !== "finished" && view === "home");
   const onlyPlayableGame = solePlayableGame();
@@ -193,6 +215,9 @@ export function PlayHub({
 
   return (
     <div className="play-hub min-w-0 space-y-6">
+      {view === "home" && showHomeScreenHint ? (
+        <PlayHomeScreenHintCard onDismiss={dismissHomeScreenHint} />
+      ) : null}
       <PageHeader
         title="Play"
         subtitle="Começa uma partida no mesmo telemóvel. O histórico fica em Jogar; o registo e as análises ficam em Estatísticas."

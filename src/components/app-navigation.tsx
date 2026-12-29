@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   ChartNoAxesCombined,
   ChevronDown,
+  CircleHelp,
   Layers,
   LogOut,
   ScanLine,
@@ -188,6 +189,13 @@ export function AccountMenu({ email }: { email?: string | null }) {
             onClick={() => setOpen(false)}
           >
             <Users size={16} aria-hidden /> Amigos
+          </Link>
+          <Link
+            href="/ajuda"
+            className="btn-ghost flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-2 text-sm"
+            onClick={() => setOpen(false)}
+          >
+            <CircleHelp size={16} aria-hidden /> Ajuda
           </Link>
           <form action={signOutAction}>
             <button
