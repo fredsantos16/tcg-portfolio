@@ -3,10 +3,12 @@
 import { useState } from "react";
 import { PlayNamePicker } from "@/components/play/play-name-picker";
 import {
+  parseRoundMinutesInput,
+  sanitizeRoundMinutesInput,
+} from "@/lib/play/time-limit";
+import {
   DEFAULT_PLAY_FORMAT,
   DEFAULT_TIME_LIMIT_SECONDS,
-  MAX_TIME_LIMIT_SECONDS,
-  MIN_TIME_LIMIT_SECONDS,
 } from "@/lib/play/types";
 import type {
   PlayCatalog,
@@ -35,7 +37,9 @@ export function PlaySetup({
 }) {
   const [step, setStep] = useState<SetupStep>(1);
   const [format, setFormat] = useState<PlayFormat>(DEFAULT_PLAY_FORMAT);
-  const [minutes, setMinutes] = useState(DEFAULT_TIME_LIMIT_SECONDS / 60);
+  const [minutesInput, setMinutesInput] = useState(
+    String(DEFAULT_TIME_LIMIT_SECONDS / 60),
+  );
   const [selfLegend, setSelfLegend] = useState<string[]>([]);
   const [opponentLegend, setOpponentLegend] = useState<string[]>([]);
   const [selfBattlefields, setSelfBattlefields] = useState<string[]>([]);
@@ -45,15 +49,8 @@ export function PlaySetup({
 
   function validateStep(current: SetupStep): string | null {
     if (current === 1) {
-      const timeLimitSeconds = Math.round(minutes) * 60;
-      if (
-        !Number.isFinite(minutes) ||
-        timeLimitSeconds < MIN_TIME_LIMIT_SECONDS ||
-        timeLimitSeconds > MAX_TIME_LIMIT_SECONDS
-      ) {
-        return "O tempo por ronda vai de 5 minutos a 3 horas.";
-      }
-      return null;
+      const parsed = parseRoundMinutesInput(minutesInput);
+      return parsed.ok ? null : parsed.error;
     }
     if (current === 2) {
       if (!selfLegend[0] || !opponentLegend[0]) {
@@ -100,11 +97,16 @@ export function PlaySetup({
         return;
       }
     }
-    const timeLimitSeconds = Math.round(minutes) * 60;
+    const parsed = parseRoundMinutesInput(minutesInput);
+    if (!parsed.ok) {
+      setError(parsed.error);
+      setStep(1);
+      return;
+    }
     onStart({
       game: "riftbound",
       format,
-      timeLimitSeconds,
+      timeLimitSeconds: parsed.timeLimitSeconds,
       selfLegend: selfLegend[0],
       opponentLegend: opponentLegend[0],
       selfBattlefields,
@@ -123,10 +125,7 @@ export function PlaySetup({
         </p>
       </div>
 
-      <div className="space-y-1">
-        <p className="text-sm text-muted">
-          Passo {step} de {STEPS.length}
-        </p>
+      <div>
         <ol className="play-setup-steps" aria-label="Passos da configuração">
           {STEPS.map((entry) => {
             const active = entry.id === step;
@@ -180,12 +179,18 @@ export function PlaySetup({
             <span className="field-label">Tempo por ronda (minutos)</span>
             <input
               className="input-field w-full max-w-xs"
-              type="number"
-              min={5}
-              max={180}
-              value={minutes}
-              onChange={(event) => setMinutes(Number(event.target.value))}
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              spellCheck={false}
+              value={minutesInput}
+              onChange={(event) =>
+                setMinutesInput(sanitizeRoundMinutesInput(event.target.value))
+              }
             />
+            <span className="block text-sm text-muted">
+              0 desliga o relógio. Com relógio, de 5 a 180 minutos.
+            </span>
           </label>
         </div>
       ) : null}

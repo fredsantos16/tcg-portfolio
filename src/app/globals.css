@@ -402,6 +402,11 @@ body[data-play-match="1"] .main-with-mobile-nav {
   justify-content: center;
 }
 
+.play-clock-slot-untimed {
+  width: auto;
+  min-height: 0;
+}
+
 .play-center-track {
   display: flex;
   min-width: 0;

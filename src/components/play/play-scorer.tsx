@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { PlayMatchMenu } from "@/components/play/play-match-menu";
 import { PlayNamePicker } from "@/components/play/play-name-picker";
 import { snapshotPlayClock } from "@/lib/play/clock";
+import { hasPlayTimer } from "@/lib/play/time-limit";
 import {
   acceptAgreedDraw,
   canUndoMatch,
@@ -455,6 +456,7 @@ export function PlayScorer({
 }) {
   const [now, setNow] = useState(() => Date.now());
   const [fullscreen, setFullscreen] = useState(false);
+  const timed = hasPlayTimer(match.timeLimitSeconds);
 
   useEffect(() => {
     document.body.dataset.playMatch = "1";
@@ -464,9 +466,12 @@ export function PlayScorer({
   }, []);
 
   useEffect(() => {
+    if (!timed) {
+      return;
+    }
     const timer = window.setInterval(() => setNow(Date.now()), 250);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [timed]);
 
   useEffect(() => {
     function onFs() {
@@ -563,28 +568,36 @@ export function PlayScorer({
           </div>
 
           <div className="play-match-center">
-            <div className="play-clock-slot">
-              <div
-                className={`play-clock-rotated ${
-                  clock.expired ? "play-clock-overtime" : ""
-                }`}
-              >
-                <p
-                  className="font-hero text-2xl tabular-nums"
-                  aria-live="polite"
+            <div
+              className={
+                timed ? "play-clock-slot" : "play-clock-slot play-clock-slot-untimed"
+              }
+            >
+              {timed ? (
+                <div
+                  className={`play-clock-rotated ${
+                    clock.expired ? "play-clock-overtime" : ""
+                  }`}
                 >
-                  {clock.label}
-                </p>
-                {clock.expired ? (
-                  <p className="text-xs font-semibold">Tempo esgotado</p>
-                ) : (
-                  <p className="text-xs text-muted">Jogo {game.index}</p>
-                )}
-              </div>
+                  <p
+                    className="font-hero text-2xl tabular-nums"
+                    aria-live="polite"
+                  >
+                    {clock.label}
+                  </p>
+                  {clock.expired ? (
+                    <p className="text-xs font-semibold">Tempo esgotado</p>
+                  ) : (
+                    <p className="text-xs text-muted">Jogo {game.index}</p>
+                  )}
+                </div>
+              ) : (
+                <p className="text-xs text-muted">Jogo {game.index}</p>
+              )}
             </div>
             <div className="play-center-track">
               <PointBallRows points={game.points} />
-              {clock.expired ? (
+              {timed && clock.expired ? (
                 <button
                   type="button"
                   className="btn-primary play-end-time-btn"
@@ -623,16 +636,22 @@ export function PlayScorer({
       ) : match.phase === "between_games" ? (
         <>
           <div className="flex items-center justify-center gap-3 border-b border-border px-3 py-2">
-            <p
-              className={`font-hero text-3xl tabular-nums ${
-                clock.expired ? "play-clock-overtime" : ""
-              }`}
-              aria-live="polite"
-            >
-              {clock.label}
-            </p>
-            {clock.expired ? (
-              <p className="text-sm font-semibold text-brand-amber">Tempo esgotado</p>
+            {timed ? (
+              <>
+                <p
+                  className={`font-hero text-3xl tabular-nums ${
+                    clock.expired ? "play-clock-overtime" : ""
+                  }`}
+                  aria-live="polite"
+                >
+                  {clock.label}
+                </p>
+                {clock.expired ? (
+                  <p className="text-sm font-semibold text-brand-amber">Tempo esgotado</p>
+                ) : (
+                  <p className="text-sm text-muted">Jogo {game.index}</p>
+                )}
+              </>
             ) : (
               <p className="text-sm text-muted">Jogo {game.index}</p>
             )}
@@ -641,16 +660,20 @@ export function PlayScorer({
         </>
       ) : (
         <div className="flex min-h-0 flex-1 flex-col overflow-auto p-4">
-          <p
-            className={`font-hero text-3xl tabular-nums ${
-              clock.expired ? "play-clock-overtime" : ""
-            }`}
-            aria-live="polite"
-          >
-            {clock.label}
-          </p>
-          {clock.expired ? (
-            <p className="mt-1 text-sm font-semibold text-brand-amber">Tempo esgotado</p>
+          {timed ? (
+            <>
+              <p
+                className={`font-hero text-3xl tabular-nums ${
+                  clock.expired ? "play-clock-overtime" : ""
+                }`}
+                aria-live="polite"
+              >
+                {clock.label}
+              </p>
+              {clock.expired ? (
+                <p className="mt-1 text-sm font-semibold text-brand-amber">Tempo esgotado</p>
+              ) : null}
+            </>
           ) : null}
           <p className="mt-4 font-display">
             {match.result ? resultLabel(match.result) : "Partida terminada"}

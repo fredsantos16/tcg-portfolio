@@ -42,7 +42,7 @@ export const savedPlayMatchSchema = z.object({
   id: z.string().refine(isUuid, "id inválido"),
   game: z.string().refine(isGameSlug, "jogo inválido"),
   format: z.enum(PLAY_FORMATS),
-  timeLimitSeconds: z.number().int().min(60).max(3 * 60 * 60),
+  timeLimitSeconds: z.number().int().min(0).max(3 * 60 * 60),
   selfLegend: z.string().trim().min(1).max(120),
   opponentLegend: z.string().trim().min(1).max(120),
   firstPlayer: sideSchema.nullable(),

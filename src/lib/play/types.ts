@@ -20,6 +20,8 @@ export const RIFTBOUND_VICTORY_SCORE = 8;
 export const RIFTBOUND_FINAL_POINT_SCORE = 7;
 export const RIFTBOUND_TIME_WIN_LEAD = 2;
 export const DEFAULT_TIME_LIMIT_SECONDS = 60 * 60;
+/** 0 desliga o relógio. Com relógio, o mínimo continua a ser 5 minutos. */
+export const NO_TIME_LIMIT_SECONDS = 0;
 export const MIN_TIME_LIMIT_SECONDS = 5 * 60;
 export const MAX_TIME_LIMIT_SECONDS = 3 * 60 * 60;
 export const MAX_BATTLEFIELDS_PER_PLAYER = 3;
