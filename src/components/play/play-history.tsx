@@ -97,6 +97,9 @@ export function PlayRecentMatches({ matches }: { matches: SavedPlayMatch[] }) {
                       <div key={game.index} className="space-y-1">
                         <p className="font-semibold">
                           Jogo {game.index}: {game.selfScore}–{game.opponentScore}
+                          {game.winner
+                            ? ` · ${sideLabel(game.winner)}`
+                            : " · Empate"}
                         </p>
                         <p className="text-muted">
                           Battlefields: {game.selfBattlefields.join(", ")} vs{" "}

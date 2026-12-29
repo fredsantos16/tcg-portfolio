@@ -2,10 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { formatPlayClock, snapshotPlayClock } from "../src/lib/play/clock";
 import {
+  acceptAgreedDraw,
   createMatch,
   currentGame,
-  declareDraw,
+  declineAgreedDraw,
+  endGameAfterTime,
   gamesWon,
+  requestAgreedDraw,
+  resolveConquerFinalPoint,
   scoreGame,
   scorePoint,
   startNextGame,
@@ -32,13 +36,28 @@ function scoreMany(
   match: ReturnType<typeof createMatch>,
   side: "self" | "opponent",
   count: number,
-  method: "hold" | "conquer" | "ability" = "conquer",
+  method: "hold" | "conquer" | "ability" = "hold",
 ) {
   let next = match;
   for (let i = 0; i < count; i += 1) {
     next = scorePoint(next, side, method, 1_000 + i);
   }
   return next;
+}
+
+function winGame(
+  match: ReturnType<typeof createMatch>,
+  side: "self" | "opponent",
+) {
+  return scoreMany(match, side, 8, "hold");
+}
+
+function startBo3Game2(match: ReturnType<typeof createMatch>) {
+  return startNextGame(match, {
+    firstPlayer: "opponent",
+    selfBattlefields: ["Bandle Tree"],
+    opponentBattlefields: ["Baron Pit"],
+  });
 }
 
 test("um jogo acaba aos 8 pontos e o Best of 1 fecha a partida", () => {
@@ -54,7 +73,7 @@ test("um jogo acaba aos 8 pontos e o Best of 1 fecha a partida", () => {
 
 test("undo reabre o jogo depois do ponto da vitória", () => {
   let match = createMatch(baseSetup(), { startedAt: 0 });
-  match = scoreMany(match, "opponent", 8, "conquer");
+  match = winGame(match, "opponent");
   assert.equal(match.result, "loss");
   match = undoLastPoint(match);
   assert.equal(match.phase, "playing");
@@ -67,26 +86,153 @@ test("Best of 3 pede novo jogo até alguém ganhar dois", () => {
     { ...baseSetup(), format: "bo3" },
     { startedAt: 0 },
   );
-  match = scoreMany(match, "self", 8);
+  match = winGame(match, "self");
   assert.equal(match.phase, "between_games");
-  match = startNextGame(match, {
-    firstPlayer: "opponent",
-    selfBattlefields: ["Bandle Tree"],
-    opponentBattlefields: ["Baron Pit"],
-  });
-  match = scoreMany(match, "self", 8, "hold");
+  match = startBo3Game2(match);
+  match = winGame(match, "self");
   assert.equal(match.phase, "finished");
   assert.equal(match.result, "win");
   assert.deepEqual(gamesWon(match), { self: 2, opponent: 0 });
 });
 
-test("o empate só é aceite com o tempo esgotado", () => {
+test("Hold e Ability aos 7 marcam o 8.º ponto; Conquer pergunta pelos dois battlefields", () => {
   let match = createMatch(baseSetup(), { startedAt: 0 });
+  match = scoreMany(match, "self", 7, "hold");
+  const pending = scorePoint(match, "self", "conquer", 20);
+  assert.equal(pending.phase, "playing");
+  assert.equal(currentGame(pending).pendingConquer, "self");
+  assert.deepEqual(scoreGame(currentGame(pending)), { self: 7, opponent: 0 });
+
+  const declined = resolveConquerFinalPoint(pending, false, 21);
+  assert.equal(declined.phase, "playing");
+  assert.equal(currentGame(declined).pendingConquer, null);
+  assert.deepEqual(scoreGame(currentGame(declined)), { self: 7, opponent: 0 });
+  assert.equal(currentGame(declined).points.length, 7);
+
+  const askedAgain = scorePoint(declined, "self", "conquer", 22);
+  const undoneQuestion = undoLastPoint(askedAgain);
+  assert.equal(currentGame(undoneQuestion).pendingConquer, null);
+  assert.deepEqual(scoreGame(currentGame(undoneQuestion)), { self: 7, opponent: 0 });
+
+  const confirmed = resolveConquerFinalPoint(askedAgain, true, 23);
+  assert.equal(confirmed.phase, "finished");
+  assert.equal(confirmed.result, "win");
+  assert.deepEqual(scoreGame(currentGame(confirmed)), { self: 8, opponent: 0 });
+  const undoneWin = undoLastPoint(confirmed);
+  assert.equal(undoneWin.phase, "playing");
+  assert.deepEqual(scoreGame(currentGame(undoneWin)), { self: 7, opponent: 0 });
+});
+
+test("depois do tempo, vantagem de 2 fecha o jogo e vantagem de 1 é empate", () => {
+  let lead = createMatch(baseSetup(), {
+    id: "11111111-1111-4111-8111-111111111111",
+    startedAt: 0,
+  });
+  lead = scoreMany(lead, "self", 4, "hold");
+  lead = scoreMany(lead, "opponent", 2, "ability");
+  assert.equal(endGameAfterTime(lead, 10, false).phase, "playing");
+  lead = scorePoint(lead, "self", "hold", 3_600_100);
+  assert.deepEqual(scoreGame(currentGame(lead)), { self: 5, opponent: 2 });
+  lead = endGameAfterTime(lead, 3_600_200, true);
+  assert.equal(lead.phase, "finished");
+  assert.equal(lead.result, "win");
+  assert.equal(currentGame(lead).winner, "self");
+  assert.equal(currentGame(lead).endReason, "time");
+  const savedLead = parseSavedPlayMatch(toSavedPlayMatch(lead, 3_600_200));
+  assert.equal(savedLead.result, "win");
+  assert.equal(savedLead.games[0]?.selfScore, 5);
+
+  let close = createMatch(baseSetup(), {
+    id: "22222222-2222-4222-8222-222222222222",
+    startedAt: 0,
+  });
+  close = scoreMany(close, "self", 4, "hold");
+  close = scoreMany(close, "opponent", 3, "ability");
+  close = endGameAfterTime(close, 3_600_200, true);
+  assert.equal(close.phase, "finished");
+  assert.equal(close.result, "draw");
+  assert.equal(currentGame(close).drawn, true);
+  assert.equal(currentGame(close).winner, null);
+  const savedClose = parseSavedPlayMatch(toSavedPlayMatch(close, 3_600_200));
+  assert.equal(savedClose.result, "draw");
+});
+
+test("o empate combinado precisa de pedido e aceitação, mesmo antes do tempo", () => {
+  let match = createMatch(baseSetup(), {
+    id: "33333333-3333-4333-8333-333333333333",
+    startedAt: 0,
+  });
   match = scorePoint(match, "self", "hold", 10);
-  assert.equal(declareDraw(match, 20, false).phase, "playing");
-  match = declareDraw(match, 3_600_000, true);
+  match = requestAgreedDraw(match, "self");
+  assert.equal(match.drawRequestedBy, "self");
+  match = declineAgreedDraw(match);
+  assert.equal(match.phase, "playing");
+  assert.equal(match.drawRequestedBy, null);
+  match = requestAgreedDraw(match, "opponent");
+  match = acceptAgreedDraw(match, 20);
   assert.equal(match.phase, "finished");
   assert.equal(match.result, "draw");
+  assert.equal(currentGame(match).drawn, true);
+  const saved = parseSavedPlayMatch(toSavedPlayMatch(match, 20));
+  assert.equal(saved.result, "draw");
+  const reopened = undoLastPoint(match);
+  assert.equal(reopened.phase, "playing");
+  assert.equal(currentGame(reopened).drawn, false);
+  assert.deepEqual(scoreGame(currentGame(reopened)), { self: 1, opponent: 0 });
+});
+
+test("Best of 3: vitória no jogo 1 e empate no jogo 2 fecha a partida", () => {
+  let match = createMatch(
+    { ...baseSetup(), format: "bo3" },
+    { id: "44444444-4444-4444-8444-444444444444", startedAt: 0 },
+  );
+  match = winGame(match, "self");
+  match = startBo3Game2(match);
+  match = requestAgreedDraw(match, "self");
+  match = acceptAgreedDraw(match, 40);
+  assert.equal(match.phase, "finished");
+  assert.equal(match.result, "win");
+  assert.equal(match.games.length, 2);
+  assert.deepEqual(gamesWon(match), { self: 1, opponent: 0 });
+  const saved = parseSavedPlayMatch(toSavedPlayMatch(match, 40));
+  assert.equal(saved.result, "win");
+  assert.equal(saved.games[1]?.winner, null);
+});
+
+test("Best of 3: 1–1 e empate no jogo 3 é empate da partida", () => {
+  let match = createMatch(
+    { ...baseSetup(), format: "bo3" },
+    { id: "55555555-5555-4555-8555-555555555555", startedAt: 0 },
+  );
+  match = winGame(match, "self");
+  match = startBo3Game2(match);
+  match = winGame(match, "opponent");
+  match = startNextGame(match, {
+    firstPlayer: "self",
+    selfBattlefields: ["Bandle Tree"],
+    opponentBattlefields: ["Baron Pit"],
+  });
+  match = endGameAfterTime(match, 3_600_000, true);
+  assert.equal(match.phase, "finished");
+  assert.equal(match.result, "draw");
+  assert.deepEqual(gamesWon(match), { self: 1, opponent: 1 });
+  const saved = parseSavedPlayMatch(toSavedPlayMatch(match, 3_600_000));
+  assert.equal(saved.result, "draw");
+});
+
+test("Best of 3: empate no primeiro jogo com 0–0 é empate da partida", () => {
+  let match = createMatch(
+    { ...baseSetup(), format: "bo3" },
+    { id: "66666666-6666-4666-8666-666666666666", startedAt: 0 },
+  );
+  match = requestAgreedDraw(match, "opponent");
+  match = acceptAgreedDraw(match, 15);
+  assert.equal(match.phase, "finished");
+  assert.equal(match.result, "draw");
+  assert.equal(match.games.length, 1);
+  assert.deepEqual(gamesWon(match), { self: 0, opponent: 0 });
+  const saved = parseSavedPlayMatch(toSavedPlayMatch(match, 15));
+  assert.equal(saved.result, "draw");
 });
 
 test("o relógio conta para trás e depois mostra o extra com +", () => {

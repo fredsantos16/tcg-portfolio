@@ -5,16 +5,21 @@ import { useEffect, useState } from "react";
 import { PlayNamePicker } from "@/components/play/play-name-picker";
 import { snapshotPlayClock } from "@/lib/play/clock";
 import {
+  acceptAgreedDraw,
+  canUndoMatch,
   currentGame,
-  declareDraw,
+  declineAgreedDraw,
+  endGameAfterTime,
   gamesWon,
   lastGameLoser,
+  requestAgreedDraw,
+  resolveConquerFinalPoint,
   scoreGame,
   scorePoint,
   startNextGame,
   undoLastPoint,
 } from "@/lib/play/match";
-import { methodLabel, resultLabel, sideLabel } from "@/lib/play/stats";
+import { methodLabel, methodMark, resultLabel, sideLabel } from "@/lib/play/stats";
 import type {
   PlayCatalog,
   PlayMatchState,
@@ -23,18 +28,6 @@ import type {
 } from "@/lib/play/types";
 
 const METHODS: PlayPointMethod[] = ["hold", "conquer", "ability"];
-
-function canUndoMatch(match: PlayMatchState): boolean {
-  const game = currentGame(match);
-  if (game.points.length > 0) {
-    return true;
-  }
-  if (match.games.length < 2) {
-    return false;
-  }
-  const previous = match.games[match.games.length - 2];
-  return Boolean(previous && previous.points.length > 0);
-}
 
 function PointButtons({
   side,
@@ -66,22 +59,123 @@ function PointButtons({
   );
 }
 
+function DrawControls({
+  side,
+  requestedBy,
+  disabled,
+  onRequest,
+  onAccept,
+  onDecline,
+}: {
+  side: PlaySide;
+  requestedBy: PlaySide | null;
+  disabled: boolean;
+  onRequest: (side: PlaySide) => void;
+  onAccept: () => void;
+  onDecline: () => void;
+}) {
+  if (requestedBy === side) {
+    return (
+      <p className="play-draw-wait" role="status">
+        Empate pedido. À espera da resposta.
+      </p>
+    );
+  }
+  if (requestedBy && requestedBy !== side) {
+    return (
+      <div className="play-draw-actions">
+        <button
+          type="button"
+          className="play-choice play-choice-active"
+          onClick={onAccept}
+        >
+          Aceitar empate
+        </button>
+        <button type="button" className="play-choice" onClick={onDecline}>
+          Recusar
+        </button>
+      </div>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className="play-draw-request"
+      disabled={disabled}
+      onClick={() => onRequest(side)}
+    >
+      Pedir empate
+    </button>
+  );
+}
+
+function ConquerFinalPointQuestion({
+  side,
+  onResolve,
+}: {
+  side: PlaySide;
+  onResolve: (bothBattlefieldsScored: boolean) => void;
+}) {
+  return (
+    <div
+      className="play-conquer-question"
+      role="dialog"
+      aria-labelledby={`conquer-final-${side}`}
+    >
+      <p id={`conquer-final-${side}`} className="font-semibold">
+        Os dois battlefields foram marcados neste turno?
+      </p>
+      <p className="text-sm">
+        Sim marca o 8.º ponto. Não: compras uma carta e ficas nos 7.
+      </p>
+      <div className="play-draw-actions">
+        <button
+          type="button"
+          className="play-choice play-choice-active"
+          onClick={() => onResolve(true)}
+        >
+          Sim, marcar o ponto
+        </button>
+        <button
+          type="button"
+          className="play-choice"
+          onClick={() => onResolve(false)}
+        >
+          Não, fico nos 7
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function SidePanel({
   side,
   legend,
   score,
   disabled,
   undoDisabled,
+  requestedBy,
+  pendingConquer,
   onScore,
   onUndo,
+  onRequestDraw,
+  onAcceptDraw,
+  onDeclineDraw,
+  onResolveConquer,
 }: {
   side: PlaySide;
   legend: string;
   score: number;
   disabled: boolean;
   undoDisabled: boolean;
+  requestedBy: PlaySide | null;
+  pendingConquer: PlaySide | null;
   onScore: (side: PlaySide, method: PlayPointMethod) => void;
   onUndo: () => void;
+  onRequestDraw: (side: PlaySide) => void;
+  onAcceptDraw: () => void;
+  onDeclineDraw: () => void;
+  onResolveConquer: (bothBattlefieldsScored: boolean) => void;
 }) {
   const opponent = side === "opponent";
   return (
@@ -93,14 +187,26 @@ function SidePanel({
           <p className="play-side-kicker">{opponent ? "Adversário" : "Tu"}</p>
           <p className="font-display truncate">{legend}</p>
         </div>
-        <button
-          type="button"
-          className="play-undo-btn"
-          disabled={undoDisabled}
-          onClick={onUndo}
-        >
-          Anular
-        </button>
+        <div className="flex shrink-0 flex-wrap justify-end gap-2">
+          {pendingConquer || requestedBy ? null : (
+            <button
+              type="button"
+              className="play-draw-request"
+              disabled={disabled}
+              onClick={() => onRequestDraw(side)}
+            >
+              Pedir empate
+            </button>
+          )}
+          <button
+            type="button"
+            className="play-undo-btn"
+            disabled={undoDisabled}
+            onClick={onUndo}
+          >
+            Anular
+          </button>
+        </div>
       </div>
       <p
         className="play-score tabular-nums"
@@ -108,34 +214,75 @@ function SidePanel({
       >
         {score}
       </p>
-      <PointButtons side={side} disabled={disabled} onScore={onScore} />
+      {pendingConquer === side ? (
+        <ConquerFinalPointQuestion side={side} onResolve={onResolveConquer} />
+      ) : (
+        <>
+          <PointButtons side={side} disabled={disabled} onScore={onScore} />
+          {requestedBy ? (
+            <DrawControls
+              side={side}
+              requestedBy={requestedBy}
+              disabled={disabled}
+              onRequest={onRequestDraw}
+              onAccept={onAcceptDraw}
+              onDecline={onDeclineDraw}
+            />
+          ) : null}
+        </>
+      )}
     </section>
   );
 }
 
-function SharedPointOrder({
+function PointBallRows({
   points,
 }: {
   points: PlayMatchState["games"][number]["points"];
 }) {
-  if (points.length === 0) {
-    return <p className="text-xs text-muted">Ainda sem pontos.</p>;
+  const opponentPoints = points.filter((point) => point.side === "opponent");
+  const selfPoints = points.filter((point) => point.side === "self");
+
+  function row(
+    side: PlaySide,
+    sidePoints: PlayMatchState["games"][number]["points"],
+  ) {
+    return (
+      <ol
+        className={`play-point-row ${
+          side === "opponent" ? "play-point-row-opponent" : "play-point-row-self"
+        }`}
+        aria-label={`Pontos de ${sideLabel(side)}`}
+      >
+        {sidePoints.length === 0 ? (
+          <li className="play-point-empty">—</li>
+        ) : (
+          sidePoints.map((point, index) => (
+            <li
+              key={point.seq}
+              className={`play-point-ball ${
+                side === "opponent"
+                  ? "play-point-ball-opponent"
+                  : "play-point-ball-self"
+              }`}
+              title={`${index + 1}. ${methodLabel(point.method)}`}
+            >
+              <span aria-hidden>{methodMark(point.method)}</span>
+              <span className="sr-only">
+                {index + 1}. {methodLabel(point.method)}
+              </span>
+            </li>
+          ))
+        )}
+      </ol>
+    );
   }
+
   return (
-    <ol className="play-point-order" aria-label="Ordem dos pontos">
-      {points.map((point) => (
-        <li
-          key={point.seq}
-          className={`rounded-full px-2 py-1 ${
-            point.side === "opponent"
-              ? "bg-brand-dark-teal text-brand-off-white"
-              : "bg-brand-aquamarine text-brand-dark-teal"
-          }`}
-        >
-          {point.seq}. {sideLabel(point.side)} · {methodLabel(point.method)}
-        </li>
-      ))}
-    </ol>
+    <div className="play-point-rows">
+      {row("opponent", opponentPoints)}
+      {row("self", selfPoints)}
+    </div>
   );
 }
 
@@ -320,7 +467,10 @@ export function PlayScorer({
   const game = currentGame(match);
   const scores = scoreGame(game);
   const wins = gamesWon(match);
-  const scoringLocked = match.phase !== "playing";
+  const scoringLocked =
+    match.phase !== "playing" ||
+    Boolean(game.pendingConquer) ||
+    Boolean(match.drawRequestedBy);
   const undoDisabled = !canUndoMatch(match);
   const playing = match.phase === "playing";
 
@@ -389,34 +539,59 @@ export function PlayScorer({
               score={scores.opponent}
               disabled={scoringLocked}
               undoDisabled={undoDisabled}
+              requestedBy={match.drawRequestedBy}
+              pendingConquer={game.pendingConquer}
               onScore={(side, method) => onChange(scorePoint(match, side, method))}
               onUndo={undo}
+              onRequestDraw={(side) => onChange(requestAgreedDraw(match, side))}
+              onAcceptDraw={() => onChange(acceptAgreedDraw(match))}
+              onDeclineDraw={() => onChange(declineAgreedDraw(match))}
+              onResolveConquer={(both) =>
+                onChange(resolveConquerFinalPoint(match, both))
+              }
             />
           </div>
 
           <div className="play-match-center">
-            <div className="flex items-center justify-center gap-3">
-              <p
-                className={`font-hero text-2xl tabular-nums ${
+            <div className="play-clock-slot">
+              <div
+                className={`play-clock-rotated ${
                   clock.expired ? "play-clock-overtime" : ""
                 }`}
-                aria-live="polite"
               >
-                {clock.label}
-              </p>
-              {clock.expired ? (
-                <p className="text-sm font-semibold text-brand-amber">Tempo esgotado</p>
-              ) : (
-                <p className="text-sm text-muted">
-                  Jogo {game.index}
-                  {game.firstPlayer ? ` · começa ${sideLabel(game.firstPlayer)}` : ""}
+                <p
+                  className="font-hero text-2xl tabular-nums"
+                  aria-live="polite"
+                >
+                  {clock.label}
                 </p>
-              )}
+                {clock.expired ? (
+                  <p className="text-xs font-semibold">Tempo esgotado</p>
+                ) : (
+                  <p className="text-xs text-muted">
+                    Jogo {game.index}
+                    {game.firstPlayer
+                      ? ` · começa ${sideLabel(game.firstPlayer)}`
+                      : ""}
+                  </p>
+                )}
+              </div>
             </div>
-            <SharedPointOrder points={game.points} />
-            <p className="truncate text-center text-xs text-muted">
-              {game.selfBattlefields.join(" · ")} vs {game.opponentBattlefields.join(" · ")}
-            </p>
+            <div className="play-center-track">
+              <PointBallRows points={game.points} />
+              {clock.expired ? (
+                <button
+                  type="button"
+                  className="btn-primary play-end-time-btn"
+                  disabled={Boolean(game.pendingConquer)}
+                  onClick={() =>
+                    onChange(endGameAfterTime(match, Date.now(), true))
+                  }
+                >
+                  Terminar jogo
+                </button>
+              ) : null}
+            </div>
           </div>
 
           <div className="play-match-half">
@@ -426,8 +601,16 @@ export function PlayScorer({
               score={scores.self}
               disabled={scoringLocked}
               undoDisabled={undoDisabled}
+              requestedBy={match.drawRequestedBy}
+              pendingConquer={game.pendingConquer}
               onScore={(side, method) => onChange(scorePoint(match, side, method))}
               onUndo={undo}
+              onRequestDraw={(side) => onChange(requestAgreedDraw(match, side))}
+              onAcceptDraw={() => onChange(acceptAgreedDraw(match))}
+              onDeclineDraw={() => onChange(declineAgreedDraw(match))}
+              onResolveConquer={(both) =>
+                onChange(resolveConquerFinalPoint(match, both))
+              }
             />
           </div>
         </div>
@@ -468,11 +651,12 @@ export function PlayScorer({
           </p>
           <p className="mt-1 text-sm text-muted">
             Jogos {wins.self}–{wins.opponent}. {match.selfLegend} {scores.self}–
-            {scores.opponent} {match.opponentLegend}. A partida fica no histórico
-            deste separador.
+            {scores.opponent} {match.opponentLegend}
+            {game.drawn ? " · este jogo ficou empatado" : ""}. A partida fica no
+            histórico deste separador.
           </p>
           <div className="mt-4">
-            <SharedPointOrder points={game.points} />
+            <PointBallRows points={game.points} />
           </div>
           {saveError ? <p className="mt-2 text-sm text-danger">{saveError}</p> : null}
           <div className="mt-4 flex flex-wrap gap-2">
@@ -505,15 +689,6 @@ export function PlayScorer({
           >
             Sair
           </button>
-          {clock.expired && match.phase === "playing" ? (
-            <button
-              type="button"
-              className="btn-primary"
-              onClick={() => onChange(declareDraw(match, Date.now(), true))}
-            >
-              Declarar empate
-            </button>
-          ) : null}
         </div>
       )}
     </div>

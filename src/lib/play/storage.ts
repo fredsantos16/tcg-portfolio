@@ -1,3 +1,4 @@
+import { normalizeStoredMatch } from "@/lib/play/normalize";
 import type { PlayMatchState } from "@/lib/play/types";
 
 const STORAGE_PREFIX = "sealedup.play.riftbound.";
@@ -19,7 +20,7 @@ export function readStoredMatch(userId: string): PlayMatchState | null {
     if (!parsed || typeof parsed.id !== "string" || !Array.isArray(parsed.games)) {
       return null;
     }
-    return parsed;
+    return normalizeStoredMatch(parsed);
   } catch {
     return null;
   }

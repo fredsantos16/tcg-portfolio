@@ -1,6 +1,8 @@
 import {
   DEFAULT_TIME_LIMIT_SECONDS,
   MAX_BATTLEFIELDS_PER_PLAYER,
+  RIFTBOUND_FINAL_POINT_SCORE,
+  RIFTBOUND_TIME_WIN_LEAD,
   RIFTBOUND_VICTORY_SCORE,
   type PlayFormat,
   type PlayGameState,
@@ -75,6 +77,32 @@ export function matchResultFromWins(
   return null;
 }
 
+export function matchResultAfterDrawnGame(wins: {
+  self: number;
+  opponent: number;
+}): PlayMatchResult {
+  if (wins.self > wins.opponent) {
+    return "win";
+  }
+  if (wins.opponent > wins.self) {
+    return "loss";
+  }
+  return "draw";
+}
+
+export function needsConquerFinalPointQuestion(
+  game: PlayGameState,
+  side: PlaySide,
+  method: PlayPointMethod,
+): boolean {
+  if (method !== "conquer") {
+    return false;
+  }
+  const scores = scoreGame(game);
+  const current = side === "self" ? scores.self : scores.opponent;
+  return current === RIFTBOUND_FINAL_POINT_SCORE;
+}
+
 function normalizeNames(names: string[]): string[] {
   const seen = new Set<string>();
   const result: string[] = [];
@@ -122,6 +150,9 @@ function newGame(
     firstPlayer,
     points: [],
     winner: null,
+    drawn: false,
+    endReason: null,
+    pendingConquer: null,
   };
 }
 
@@ -151,6 +182,7 @@ export function createMatch(
     phase: "playing",
     result: null,
     endedAt: null,
+    drawRequestedBy: null,
   };
 }
 
@@ -166,31 +198,58 @@ function withUpdatedGame(
   };
 }
 
-function settleAfterGame(match: PlayMatchState, endedAt: number): PlayMatchState {
+function scoringBlocked(match: PlayMatchState, game: PlayGameState): boolean {
+  return (
+    match.phase !== "playing" ||
+    Boolean(game.winner) ||
+    game.drawn ||
+    Boolean(game.pendingConquer) ||
+    Boolean(match.drawRequestedBy)
+  );
+}
+
+function settleAfterWonGame(
+  match: PlayMatchState,
+  endedAt: number,
+): PlayMatchState {
   const wins = gamesWon(match);
   const result = matchResultFromWins(match.format, wins);
   if (result) {
-    return { ...match, phase: "finished", result, endedAt };
+    return { ...match, phase: "finished", result, endedAt, drawRequestedBy: null };
   }
   if (match.format === "bo1") {
-    return { ...match, phase: "finished", result: result ?? "draw", endedAt };
+    return {
+      ...match,
+      phase: "finished",
+      result: "draw",
+      endedAt,
+      drawRequestedBy: null,
+    };
   }
-  return { ...match, phase: "between_games" };
+  return { ...match, phase: "between_games", drawRequestedBy: null };
 }
 
-export function scorePoint(
+function settleAfterDrawnGame(
+  match: PlayMatchState,
+  endedAt: number,
+): PlayMatchState {
+  const result = matchResultAfterDrawnGame(gamesWon(match));
+  return {
+    ...match,
+    phase: "finished",
+    result,
+    endedAt,
+    drawRequestedBy: null,
+  };
+}
+
+function applyScoredPoint(
   match: PlayMatchState,
   side: PlaySide,
   method: PlayPointMethod,
-  now = Date.now(),
+  now: number,
 ): PlayMatchState {
-  if (match.phase !== "playing") {
-    return match;
-  }
   const game = currentGame(match);
-  if (game.winner) {
-    return match;
-  }
   const point: PlayPointEvent = {
     seq: game.points.length + 1,
     side,
@@ -199,6 +258,7 @@ export function scorePoint(
   const nextGame: PlayGameState = {
     ...game,
     points: [...game.points, point],
+    pendingConquer: null,
   };
   const scores = scoreGame(nextGame);
   const reached =
@@ -208,7 +268,62 @@ export function scorePoint(
     return withUpdatedGame(match, nextGame);
   }
   nextGame.winner = side;
-  return settleAfterGame(withUpdatedGame(match, nextGame), now);
+  nextGame.drawn = false;
+  nextGame.endReason = "victory_score";
+  return settleAfterWonGame(withUpdatedGame(match, nextGame), now);
+}
+
+export function scorePoint(
+  match: PlayMatchState,
+  side: PlaySide,
+  method: PlayPointMethod,
+  now = Date.now(),
+): PlayMatchState {
+  const game = currentGame(match);
+  if (scoringBlocked(match, game)) {
+    return match;
+  }
+  if (needsConquerFinalPointQuestion(game, side, method)) {
+    return withUpdatedGame(match, { ...game, pendingConquer: side });
+  }
+  return applyScoredPoint(match, side, method, now);
+}
+
+export function resolveConquerFinalPoint(
+  match: PlayMatchState,
+  bothBattlefieldsScored: boolean,
+  now = Date.now(),
+): PlayMatchState {
+  if (match.phase !== "playing") {
+    return match;
+  }
+  const game = currentGame(match);
+  const side = game.pendingConquer;
+  if (!side || game.winner || game.drawn) {
+    return match;
+  }
+  if (!bothBattlefieldsScored) {
+    return withUpdatedGame(
+      { ...match, drawRequestedBy: null },
+      { ...game, pendingConquer: null },
+    );
+  }
+  return applyScoredPoint(
+    { ...match, drawRequestedBy: null },
+    side,
+    "conquer",
+    now,
+  );
+}
+
+function reopenGame(game: PlayGameState): PlayGameState {
+  return {
+    ...game,
+    winner: null,
+    drawn: false,
+    endReason: null,
+    pendingConquer: null,
+  };
 }
 
 export function undoLastPoint(match: PlayMatchState): PlayMatchState {
@@ -216,37 +331,66 @@ export function undoLastPoint(match: PlayMatchState): PlayMatchState {
     return match;
   }
 
+  const game = currentGame(match);
+
+  if (game.pendingConquer) {
+    return withUpdatedGame(match, { ...game, pendingConquer: null });
+  }
+
+  if (match.drawRequestedBy && match.phase === "playing") {
+    return { ...match, drawRequestedBy: null };
+  }
+
   if (match.phase === "between_games" || match.phase === "finished") {
-    const last = currentGame(match);
-    if (last.points.length === 0) {
+    if (game.endReason === "time" || game.endReason === "agreed_draw") {
+      return {
+        ...withUpdatedGame(match, reopenGame(game)),
+        phase: "playing",
+        result: null,
+        endedAt: null,
+        drawRequestedBy: null,
+      };
+    }
+    if (game.points.length === 0) {
       return match;
     }
     const reopened: PlayGameState = {
-      ...last,
-      points: last.points.slice(0, -1),
-      winner: null,
+      ...reopenGame(game),
+      points: game.points.slice(0, -1),
     };
     return {
       ...withUpdatedGame(match, reopened),
       phase: "playing",
       result: null,
       endedAt: null,
+      drawRequestedBy: null,
     };
   }
 
-  const game = currentGame(match);
   if (game.points.length === 0) {
     if (match.games.length === 1) {
       return match;
     }
     const previous = match.games[match.games.length - 2];
-    if (!previous || previous.points.length === 0) {
+    if (!previous) {
+      return match;
+    }
+    if (previous.endReason === "time" || previous.endReason === "agreed_draw") {
+      return {
+        ...match,
+        games: [...match.games.slice(0, -2), reopenGame(previous)],
+        phase: "playing",
+        result: null,
+        endedAt: null,
+        drawRequestedBy: null,
+      };
+    }
+    if (previous.points.length === 0) {
       return match;
     }
     const reopenedPrevious: PlayGameState = {
-      ...previous,
+      ...reopenGame(previous),
       points: previous.points.slice(0, -1),
-      winner: null,
     };
     return {
       ...match,
@@ -254,6 +398,7 @@ export function undoLastPoint(match: PlayMatchState): PlayMatchState {
       phase: "playing",
       result: null,
       endedAt: null,
+      drawRequestedBy: null,
     };
   }
 
@@ -261,6 +406,9 @@ export function undoLastPoint(match: PlayMatchState): PlayMatchState {
     ...game,
     points: game.points.slice(0, -1),
     winner: null,
+    drawn: false,
+    endReason: null,
+    pendingConquer: null,
   });
 }
 
@@ -276,7 +424,7 @@ export function startNextGame(
     return match;
   }
   const last = currentGame(match);
-  if (!last.winner) {
+  if (!last.winner || last.drawn) {
     return match;
   }
   return {
@@ -291,23 +439,88 @@ export function startNextGame(
       ),
     ],
     phase: "playing",
+    drawRequestedBy: null,
   };
 }
 
-export function declareDraw(
+export function requestAgreedDraw(
+  match: PlayMatchState,
+  side: PlaySide,
+): PlayMatchState {
+  if (match.phase !== "playing") {
+    return match;
+  }
+  const game = currentGame(match);
+  if (game.winner || game.drawn || game.pendingConquer || match.drawRequestedBy) {
+    return match;
+  }
+  return { ...match, drawRequestedBy: side };
+}
+
+export function declineAgreedDraw(match: PlayMatchState): PlayMatchState {
+  if (match.phase !== "playing" || !match.drawRequestedBy) {
+    return match;
+  }
+  return { ...match, drawRequestedBy: null };
+}
+
+export function acceptAgreedDraw(
+  match: PlayMatchState,
+  now = Date.now(),
+): PlayMatchState {
+  if (match.phase !== "playing" || !match.drawRequestedBy) {
+    return match;
+  }
+  const game = currentGame(match);
+  if (game.winner || game.drawn || game.pendingConquer) {
+    return match;
+  }
+  const drawnGame: PlayGameState = {
+    ...game,
+    winner: null,
+    drawn: true,
+    endReason: "agreed_draw",
+    pendingConquer: null,
+  };
+  return settleAfterDrawnGame(withUpdatedGame(match, drawnGame), now);
+}
+
+export function endGameAfterTime(
   match: PlayMatchState,
   now: number,
   timeExpired: boolean,
 ): PlayMatchState {
-  if (!timeExpired || match.phase === "finished") {
+  if (!timeExpired || match.phase !== "playing") {
     return match;
   }
-  return {
-    ...match,
-    phase: "finished",
-    result: "draw",
-    endedAt: now,
+  const game = currentGame(match);
+  if (game.winner || game.drawn || game.pendingConquer) {
+    return match;
+  }
+  const scores = scoreGame(game);
+  const lead = scores.self - scores.opponent;
+  if (Math.abs(lead) >= RIFTBOUND_TIME_WIN_LEAD) {
+    const winner: PlaySide = lead > 0 ? "self" : "opponent";
+    const wonGame: PlayGameState = {
+      ...game,
+      winner,
+      drawn: false,
+      endReason: "time",
+      pendingConquer: null,
+    };
+    return settleAfterWonGame(
+      { ...withUpdatedGame(match, wonGame), drawRequestedBy: null },
+      now,
+    );
+  }
+  const drawnGame: PlayGameState = {
+    ...game,
+    winner: null,
+    drawn: true,
+    endReason: "time",
+    pendingConquer: null,
   };
+  return settleAfterDrawnGame(withUpdatedGame(match, drawnGame), now);
 }
 
 export function lastGameLoser(match: PlayMatchState): PlaySide | null {
@@ -329,4 +542,29 @@ export function usedBattlefields(
     names.push(...list);
   }
   return names;
+}
+
+export function canUndoMatch(match: PlayMatchState): boolean {
+  const game = currentGame(match);
+  if (game.pendingConquer || match.drawRequestedBy) {
+    return true;
+  }
+  if (game.endReason === "time" || game.endReason === "agreed_draw") {
+    return true;
+  }
+  if (game.points.length > 0) {
+    return true;
+  }
+  if (match.games.length < 2) {
+    return false;
+  }
+  const previous = match.games[match.games.length - 2];
+  if (!previous) {
+    return false;
+  }
+  return (
+    previous.points.length > 0 ||
+    previous.endReason === "time" ||
+    previous.endReason === "agreed_draw"
+  );
 }
