@@ -437,9 +437,12 @@ body[data-play-match="1"] .main-with-mobile-nav {
 
 .play-point-row {
   display: flex;
+  width: 100%;
   min-height: 1.35rem;
+  flex-direction: row-reverse;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-start;
   gap: 0.25rem;
   margin: 0;
   padding: 0;
