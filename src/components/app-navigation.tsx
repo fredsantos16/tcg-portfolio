@@ -8,6 +8,7 @@ import {
   Layers,
   LogOut,
   ScanLine,
+  Swords,
   Users,
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -20,7 +21,7 @@ import { stopActiveCameraStreams } from "@/lib/stop-active-camera-streams";
 export const NAV_LINKS = [
   { href: "/collection", label: "Coleção", icon: Layers },
   { href: "/portfolio", label: "Valor", icon: ChartNoAxesCombined },
-  { href: "/friends", label: "Amigos", icon: Users },
+  { href: "/play", label: "Play", icon: Swords },
   { href: "/scan", label: "Scan", icon: ScanLine },
 ] as const;
 
@@ -181,6 +182,13 @@ export function AccountMenu({ email }: { email?: string | null }) {
       {open ? (
         <div className="absolute right-0 top-full z-40 mt-1 w-64 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-surface p-1 shadow-lg">
           {email ? <p className="break-all px-3 py-2 text-sm text-muted">{email}</p> : null}
+          <Link
+            href="/friends"
+            className="btn-ghost flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-2 text-sm"
+            onClick={() => setOpen(false)}
+          >
+            <Users size={16} aria-hidden /> Amigos
+          </Link>
           <form action={signOutAction}>
             <button
               type="submit"

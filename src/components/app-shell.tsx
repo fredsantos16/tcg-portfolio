@@ -25,7 +25,7 @@ export function AppShell({
       <a href="#main-content" className="skip-link">
         Saltar para o conteúdo
       </a>
-      <header className="safe-area-top sticky top-0 z-20 border-b border-brand-teal/15 bg-header-bg/95 backdrop-blur">
+      <header className="app-header safe-area-top sticky top-0 z-20 border-b border-brand-teal/15 bg-header-bg/95 backdrop-blur">
         <div className="app-container flex items-center justify-between gap-3 py-3">
           <Link
             href="/collection"

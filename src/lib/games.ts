@@ -7,6 +7,13 @@ export const GAME_LABELS: Record<GameSlug, string> = {
   riftbound: "Riftbound",
 };
 
+/** Jogos com marcador de partida. Os restantes aparecem no picker como «em breve». */
+export const PLAY_IMPLEMENTED_GAMES = ["riftbound"] as const satisfies readonly GameSlug[];
+
+export function isPlayImplemented(game: GameSlug): boolean {
+  return (PLAY_IMPLEMENTED_GAMES as readonly string[]).includes(game);
+}
+
 export type GameFilter = "all" | GameSlug;
 
 export function isGameSlug(value: string): value is GameSlug {

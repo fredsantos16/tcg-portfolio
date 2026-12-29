@@ -4,7 +4,7 @@ Este documento descreve **com que ferramentas** a app é feita e **para quê**, 
 
 ## O que é a aplicação?
 
-É um **site que se comporta como app no telemóvel** (PWA): guardas a tua coleção de cartas Riftbound, vês quanto vale em euros, partilhas com amigos do grupo e podes fotografar várias cartas de uma vez para as adicionar. Na **Coleção** podes filtrar por TCG (Todos ou Riftbound); o valor estimado dessa página segue o filtro. Na pesquisa, cada sugestão mostra a imagem, o nome e o set com o número de coleção (`OGN 196/298`), lidos do catálogo local (`set_code`, `collector_number` e `riftbound_id`). Sem número, a linha de baixo continua a ser o set como antes. As cópias iguais juntam-se num cartão (2 normal + 1 foil = 3). O preço no cartão é o de uma carta, da versão mais cara que tens. Por baixo aparece o desempenho por carta, por exemplo `+0,42€ (+8%)`. As cartas que já tinhas quando isto começou ficam sem essa linha até adicionares uma cópia nova. Tocas na carta para veres as versões, o mesmo preço e desempenho, e um gráfico pequeno só com os acabamentos que o catálogo diz que existem. O **Valor** tem outro filtro, só para esse ecrã. Mostra o valor de hoje, a variação desse valor e o desempenho: o trend de hoje comparado com o trend do dia em que cada cópia entrou. O gráfico alterna entre **Valor** e **Desempenho**.
+É um **site que se comporta como app no telemóvel** (PWA): guardas a tua coleção de cartas Riftbound, vês quanto vale em euros, partilhas com amigos do grupo, marcas partidas no separador **Play** e podes fotografar várias cartas de uma vez para as adicionar. Na **Coleção** podes filtrar por TCG (Todos ou Riftbound); o valor estimado dessa página segue o filtro. Na pesquisa, cada sugestão mostra a imagem, o nome e o set com o número de coleção (`OGN 196/298`), lidos do catálogo local (`set_code`, `collector_number` e `riftbound_id`). Sem número, a linha de baixo continua a ser o set como antes. As cópias iguais juntam-se num cartão (2 normal + 1 foil = 3). O preço no cartão é o de uma carta, da versão mais cara que tens. Por baixo aparece o desempenho por carta, por exemplo `+0,42€ (+8%)`. As cartas que já tinhas quando isto começou ficam sem essa linha até adicionares uma cópia nova. Tocas na carta para veres as versões, o mesmo preço e desempenho, e um gráfico pequeno só com os acabamentos que o catálogo diz que existem. O **Valor** tem outro filtro, só para esse ecrã. Mostra o valor de hoje, a variação desse valor e o desempenho: o trend de hoje comparado com o trend do dia em que cada cópia entrou. O gráfico alterna entre **Valor** e **Desempenho**.
 
 ## Peças principais
 
@@ -29,7 +29,7 @@ Sistema de estilos por classes utilitárias. Permite layout **mobile-first** (te
 
 ### Navegação (telemóvel e computador)
 
-No computador as quatro áreas estão no topo; no telemóvel há uma **barra inferior** com Coleção, Valor, Amigos e Scan (`src/components/app-navigation.tsx`). Os dois sítios usam links reais do Next.js (`Link`). O destaque segue só o endereço da página: não há um estado “a carregar” separado na barra, nem um ecrã de espera que possa ficar preso. A página de destino aparece quando o servidor termina. As consultas à base de dados e a leitura da sessão têm um prazo; se não acabarem, a página mostra um aviso para tentar de novo. Valor lê primeiro o total da coleção e só depois o histórico, porque na Vercel há uma ligação de cada vez. A barra inferior é colocada directamente no `body` para o Safari não a “prender” dentro do conteúdo. No Scan a câmara ao vivo fecha no momento em que tocas noutra tab, e a pré-visualização fica acima da barra, para o vídeo não tapar os botões.
+No computador as quatro áreas estão no topo; no telemóvel há uma **barra inferior** com Coleção, Valor, Play e Scan (`src/components/app-navigation.tsx`). **Amigos** passou para o menu do avatar da conta. Os dois sítios usam links reais do Next.js (`Link`). O destaque segue só o endereço da página: não há um estado “a carregar” separado na barra, nem um ecrã de espera que possa ficar preso. A página de destino aparece quando o servidor termina. As consultas à base de dados e a leitura da sessão têm um prazo; se não acabarem, a página mostra um aviso para tentar de novo. Valor lê primeiro o total da coleção e só depois o histórico, porque na Vercel há uma ligação de cada vez. A barra inferior é colocada directamente no `body` para o Safari não a “prender” dentro do conteúdo. No Scan a câmara ao vivo fecha no momento em que tocas noutra tab, e a pré-visualização fica acima da barra, para o vídeo não tapar os botões.
 
 ### Supabase — Autenticação
 
@@ -43,8 +43,8 @@ Não construímos login com passwords caseiras — é mais seguro usar Supabase.
 
 ### PostgreSQL + Drizzle
 
-- **PostgreSQL:** base de dados onde ficam cartas, preços, a tua coleção, amigos e convites.
-- **Drizzle:** camada que descreve as tabelas em código e gera migrações (evolução da base de dados).
+- **PostgreSQL:** base de dados onde ficam cartas, preços, a tua coleção, amigos, convites e as partidas do Play (`play_matches`, `play_match_games`, `play_match_points`).
+- **Drizzle:** camada que descreve as tabelas em código e gera migrações (evolução da base de dados). O Play precisa da migração `0005_play_matches`.
 
 A ligação usa `DATABASE_URL` (string de conexão do Supabase).
 
@@ -55,6 +55,14 @@ Importamos listas de cartas e preços EUR Cardmarket em bulk. A app guarda **có
 ### PWA (manifest)
 
 Ficheiro `manifest.webmanifest` + ícone: no telemóvel podes “adicionar ao ecrã inicial” como uma app.
+
+### Play (marcador de partidas)
+
+No separador **Play** escolhes o TCG. Só o Riftbound marca pontos por agora; o picker lê `GAME_SLUGS` em `src/lib/games.ts`, para um jogo novo aparecer quando for acrescentado.
+
+A lógica da partida (8 pontos, Hold/Conquer/Ability, undo, Best of 3, empate depois do tempo) está em `src/lib/play/match.ts`. O relógio está em `src/lib/play/clock.ts`: desce até zero e depois mostra o tempo extra com `+`. As estatísticas (registo, legends, battlefields, quem começou) estão em `src/lib/play/stats.ts`. O ecrã da partida é `src/components/play/play-scorer.tsx`. Ao terminar, a app grava a partida em `POST /api/play/matches`. Sem a migração `0005_play_matches`, o Play abre na mesma, mas o histórico não consegue ler a base de dados.
+
+Os nomes de legends e battlefields vêm do catálogo (`printings.card_type`). Se o catálogo ainda não tiver esses tipos, usa-se a lista em `src/lib/play/riftbound-names.ts`.
 
 ### Identidade visual (SealedUp)
 
@@ -117,7 +125,7 @@ Para testar estas regras sem câmara nem base de dados: `npm test` (`tests/scan-
 2. `.env.local` — segredos e URLs (nunca vão para o Git).
 3. `npm run dev` — site local em `http://localhost:3000`.
 4. `npm run sync:catalog` — actualiza cartas e preços (ou `POST /api/sync` em produção); `npm run sync:fingerprints` — calcula as assinaturas da arte em falta.
-5. `npm test` — usa o executor de testes do Node.js com `tsx` para verificar os cálculos, o agrupamento de cópias, o desempenho por cópia, o desempenho por carta no cartão da Coleção, a etiqueta de set e número nas sugestões da pesquisa e o histórico com exemplos conhecidos, sem tocar em contas ou cartas reais.
+5. `npm test` — usa o executor de testes do Node.js com `tsx` para verificar os cálculos, o agrupamento de cópias, o desempenho por cópia, o desempenho por carta no cartão da Coleção, a etiqueta de set e número nas sugestões da pesquisa, o histórico, o marcador Play e o scan com exemplos conhecidos, sem tocar em contas ou cartas reais.
 
 ### Vercel (hosting)
 
