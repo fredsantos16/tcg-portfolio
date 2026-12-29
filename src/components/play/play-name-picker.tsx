@@ -22,15 +22,17 @@ export function PlayNamePicker({
   const [query, setQuery] = useState("");
   const [focused, setFocused] = useState(false);
   const selected = value;
+  const filled = selected.length >= maxSelected;
   const searching = query.trim().length > 0;
-  const showList = focused || searching;
+  const showSearch = !filled;
+  const showList = showSearch && (focused || searching);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLocaleLowerCase("en");
-    const pool = q
-      ? options.filter((name) => name.toLocaleLowerCase("en").includes(q))
-      : options;
-    return pool.slice(0, 12);
+    if (!q) {
+      return options;
+    }
+    return options.filter((name) => name.toLocaleLowerCase("en").includes(q));
   }, [options, query]);
 
   const canAddCustom =
@@ -111,63 +113,71 @@ export function PlayNamePicker({
           ))}
         </ul>
       ) : null}
-      <input
-        ref={inputRef}
-        className="input-field w-full"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        onFocus={() => setFocused(true)}
-        placeholder="Pesquisar ou escrever o nome"
-        aria-label={label}
-        role="combobox"
-        aria-expanded={showList}
-        aria-controls={listId}
-        aria-autocomplete="list"
-        autoComplete="off"
-      />
-      {showList ? (
-        <ul
-          id={listId}
-          role="listbox"
-          className="max-h-40 overflow-auto rounded-xl border border-border bg-surface"
-        >
-          {filtered.map((name) => {
-            const active = selected.includes(name);
-            return (
-              <li key={name}>
-                <button
-                  type="button"
-                  className={`flex min-h-11 w-full items-center px-3 text-left text-sm ${
-                    active
-                      ? "bg-brand-aquamarine/40 font-semibold"
-                      : "hover:bg-nav-hover"
-                  }`}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => toggle(name)}
-                >
-                  {name}
-                </button>
-              </li>
-            );
-          })}
-          {filtered.length === 0 && !canAddCustom ? (
-            <li className="px-3 py-3 text-sm text-muted">Nenhum nome encontrado.</li>
-          ) : null}
-          {canAddCustom ? (
-            <li>
-              <button
-                type="button"
-                className="flex min-h-11 w-full items-center px-3 text-left text-sm hover:bg-nav-hover"
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={addCustom}
-              >
-                Usar «{query.trim()}»
-              </button>
-            </li>
-          ) : null}
-        </ul>
+      {showSearch ? (
+        <>
+          <input
+            ref={inputRef}
+            className="input-field w-full"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onFocus={() => setFocused(true)}
+            placeholder="Pesquisar ou escrever o nome"
+            aria-label={label}
+            role="combobox"
+            aria-expanded={showList}
+            aria-controls={listId}
+            aria-autocomplete="list"
+            autoComplete="off"
+          />
+          {showList ? (
+            <ul
+              id={listId}
+              role="listbox"
+              className="max-h-64 overflow-auto rounded-xl border border-border bg-surface"
+            >
+              {filtered.map((name) => {
+                const active = selected.includes(name);
+                return (
+                  <li key={name}>
+                    <button
+                      type="button"
+                      className={`flex min-h-11 w-full items-center px-3 text-left text-sm ${
+                        active
+                          ? "bg-brand-aquamarine/40 font-semibold"
+                          : "hover:bg-nav-hover"
+                      }`}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => toggle(name)}
+                    >
+                      {name}
+                    </button>
+                  </li>
+                );
+              })}
+              {filtered.length === 0 && !canAddCustom ? (
+                <li className="px-3 py-3 text-sm text-muted">
+                  Nenhum nome encontrado.
+                </li>
+              ) : null}
+              {canAddCustom ? (
+                <li>
+                  <button
+                    type="button"
+                    className="flex min-h-11 w-full items-center px-3 text-left text-sm hover:bg-nav-hover"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={addCustom}
+                  >
+                    Usar «{query.trim()}»
+                  </button>
+                </li>
+              ) : null}
+            </ul>
+          ) : (
+            <p className="text-sm text-muted">Toca no campo para pesquisar.</p>
+          )}
+        </>
       ) : (
-        <p className="text-sm text-muted">Toca no campo para pesquisar.</p>
+        <p className="text-sm text-muted">Toca no nome para o remover.</p>
       )}
     </fieldset>
   );

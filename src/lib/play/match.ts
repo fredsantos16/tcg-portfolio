@@ -1,6 +1,7 @@
 import {
   DEFAULT_TIME_LIMIT_SECONDS,
   MAX_BATTLEFIELDS_PER_PLAYER,
+  REQUIRED_BATTLEFIELDS_PER_PLAYER,
   RIFTBOUND_FINAL_POINT_SCORE,
   RIFTBOUND_TIME_WIN_LEAD,
   RIFTBOUND_VICTORY_SCORE,
@@ -140,8 +141,11 @@ function newGame(
 ): PlayGameState {
   const self = normalizeNames(selfBattlefields);
   const opponent = normalizeNames(opponentBattlefields);
-  if (self.length === 0 || opponent.length === 0) {
-    throw new Error("Cada jogador precisa de pelo menos um battlefield");
+  if (
+    self.length !== REQUIRED_BATTLEFIELDS_PER_PLAYER ||
+    opponent.length !== REQUIRED_BATTLEFIELDS_PER_PLAYER
+  ) {
+    throw new Error("Cada jogador escolhe um battlefield");
   }
   return {
     index,
@@ -567,4 +571,47 @@ export function canUndoMatch(match: PlayMatchState): boolean {
     previous.endReason === "time" ||
     previous.endReason === "agreed_draw"
   );
+}
+
+function lastPointSide(game: PlayGameState): PlaySide | null {
+  const last = game.points[game.points.length - 1];
+  return last?.side ?? null;
+}
+
+/** Cada lado só anula o próprio último ponto, a própria pergunta de Conquer ou o próprio pedido de empate. */
+export function canUndoSide(match: PlayMatchState, side: PlaySide): boolean {
+  if (match.phase !== "playing") {
+    return false;
+  }
+  const game = currentGame(match);
+  if (game.pendingConquer) {
+    return game.pendingConquer === side;
+  }
+  if (match.drawRequestedBy) {
+    return match.drawRequestedBy === side;
+  }
+  if (game.points.length > 0) {
+    return lastPointSide(game) === side;
+  }
+  if (match.games.length < 2) {
+    return false;
+  }
+  const previous = match.games[match.games.length - 2];
+  if (!previous) {
+    return false;
+  }
+  if (previous.endReason === "time" || previous.endReason === "agreed_draw") {
+    return true;
+  }
+  return lastPointSide(previous) === side;
+}
+
+export function undoSideAction(
+  match: PlayMatchState,
+  side: PlaySide,
+): PlayMatchState {
+  if (!canUndoSide(match, side)) {
+    return match;
+  }
+  return undoLastPoint(match);
 }
