@@ -220,3 +220,13 @@ export function methodLabel(method: PlayPointMethod): string {
   }
   return "Ability";
 }
+
+export function methodMark(method: PlayPointMethod): "H" | "C" | "A" {
+  if (method === "hold") {
+    return "H";
+  }
+  if (method === "conquer") {
+    return "C";
+  }
+  return "A";
+}

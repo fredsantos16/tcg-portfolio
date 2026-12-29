@@ -6,6 +6,7 @@ import {
   PLAY_FORMATS,
   PLAY_POINT_METHODS,
   PLAY_SIDES,
+  RIFTBOUND_TIME_WIN_LEAD,
   RIFTBOUND_VICTORY_SCORE,
   type SavedPlayMatch,
 } from "@/lib/play/types";
@@ -60,9 +61,39 @@ export function parseSavedPlayMatch(input: unknown): SavedPlayMatch {
   return parsed;
 }
 
+function gameScoreState(game: SavedPlayMatch["games"][number]) {
+  return {
+    index: game.index,
+    selfBattlefields: game.selfBattlefields,
+    opponentBattlefields: game.opponentBattlefields,
+    firstPlayer: game.firstPlayer,
+    points: game.points,
+    winner: game.winner,
+    drawn: game.winner === null,
+    endReason: null,
+    pendingConquer: null,
+  };
+}
+
+function assertWinnerScore(
+  winnerScore: number,
+  loserScore: number,
+) {
+  if (winnerScore <= loserScore) {
+    throw new Error("O vencedor do jogo precisa de mais pontos");
+  }
+  if (winnerScore >= RIFTBOUND_VICTORY_SCORE) {
+    return;
+  }
+  if (winnerScore < loserScore + RIFTBOUND_TIME_WIN_LEAD) {
+    throw new Error("Jogo ganho sem chegar a 8 nem ter vantagem de 2");
+  }
+}
+
 function assertSavedMatchIntegrity(match: SavedPlayMatch) {
   let selfWins = 0;
   let opponentWins = 0;
+  let drawnGames = 0;
 
   match.games.forEach((game, offset) => {
     if (game.index !== offset + 1) {
@@ -73,29 +104,24 @@ function assertSavedMatchIntegrity(match: SavedPlayMatch) {
         throw new Error("Sequência de pontos inválida");
       }
     });
-    const scores = scoreGame({
-      index: game.index,
-      selfBattlefields: game.selfBattlefields,
-      opponentBattlefields: game.opponentBattlefields,
-      firstPlayer: game.firstPlayer,
-      points: game.points,
-      winner: game.winner,
-    });
+    const scores = scoreGame(gameScoreState(game));
     if (scores.self !== game.selfScore || scores.opponent !== game.opponentScore) {
       throw new Error("Pontuação do jogo não coincide com o histórico");
     }
+    if (scores.self >= RIFTBOUND_VICTORY_SCORE && scores.opponent >= RIFTBOUND_VICTORY_SCORE) {
+      throw new Error("Os dois jogadores não podem chegar a 8");
+    }
     if (game.winner === "self") {
-      if (scores.self < RIFTBOUND_VICTORY_SCORE) {
-        throw new Error("Jogo ganho sem chegar a 8");
-      }
+      assertWinnerScore(scores.self, scores.opponent);
       selfWins += 1;
     } else if (game.winner === "opponent") {
-      if (scores.opponent < RIFTBOUND_VICTORY_SCORE) {
-        throw new Error("Jogo ganho sem chegar a 8");
-      }
+      assertWinnerScore(scores.opponent, scores.self);
       opponentWins += 1;
-    } else if (match.result !== "draw") {
-      throw new Error("Jogo sem vencedor só é válido num empate");
+    } else {
+      drawnGames += 1;
+      if (offset !== match.games.length - 1) {
+        throw new Error("Só o último jogo pode ficar empatado");
+      }
     }
   });
 
@@ -104,6 +130,27 @@ function assertSavedMatchIntegrity(match: SavedPlayMatch) {
   }
 
   const needed = gamesNeededToWin(match.format);
+  if (match.format === "bo1" && match.games.length !== 1) {
+    throw new Error("Best of 1 só tem um jogo");
+  }
+
+  if (drawnGames > 1) {
+    throw new Error("A partida só pode ter um jogo empatado");
+  }
+
+  if (drawnGames === 1) {
+    if (match.result === "win" && !(selfWins > opponentWins)) {
+      throw new Error("Resultado de vitória inconsistente");
+    }
+    if (match.result === "loss" && !(opponentWins > selfWins)) {
+      throw new Error("Resultado de derrota inconsistente");
+    }
+    if (match.result === "draw" && selfWins !== opponentWins) {
+      throw new Error("Empate da partida inconsistente");
+    }
+    return;
+  }
+
   if (match.result === "win" && !(selfWins >= needed && selfWins > opponentWins)) {
     throw new Error("Resultado de vitória inconsistente");
   }
@@ -113,7 +160,7 @@ function assertSavedMatchIntegrity(match: SavedPlayMatch) {
   ) {
     throw new Error("Resultado de derrota inconsistente");
   }
-  if (match.format === "bo1" && match.games.length !== 1 && match.result !== "draw") {
-    throw new Error("Best of 1 só tem um jogo");
+  if (match.result === "draw") {
+    throw new Error("Empate da partida precisa de um jogo empatado");
   }
 }

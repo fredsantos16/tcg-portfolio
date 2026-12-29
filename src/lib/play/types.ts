@@ -16,6 +16,8 @@ export const PLAY_MATCH_RESULTS = ["win", "loss", "draw"] as const;
 export type PlayMatchResult = (typeof PLAY_MATCH_RESULTS)[number];
 
 export const RIFTBOUND_VICTORY_SCORE = 8;
+export const RIFTBOUND_FINAL_POINT_SCORE = 7;
+export const RIFTBOUND_TIME_WIN_LEAD = 2;
 export const DEFAULT_TIME_LIMIT_SECONDS = 60 * 60;
 export const MIN_TIME_LIMIT_SECONDS = 5 * 60;
 export const MAX_TIME_LIMIT_SECONDS = 3 * 60 * 60;
@@ -27,6 +29,13 @@ export type PlayPointEvent = {
   method: PlayPointMethod;
 };
 
+export const PLAY_GAME_END_REASONS = [
+  "victory_score",
+  "time",
+  "agreed_draw",
+] as const;
+export type PlayGameEndReason = (typeof PLAY_GAME_END_REASONS)[number];
+
 export type PlayGameState = {
   index: number;
   selfBattlefields: string[];
@@ -34,6 +43,9 @@ export type PlayGameState = {
   firstPlayer: PlaySide | null;
   points: PlayPointEvent[];
   winner: PlaySide | null;
+  drawn: boolean;
+  endReason: PlayGameEndReason | null;
+  pendingConquer: PlaySide | null;
 };
 
 export type PlayMatchPhase = "playing" | "between_games" | "finished";
@@ -50,6 +62,7 @@ export type PlayMatchState = {
   phase: PlayMatchPhase;
   result: PlayMatchResult | null;
   endedAt: number | null;
+  drawRequestedBy: PlaySide | null;
 };
 
 export type PlayMatchSetup = {
