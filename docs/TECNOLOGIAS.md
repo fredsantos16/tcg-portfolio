@@ -58,9 +58,11 @@ Ficheiro `manifest.webmanifest` + ícone: no telemóvel podes “adicionar ao ec
 
 ### Play (marcador de partidas)
 
-No separador **Play** escolhes o TCG. Só o Riftbound marca pontos por agora; o picker lê `GAME_SLUGS` em `src/lib/games.ts`, para um jogo novo aparecer quando for acrescentado.
+No separador **Play** o ecrã inicial (`src/components/play/play-hub.tsx`) abre em **Jogar**: **Nova partida**, ou **Continuar partida** se houver uma a meio neste dispositivo. As partidas recentes ficam por baixo. O registo e as análises estão no separador **Estatísticas**. Só o Riftbound marca pontos por agora; `solePlayableGame()` em `src/lib/games.ts` salta o picker enquanto houver um único jogo jogável. Quando entrar um segundo jogo, o picker volta a ler `GAME_SLUGS`.
 
-A lógica da partida (8 pontos, Hold/Conquer/Ability, undo, Best of 3, empate depois do tempo) está em `src/lib/play/match.ts`. O relógio está em `src/lib/play/clock.ts`: desce até zero e depois mostra o tempo extra com `+`. As estatísticas (registo, legends, battlefields, quem começou) estão em `src/lib/play/stats.ts`. O ecrã da partida é `src/components/play/play-scorer.tsx`. Ao terminar, a app grava a partida em `POST /api/play/matches`. Sem a migração `0005_play_matches`, o Play mostra que falta o esquema e pede `npm run db:migrate`. O Drizzle envolve o erro do Postgres numa mensagem `Failed query`; a classificação lê também a causa (por exemplo `relation "play_matches" does not exist`) e trata isso como esquema em falta.
+A configuração (`src/components/play/play-setup.tsx`) vai por passos: formato e tempo, legends, battlefields, quem começa. `src/components/play/play-name-picker.tsx` só mostra a lista de nomes depois de focares o campo ou pesquisares.
+
+A lógica da partida (8 pontos, Hold/Conquer/Ability, undo, Best of 3, empate depois do tempo) está em `src/lib/play/match.ts`. O relógio está em `src/lib/play/clock.ts`: desce até zero e depois mostra o tempo extra com `+`. As estatísticas (registo, legends, battlefields, quem começou, métodos de ponto) estão em `src/lib/play/stats.ts`. O ecrã da partida é `src/components/play/play-scorer.tsx`: lados com cores da marca, totais grandes, uma ordem partilhada dos pontos, botão **Anular**, e no Best of 3 um passo próprio entre jogos. Ao terminar, a app grava a partida em `POST /api/play/matches`. Sem a migração `0005_play_matches`, o Play mostra que falta o esquema e pede `npm run db:migrate`. O Drizzle envolve o erro do Postgres numa mensagem `Failed query`; a classificação lê também a causa (por exemplo `relation "play_matches" does not exist`) e trata isso como esquema em falta.
 
 Os nomes de legends e battlefields vêm do catálogo (`printings.card_type`). Se o catálogo ainda não tiver esses tipos, usa-se a lista em `src/lib/play/riftbound-names.ts`.
 
@@ -125,7 +127,7 @@ Para testar estas regras sem câmara nem base de dados: `npm test` (`tests/scan-
 2. `.env.local` — segredos e URLs (nunca vão para o Git).
 3. `npm run dev` — site local em `http://localhost:3000`.
 4. `npm run sync:catalog` — actualiza cartas e preços (ou `POST /api/sync` em produção); `npm run sync:fingerprints` — calcula as assinaturas da arte em falta.
-5. `npm test` — usa o executor de testes do Node.js com `tsx` para verificar os cálculos, o agrupamento de cópias, o desempenho por cópia, o desempenho por carta no cartão da Coleção, a etiqueta de set e número nas sugestões da pesquisa, o histórico, o marcador Play e o scan com exemplos conhecidos, sem tocar em contas ou cartas reais.
+5. `npm test` — usa o executor de testes do Node.js com `tsx` para verificar os cálculos, o agrupamento de cópias, o desempenho por cópia, o desempenho por carta no cartão da Coleção, a etiqueta de set e número nas sugestões da pesquisa, o histórico, o marcador Play (incluindo o salto do picker com um só jogo) e o scan com exemplos conhecidos, sem tocar em contas ou cartas reais.
 
 ### Vercel (hosting)
 

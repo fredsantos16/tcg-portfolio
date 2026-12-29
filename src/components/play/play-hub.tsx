@@ -2,13 +2,14 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { PageHeader } from "@/components/page-header";
-import { PlayHistory } from "@/components/play/play-history";
+import { PlayRecentMatches, PlayStatsPanel } from "@/components/play/play-history";
 import { PlayScorer } from "@/components/play/play-scorer";
 import { PlaySetup } from "@/components/play/play-setup";
 import {
   GAME_LABELS,
   GAME_SLUGS,
   isPlayImplemented,
+  solePlayableGame,
   type GameSlug,
 } from "@/lib/games";
 import { createMatch } from "@/lib/play/match";
@@ -23,6 +24,7 @@ import type {
 } from "@/lib/play/types";
 
 type HubView = "home" | "setup" | "match";
+type HomeTab = "play" | "stats";
 
 export function PlayHub({
   userId,
@@ -38,7 +40,9 @@ export function PlayHub({
   migrationHint?: string;
 }) {
   const [view, setView] = useState<HubView>("home");
+  const [homeTab, setHomeTab] = useState<HomeTab>("play");
   const [selectedGame, setSelectedGame] = useState<GameSlug | null>(null);
+  const [pickingGame, setPickingGame] = useState(false);
   const [match, setMatch] = useState<PlayMatchState | null>(null);
   const [matches, setMatches] = useState(initialMatches);
   const [stats, setStats] = useState(initialStats);
@@ -59,7 +63,8 @@ export function PlayHub({
     writeStoredMatch(userId, match);
   }, [userId, match]);
 
-  const resumeAvailable = Boolean(match && view === "home");
+  const resumeAvailable = Boolean(match && match.phase !== "finished" && view === "home");
+  const onlyPlayableGame = solePlayableGame();
 
   async function refreshHistory() {
     try {
@@ -116,6 +121,18 @@ export function PlayHub({
     setMatch(next);
     setView("match");
     setSaveError(null);
+    setPickingGame(false);
+  }
+
+  function beginNewMatch() {
+    if (onlyPlayableGame) {
+      setSelectedGame(onlyPlayableGame);
+      setPickingGame(false);
+      setView("setup");
+      return;
+    }
+    setPickingGame(true);
+    setHomeTab("play");
   }
 
   async function leaveMatch() {
@@ -127,11 +144,12 @@ export function PlayHub({
       setMatch(null);
     }
     setView("home");
+    setHomeTab("play");
   }
 
-  const history = useMemo(
-    () => <PlayHistory matches={matches} stats={stats} />,
-    [matches, stats],
+  const recentMatches = useMemo(
+    () => <PlayRecentMatches matches={matches} />,
+    [matches],
   );
 
   if (view === "match" && match) {
@@ -152,10 +170,10 @@ export function PlayHub({
   }
 
   return (
-    <div className="min-w-0 space-y-6">
+    <div className="play-hub min-w-0 space-y-6">
       <PageHeader
         title="Play"
-        subtitle="Marca os pontos no mesmo telemóvel. O histórico e as estatísticas ficam neste separador."
+        subtitle="Começa uma partida no mesmo telemóvel. O histórico fica em Jogar; o registo e as análises ficam em Estatísticas."
       />
 
       {migrationHint ? (
@@ -166,48 +184,106 @@ export function PlayHub({
       {view === "setup" && selectedGame === "riftbound" ? (
         <PlaySetup
           catalog={catalog}
-          onCancel={() => setView("home")}
+          onCancel={() => {
+            setView("home");
+            setPickingGame(false);
+          }}
           onStart={startMatch}
         />
+      ) : pickingGame ? (
+        <section className="space-y-3">
+          <h2 className="font-display">Escolhe o TCG</h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {GAME_SLUGS.map((game) => {
+              const ready = isPlayImplemented(game);
+              return (
+                <button
+                  key={game}
+                  type="button"
+                  disabled={!ready}
+                  className="card flex min-h-24 flex-col items-start justify-center text-left disabled:opacity-70"
+                  onClick={() => {
+                    setSelectedGame(game);
+                    setPickingGame(false);
+                    setView("setup");
+                  }}
+                >
+                  <span className="font-display">{GAME_LABELS[game]}</span>
+                  <span className="mt-1 text-sm text-muted">
+                    {ready ? "Hold, Conquer e Ability até 8 pontos" : "Em breve"}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            className="btn-ghost min-h-11"
+            onClick={() => setPickingGame(false)}
+          >
+            Voltar
+          </button>
+        </section>
       ) : (
         <>
-          <section className="space-y-3">
-            <h2 className="font-display">Escolhe o TCG</h2>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {GAME_SLUGS.map((game) => {
-                const ready = isPlayImplemented(game);
-                return (
-                  <button
-                    key={game}
-                    type="button"
-                    disabled={!ready}
-                    className="card flex min-h-24 flex-col items-start justify-center text-left disabled:opacity-70"
-                    onClick={() => {
-                      setSelectedGame(game);
-                      setView("setup");
-                    }}
-                  >
-                    <span className="font-display">{GAME_LABELS[game]}</span>
-                    <span className="mt-1 text-sm text-muted">
-                      {ready ? "Hold, Conquer e Ability até 8 pontos" : "Em breve"}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-
-          {resumeAvailable ? (
+          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Play">
             <button
               type="button"
-              className="btn-mint"
-              onClick={() => setView("match")}
+              role="tab"
+              aria-selected={homeTab === "play"}
+              className={`nav-pill min-h-11 px-4 ${
+                homeTab === "play" ? "nav-pill-active" : ""
+              }`}
+              onClick={() => setHomeTab("play")}
             >
-              Continuar partida
+              Jogar
             </button>
-          ) : null}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={homeTab === "stats"}
+              className={`nav-pill min-h-11 px-4 ${
+                homeTab === "stats" ? "nav-pill-active" : ""
+              }`}
+              onClick={() => setHomeTab("stats")}
+            >
+              Estatísticas
+            </button>
+          </div>
 
-          {history}
+          {homeTab === "play" ? (
+            <div className="space-y-6">
+              {resumeAvailable ? (
+                <div className="space-y-3">
+                  <button
+                    type="button"
+                    className="btn-primary w-full sm:w-auto"
+                    onClick={() => setView("match")}
+                  >
+                    Continuar partida
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-ghost min-h-11"
+                    onClick={beginNewMatch}
+                  >
+                    Nova partida
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="btn-primary w-full sm:w-auto"
+                  onClick={beginNewMatch}
+                >
+                  Nova partida
+                </button>
+              )}
+              {recentMatches}
+            </div>
+          ) : (
+            <PlayStatsPanel stats={stats} />
+          )}
         </>
       )}
     </div>

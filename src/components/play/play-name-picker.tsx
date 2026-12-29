@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 
 export function PlayNamePicker({
   label,
@@ -17,8 +17,12 @@ export function PlayNamePicker({
   multiple?: boolean;
   maxSelected?: number;
 }) {
+  const listId = useId();
   const [query, setQuery] = useState("");
+  const [focused, setFocused] = useState(false);
   const selected = value;
+  const searching = query.trim().length > 0;
+  const showList = focused || searching;
 
   const filtered = useMemo(() => {
     const q = query.trim().toLocaleLowerCase("en");
@@ -28,10 +32,18 @@ export function PlayNamePicker({
     return pool.slice(0, 12);
   }, [options, query]);
 
+  const canAddCustom =
+    searching &&
+    !options.some(
+      (name) =>
+        name.toLocaleLowerCase("en") === query.trim().toLocaleLowerCase("en"),
+    );
+
   function toggle(name: string) {
     if (!multiple) {
       onChange([name]);
       setQuery("");
+      setFocused(false);
       return;
     }
     if (selected.includes(name)) {
@@ -42,6 +54,7 @@ export function PlayNamePicker({
       return;
     }
     onChange([...selected, name]);
+    setQuery("");
   }
 
   function addCustom() {
@@ -52,6 +65,7 @@ export function PlayNamePicker({
     if (!multiple) {
       onChange([name]);
       setQuery("");
+      setFocused(false);
       return;
     }
     if (selected.includes(name) || selected.length >= maxSelected) {
@@ -62,7 +76,16 @@ export function PlayNamePicker({
   }
 
   return (
-    <fieldset className="space-y-2">
+    <fieldset
+      className="space-y-2"
+      onBlur={(event) => {
+        const next = event.relatedTarget as Node | null;
+        if (next && event.currentTarget.contains(next)) {
+          return;
+        }
+        setFocused(false);
+      }}
+    >
       <legend className="field-label">{label}</legend>
       {selected.length > 0 ? (
         <ul className="flex flex-wrap gap-2">
@@ -81,49 +104,64 @@ export function PlayNamePicker({
             </li>
           ))}
         </ul>
-      ) : (
-        <p className="text-sm text-muted">Ainda nada escolhido.</p>
-      )}
+      ) : null}
       <input
         className="input-field w-full"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
+        onFocus={() => setFocused(true)}
         placeholder="Pesquisar ou escrever o nome"
         aria-label={label}
+        role="combobox"
+        aria-expanded={showList}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        autoComplete="off"
       />
-      <ul className="max-h-40 overflow-auto rounded-xl border border-border bg-surface">
-        {filtered.map((name) => {
-          const active = selected.includes(name);
-          return (
-            <li key={name}>
+      {showList ? (
+        <ul
+          id={listId}
+          role="listbox"
+          className="max-h-40 overflow-auto rounded-xl border border-border bg-surface"
+        >
+          {filtered.map((name) => {
+            const active = selected.includes(name);
+            return (
+              <li key={name}>
+                <button
+                  type="button"
+                  className={`flex min-h-11 w-full items-center px-3 text-left text-sm ${
+                    active
+                      ? "bg-brand-aquamarine/40 font-semibold"
+                      : "hover:bg-nav-hover"
+                  }`}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => toggle(name)}
+                >
+                  {name}
+                </button>
+              </li>
+            );
+          })}
+          {filtered.length === 0 && !canAddCustom ? (
+            <li className="px-3 py-3 text-sm text-muted">Nenhum nome encontrado.</li>
+          ) : null}
+          {canAddCustom ? (
+            <li>
               <button
                 type="button"
-                className={`flex min-h-11 w-full items-center px-3 text-left text-sm ${
-                  active ? "bg-brand-aquamarine/40 font-semibold" : "hover:bg-nav-hover"
-                }`}
-                onClick={() => toggle(name)}
+                className="flex min-h-11 w-full items-center px-3 text-left text-sm hover:bg-nav-hover"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={addCustom}
               >
-                {name}
+                Usar «{query.trim()}»
               </button>
             </li>
-          );
-        })}
-        {query.trim() &&
-        !options.some(
-          (name) =>
-            name.toLocaleLowerCase("en") === query.trim().toLocaleLowerCase("en"),
-        ) ? (
-          <li>
-            <button
-              type="button"
-              className="flex min-h-11 w-full items-center px-3 text-left text-sm hover:bg-nav-hover"
-              onClick={addCustom}
-            >
-              Usar «{query.trim()}»
-            </button>
-          </li>
-        ) : null}
-      </ul>
+          ) : null}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted">Toca no campo para pesquisar.</p>
+      )}
     </fieldset>
   );
 }
