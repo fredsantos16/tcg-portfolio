@@ -43,6 +43,13 @@
       "when": 1798545600000,
       "tag": "0005_play_matches",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798632000000,
+      "tag": "0006_play_untimed_matches",
+      "breakpoints": true
     }
   ]
 }
