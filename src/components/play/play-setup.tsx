@@ -122,27 +122,32 @@ export function PlaySetup({
         </p>
       </div>
 
-      <ol className="flex flex-wrap gap-2" aria-label="Passos da configuração">
-        {STEPS.map((entry) => {
-          const active = entry.id === step;
-          const done = entry.id < step;
-          return (
-            <li key={entry.id}>
-              <span
-                className={`nav-pill min-h-11 px-3 ${
-                  active ? "nav-pill-active" : done ? "text-foreground" : ""
-                }`}
+      <div className="space-y-1">
+        <p className="text-sm text-muted">
+          Passo {step} de {STEPS.length}
+        </p>
+        <ol className="play-setup-steps" aria-label="Passos da configuração">
+          {STEPS.map((entry) => {
+            const active = entry.id === step;
+            const done = entry.id < step;
+            return (
+              <li
+                key={entry.id}
+                className={
+                  active
+                    ? "play-setup-step play-setup-step-active"
+                    : done
+                      ? "play-setup-step play-setup-step-done"
+                      : "play-setup-step"
+                }
                 aria-current={active ? "step" : undefined}
               >
                 {entry.id}. {entry.label}
-              </span>
-            </li>
-          );
-        })}
-      </ol>
-      <p className="text-sm text-muted">
-        Passo {step} de {STEPS.length}
-      </p>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
 
       {step === 1 ? (
         <div className="space-y-5">
@@ -159,8 +164,8 @@ export function PlaySetup({
                   key={value}
                   type="button"
                   aria-pressed={format === value}
-                  className={`nav-pill min-h-11 px-4 ${
-                    format === value ? "nav-pill-active" : ""
+                  className={`play-choice ${
+                    format === value ? "play-choice-active" : ""
                   }`}
                   onClick={() => setFormat(value)}
                 >
@@ -237,8 +242,8 @@ export function PlaySetup({
                 key={value}
                 type="button"
                 aria-pressed={firstPlayer === value}
-                className={`nav-pill min-h-11 px-4 ${
-                  firstPlayer === value ? "nav-pill-active" : ""
+                className={`play-choice ${
+                  firstPlayer === value ? "play-choice-active" : ""
                 }`}
                 onClick={() => setFirstPlayer(value)}
               >

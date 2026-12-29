@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 
 export function PlayNamePicker({
   label,
@@ -18,6 +18,7 @@ export function PlayNamePicker({
   maxSelected?: number;
 }) {
   const listId = useId();
+  const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [focused, setFocused] = useState(false);
   const selected = value;
@@ -39,22 +40,28 @@ export function PlayNamePicker({
         name.toLocaleLowerCase("en") === query.trim().toLocaleLowerCase("en"),
     );
 
+  function closeList() {
+    setQuery("");
+    setFocused(false);
+    inputRef.current?.blur();
+  }
+
   function toggle(name: string) {
     if (!multiple) {
       onChange([name]);
-      setQuery("");
-      setFocused(false);
+      closeList();
       return;
     }
     if (selected.includes(name)) {
       onChange(selected.filter((entry) => entry !== name));
+      closeList();
       return;
     }
     if (selected.length >= maxSelected) {
       return;
     }
     onChange([...selected, name]);
-    setQuery("");
+    closeList();
   }
 
   function addCustom() {
@@ -64,15 +71,14 @@ export function PlayNamePicker({
     }
     if (!multiple) {
       onChange([name]);
-      setQuery("");
-      setFocused(false);
+      closeList();
       return;
     }
     if (selected.includes(name) || selected.length >= maxSelected) {
       return;
     }
     onChange([...selected, name]);
-    setQuery("");
+    closeList();
   }
 
   return (
@@ -106,6 +112,7 @@ export function PlayNamePicker({
         </ul>
       ) : null}
       <input
+        ref={inputRef}
         className="input-field w-full"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
