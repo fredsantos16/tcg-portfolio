@@ -24,11 +24,35 @@ export function isDatabaseConfigured(): boolean {
   return Boolean(process.env.DATABASE_URL?.trim());
 }
 
-function messageFromError(err: unknown): string {
-  if (err instanceof Error) {
-    return err.message;
+/** Drizzle wraps the Postgres error as `Failed query`; the cause has the real reason. */
+function collectErrorText(err: unknown): string {
+  const parts: string[] = [];
+  const seen = new Set<unknown>();
+  let current: unknown = err;
+  while (current && !seen.has(current)) {
+    seen.add(current);
+    if (current instanceof Error) {
+      parts.push(current.message);
+      const code = (current as Error & { code?: unknown }).code;
+      if (typeof code === "string" && code.trim()) {
+        parts.push(code);
+      }
+      current = current.cause;
+      continue;
+    }
+    parts.push(String(current));
+    break;
   }
-  return String(err);
+  return parts.join("\n");
+}
+
+function isMissingSchema(lower: string): boolean {
+  return (
+    lower.includes("does not exist") ||
+    lower.includes("undefined_table") ||
+    lower.includes("42p01") ||
+    lower.includes("42704")
+  );
 }
 
 /** Strip obvious secret patterns from error text before logging. */
@@ -42,7 +66,7 @@ export function redactSecrets(text: string): string {
  * Map thrown errors from postgres.js / Drizzle into a stable failure shape.
  */
 export function classifyDbError(err: unknown): DbFailure {
-  const raw = messageFromError(err);
+  const raw = collectErrorText(err);
   const message = redactSecrets(raw);
 
   if (message.includes("DATABASE_URL is not set")) {
@@ -51,14 +75,22 @@ export function classifyDbError(err: unknown): DbFailure {
 
   const lower = message.toLowerCase();
 
+  if (isMissingSchema(lower)) {
+    return {
+      reason: "query",
+      logMessage: message,
+      userHint:
+        "Esquema em falta na base de dados — corre migrações (npm run db:migrate) no ambiente de produção.",
+    };
+  }
+
   if (
     lower.includes("econnrefused") ||
     lower.includes("enotfound") ||
     lower.includes("timeout") ||
     lower.includes("certificate") ||
     lower.includes("ssl") ||
-    lower.includes("password authentication failed") ||
-    lower.includes("failed query")
+    lower.includes("password authentication failed")
   ) {
     return {
       reason: "connection",
@@ -68,12 +100,12 @@ export function classifyDbError(err: unknown): DbFailure {
     };
   }
 
-  if (lower.includes("does not exist") || lower.includes("relation")) {
+  if (lower.includes("failed query")) {
     return {
       reason: "query",
       logMessage: message,
       userHint:
-        "Esquema em falta na base de dados — corre migrações (npm run db:migrate) no ambiente de produção.",
+        "A consulta à base de dados falhou. Se acabaste de publicar uma alteração, confirma que as migrações Drizzle foram aplicadas.",
     };
   }
 

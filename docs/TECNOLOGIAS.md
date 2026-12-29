@@ -60,7 +60,7 @@ Ficheiro `manifest.webmanifest` + ícone: no telemóvel podes “adicionar ao ec
 
 No separador **Play** escolhes o TCG. Só o Riftbound marca pontos por agora; o picker lê `GAME_SLUGS` em `src/lib/games.ts`, para um jogo novo aparecer quando for acrescentado.
 
-A lógica da partida (8 pontos, Hold/Conquer/Ability, undo, Best of 3, empate depois do tempo) está em `src/lib/play/match.ts`. O relógio está em `src/lib/play/clock.ts`: desce até zero e depois mostra o tempo extra com `+`. As estatísticas (registo, legends, battlefields, quem começou) estão em `src/lib/play/stats.ts`. O ecrã da partida é `src/components/play/play-scorer.tsx`. Ao terminar, a app grava a partida em `POST /api/play/matches`. Sem a migração `0005_play_matches`, o Play abre na mesma, mas o histórico não consegue ler a base de dados.
+A lógica da partida (8 pontos, Hold/Conquer/Ability, undo, Best of 3, empate depois do tempo) está em `src/lib/play/match.ts`. O relógio está em `src/lib/play/clock.ts`: desce até zero e depois mostra o tempo extra com `+`. As estatísticas (registo, legends, battlefields, quem começou) estão em `src/lib/play/stats.ts`. O ecrã da partida é `src/components/play/play-scorer.tsx`. Ao terminar, a app grava a partida em `POST /api/play/matches`. Sem a migração `0005_play_matches`, o Play mostra que falta o esquema e pede `npm run db:migrate`. O Drizzle envolve o erro do Postgres numa mensagem `Failed query`; a classificação lê também a causa (por exemplo `relation "play_matches" does not exist`) e trata isso como esquema em falta.
 
 Os nomes de legends e battlefields vêm do catálogo (`printings.card_type`). Se o catálogo ainda não tiver esses tipos, usa-se a lista em `src/lib/play/riftbound-names.ts`.
 

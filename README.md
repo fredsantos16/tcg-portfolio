@@ -46,7 +46,7 @@ Branch principal: **`main`** (MVP fundacional). Branch de feature histórica: **
 ## Próximos passos
 
 - **Confirmar o próximo sync diário** (Actions → Sync catalog (daily)): os dois passos a verde.
-- **Play:** aplicar `0005_play_matches` em produção e confirmar que uma partida terminada aparece no histórico depois de recarregar.
+- **Play:** fazer `git pull` até `main` incluir o merge do Play, depois `npm run db:migrate` (`0005_play_matches`) **na base de produção**. Sem essa migração o separador Play não consegue ler o histórico. Confirmar que uma partida terminada aparece no histórico depois de recarregar.
 - **Coleção:** no computador e no telemóvel, escrever um nome na pesquisa e confirmar que cada sugestão mostra o set e o número (por exemplo `OGN 196/298`) ao lado da imagem; adicionar a carta a partir dessa sugestão. Confirmar também o desempenho por carta debaixo do preço unitário, a linha em branco nas cartas só com cópias antigas, o filtro **Riftbound**, e que o detalhe repete o mesmo preço e o mesmo desempenho.
 - **Scan:** no iPhone, repetir a foto da Sabotage e confirmar que a **Foto** fica ao alto. O Sett já ficou ao alto no reteste das 00:24; a sugestão a 77% continua a pedir confirmação, o que é o comportamento previsto quando a arte não chega para aceitar sozinha. Depois: corrigir uma caixa à mão na pré-visualização da Mesa; usar a imagem reconhecida para alinhar o recorte (cartas encontradas só pela metade); OCR mais robusto para cartas com capa.
 
