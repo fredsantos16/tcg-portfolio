@@ -416,7 +416,7 @@ body[data-play-match="1"] .main-with-mobile-nav {
   align-items: center;
   justify-content: center;
   gap: 0.15rem;
-  transform: rotate(90deg);
+  transform: rotate(-90deg);
   transform-origin: center center;
   color: var(--brand-dark-teal);
 }

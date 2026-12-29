@@ -5,6 +5,7 @@ export type PlaySide = (typeof PLAY_SIDES)[number];
 
 export const PLAY_FORMATS = ["bo1", "bo3"] as const;
 export type PlayFormat = (typeof PLAY_FORMATS)[number];
+export const DEFAULT_PLAY_FORMAT: PlayFormat = "bo3";
 
 export const PLAY_POINT_METHODS = ["hold", "conquer", "ability"] as const;
 export type PlayPointMethod = (typeof PLAY_POINT_METHODS)[number];
@@ -22,6 +23,7 @@ export const DEFAULT_TIME_LIMIT_SECONDS = 60 * 60;
 export const MIN_TIME_LIMIT_SECONDS = 5 * 60;
 export const MAX_TIME_LIMIT_SECONDS = 3 * 60 * 60;
 export const MAX_BATTLEFIELDS_PER_PLAYER = 3;
+export const REQUIRED_BATTLEFIELDS_PER_PLAYER = 1;
 
 export type PlayPointEvent = {
   seq: number;

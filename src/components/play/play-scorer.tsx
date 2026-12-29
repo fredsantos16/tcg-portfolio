@@ -2,11 +2,13 @@
 
 import { Maximize2, Minimize2 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { PlayMatchMenu } from "@/components/play/play-match-menu";
 import { PlayNamePicker } from "@/components/play/play-name-picker";
 import { snapshotPlayClock } from "@/lib/play/clock";
 import {
   acceptAgreedDraw,
   canUndoMatch,
+  canUndoSide,
   currentGame,
   declineAgreedDraw,
   endGameAfterTime,
@@ -18,6 +20,7 @@ import {
   scorePoint,
   startNextGame,
   undoLastPoint,
+  undoSideAction,
 } from "@/lib/play/match";
 import { methodLabel, methodMark, resultLabel, sideLabel } from "@/lib/play/stats";
 import type {
@@ -28,6 +31,13 @@ import type {
 } from "@/lib/play/types";
 
 const METHODS: PlayPointMethod[] = ["hold", "conquer", "ability"];
+
+function sideKicker(side: PlaySide, firstPlayer: PlaySide | null): string {
+  if (!firstPlayer) {
+    return side === "opponent" ? "Adversário" : "Tu";
+  }
+  return firstPlayer === side ? "1st" : "2nd";
+}
 
 function PointButtons({
   side,
@@ -151,6 +161,7 @@ function ConquerFinalPointQuestion({
 function SidePanel({
   side,
   legend,
+  firstPlayer,
   score,
   disabled,
   undoDisabled,
@@ -165,6 +176,7 @@ function SidePanel({
 }: {
   side: PlaySide;
   legend: string;
+  firstPlayer: PlaySide | null;
   score: number;
   disabled: boolean;
   undoDisabled: boolean;
@@ -178,13 +190,14 @@ function SidePanel({
   onResolveConquer: (bothBattlefieldsScored: boolean) => void;
 }) {
   const opponent = side === "opponent";
+  const kicker = sideKicker(side, firstPlayer);
   return (
     <section
       className={`play-side ${opponent ? "play-side-opponent" : "play-side-self"}`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="play-side-kicker">{opponent ? "Adversário" : "Tu"}</p>
+          <p className="play-side-kicker">{kicker}</p>
           <p className="font-display truncate">{legend}</p>
         </div>
         <div className="flex shrink-0 flex-wrap justify-end gap-2">
@@ -309,8 +322,8 @@ function BetweenGamesPanel({
       setStep(1);
       return;
     }
-    if (nextSelfBf.length === 0 || nextOppBf.length === 0) {
-      setBetweenError("Os dois jogadores escolhem battlefields outra vez.");
+    if (nextSelfBf.length !== 1 || nextOppBf.length !== 1) {
+      setBetweenError("Os dois jogadores escolhem um battlefield outra vez.");
       return;
     }
     onChange(
@@ -328,7 +341,7 @@ function BetweenGamesPanel({
       <p className="mt-1 text-sm text-muted">
         {loser === "self" ? "Perdeste este jogo." : "O adversário perdeu este jogo."}{" "}
         Jogos {gamesWon(match).self}–{gamesWon(match).opponent}. O perdedor
-        escolhe quem começa. Depois os dois escolhem battlefields.
+        escolhe quem começa. Depois os dois escolhem um battlefield.
       </p>
       <p className="mt-3 text-sm text-muted">Passo {step} de 2</p>
 
@@ -357,20 +370,16 @@ function BetweenGamesPanel({
       ) : (
         <div className="mt-4 space-y-4">
           <PlayNamePicker
-            label="Os teus battlefields"
+            label="O teu battlefield"
             options={catalog.battlefields}
             value={nextSelfBf}
             onChange={setNextSelfBf}
-            multiple
-            maxSelected={3}
           />
           <PlayNamePicker
-            label="Battlefields do adversário"
+            label="Battlefield do adversário"
             options={catalog.battlefields}
             value={nextOppBf}
             onChange={setNextOppBf}
-            multiple
-            maxSelected={3}
           />
         </div>
       )}
@@ -432,6 +441,8 @@ export function PlayScorer({
   saving,
   onChange,
   onExit,
+  onPause,
+  onAbandon,
 }: {
   match: PlayMatchState;
   catalog: PlayCatalog;
@@ -439,6 +450,8 @@ export function PlayScorer({
   saving: boolean;
   onChange: (next: PlayMatchState) => void;
   onExit: () => void;
+  onPause: () => void;
+  onAbandon: () => void;
 }) {
   const [now, setNow] = useState(() => Date.now());
   const [fullscreen, setFullscreen] = useState(false);
@@ -473,6 +486,7 @@ export function PlayScorer({
     Boolean(match.drawRequestedBy);
   const undoDisabled = !canUndoMatch(match);
   const playing = match.phase === "playing";
+  const inProgress = match.phase !== "finished";
 
   async function toggleFullscreen() {
     try {
@@ -486,21 +500,11 @@ export function PlayScorer({
     }
   }
 
-  function confirmLeave() {
-    if (match.phase === "finished") {
-      onExit();
-      return;
-    }
-    if (
-      window.confirm(
-        "Sair da partida? O progresso fica neste dispositivo até acabares ou anulares.",
-      )
-    ) {
-      onExit();
-    }
+  function undoSide(side: PlaySide) {
+    onChange(undoSideAction(match, side));
   }
 
-  function undo() {
+  function undoShared() {
     onChange(undoLastPoint(match));
   }
 
@@ -516,18 +520,23 @@ export function PlayScorer({
             {wins.opponent}
           </p>
         </div>
-        <button
-          type="button"
-          className="btn-ghost min-h-11 px-3"
-          onClick={() => void toggleFullscreen()}
-          aria-label={fullscreen ? "Sair de ecrã inteiro" : "Ecrã inteiro"}
-        >
-          {fullscreen ? (
-            <Minimize2 size={18} aria-hidden />
-          ) : (
-            <Maximize2 size={18} aria-hidden />
-          )}
-        </button>
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            className="btn-ghost min-h-11 px-3"
+            onClick={() => void toggleFullscreen()}
+            aria-label={fullscreen ? "Sair de ecrã inteiro" : "Ecrã inteiro"}
+          >
+            {fullscreen ? (
+              <Minimize2 size={18} aria-hidden />
+            ) : (
+              <Maximize2 size={18} aria-hidden />
+            )}
+          </button>
+          {inProgress ? (
+            <PlayMatchMenu onPause={onPause} onAbandon={onAbandon} />
+          ) : null}
+        </div>
       </header>
 
       {playing ? (
@@ -536,13 +545,14 @@ export function PlayScorer({
             <SidePanel
               side="opponent"
               legend={match.opponentLegend}
+              firstPlayer={game.firstPlayer}
               score={scores.opponent}
               disabled={scoringLocked}
-              undoDisabled={undoDisabled}
+              undoDisabled={!canUndoSide(match, "opponent")}
               requestedBy={match.drawRequestedBy}
               pendingConquer={game.pendingConquer}
               onScore={(side, method) => onChange(scorePoint(match, side, method))}
-              onUndo={undo}
+              onUndo={() => undoSide("opponent")}
               onRequestDraw={(side) => onChange(requestAgreedDraw(match, side))}
               onAcceptDraw={() => onChange(acceptAgreedDraw(match))}
               onDeclineDraw={() => onChange(declineAgreedDraw(match))}
@@ -568,12 +578,7 @@ export function PlayScorer({
                 {clock.expired ? (
                   <p className="text-xs font-semibold">Tempo esgotado</p>
                 ) : (
-                  <p className="text-xs text-muted">
-                    Jogo {game.index}
-                    {game.firstPlayer
-                      ? ` · começa ${sideLabel(game.firstPlayer)}`
-                      : ""}
-                  </p>
+                  <p className="text-xs text-muted">Jogo {game.index}</p>
                 )}
               </div>
             </div>
@@ -598,13 +603,14 @@ export function PlayScorer({
             <SidePanel
               side="self"
               legend={match.selfLegend}
+              firstPlayer={game.firstPlayer}
               score={scores.self}
               disabled={scoringLocked}
-              undoDisabled={undoDisabled}
+              undoDisabled={!canUndoSide(match, "self")}
               requestedBy={match.drawRequestedBy}
               pendingConquer={game.pendingConquer}
               onScore={(side, method) => onChange(scorePoint(match, side, method))}
-              onUndo={undo}
+              onUndo={() => undoSide("self")}
               onRequestDraw={(side) => onChange(requestAgreedDraw(match, side))}
               onAcceptDraw={() => onChange(acceptAgreedDraw(match))}
               onDeclineDraw={() => onChange(declineAgreedDraw(match))}
@@ -664,7 +670,7 @@ export function PlayScorer({
               type="button"
               className="play-choice"
               disabled={undoDisabled}
-              onClick={undo}
+              onClick={undoShared}
             >
               Anular
             </button>
@@ -677,18 +683,6 @@ export function PlayScorer({
               {saving ? "A guardar…" : saveError ? "Tentar guardar outra vez" : "Voltar ao Play"}
             </button>
           </div>
-        </div>
-      )}
-
-      {match.phase === "finished" ? null : (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-3 py-2">
-          <button
-            type="button"
-            className="btn-ghost min-h-11"
-            onClick={confirmLeave}
-          >
-            Sair
-          </button>
         </div>
       )}
     </div>

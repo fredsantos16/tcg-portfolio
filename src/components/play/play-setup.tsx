@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { PlayNamePicker } from "@/components/play/play-name-picker";
 import {
+  DEFAULT_PLAY_FORMAT,
   DEFAULT_TIME_LIMIT_SECONDS,
   MAX_TIME_LIMIT_SECONDS,
   MIN_TIME_LIMIT_SECONDS,
@@ -33,7 +34,7 @@ export function PlaySetup({
   onStart: (setup: PlayMatchSetup) => void;
 }) {
   const [step, setStep] = useState<SetupStep>(1);
-  const [format, setFormat] = useState<PlayFormat>("bo1");
+  const [format, setFormat] = useState<PlayFormat>(DEFAULT_PLAY_FORMAT);
   const [minutes, setMinutes] = useState(DEFAULT_TIME_LIMIT_SECONDS / 60);
   const [selfLegend, setSelfLegend] = useState<string[]>([]);
   const [opponentLegend, setOpponentLegend] = useState<string[]>([]);
@@ -61,8 +62,8 @@ export function PlaySetup({
       return null;
     }
     if (current === 3) {
-      if (selfBattlefields.length === 0 || opponentBattlefields.length === 0) {
-        return "Cada jogador precisa de pelo menos um battlefield.";
+      if (selfBattlefields.length !== 1 || opponentBattlefields.length !== 1) {
+        return "Cada jogador escolhe um battlefield.";
       }
       return null;
     }
@@ -156,8 +157,8 @@ export function PlaySetup({
             <div className="flex flex-wrap gap-2">
               {(
                 [
-                  ["bo1", "Best of 1"],
                   ["bo3", "Best of 3"],
+                  ["bo1", "Best of 1"],
                 ] as const
               ).map(([value, label]) => (
                 <button
@@ -209,20 +210,16 @@ export function PlaySetup({
       {step === 3 ? (
         <div className="space-y-5">
           <PlayNamePicker
-            label="Os teus battlefields"
+            label="O teu battlefield"
             options={catalog.battlefields}
             value={selfBattlefields}
             onChange={setSelfBattlefields}
-            multiple
-            maxSelected={3}
           />
           <PlayNamePicker
-            label="Battlefields do adversário"
+            label="Battlefield do adversário"
             options={catalog.battlefields}
             value={opponentBattlefields}
             onChange={setOpponentBattlefields}
-            multiple
-            maxSelected={3}
           />
         </div>
       ) : null}

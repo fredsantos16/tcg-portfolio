@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { formatPlayClock, snapshotPlayClock } from "../src/lib/play/clock";
+import { matchAfterLeaveAction } from "../src/lib/play/leave";
 import {
   acceptAgreedDraw,
+  canUndoSide,
   createMatch,
   currentGame,
   declineAgreedDraw,
@@ -14,9 +16,11 @@ import {
   scorePoint,
   startNextGame,
   undoLastPoint,
+  undoSideAction,
 } from "../src/lib/play/match";
 import { toSavedPlayMatch } from "../src/lib/play/serialize";
 import { summarizePlayStats } from "../src/lib/play/stats";
+import { DEFAULT_PLAY_FORMAT } from "../src/lib/play/types";
 import { parseSavedPlayMatch } from "../src/lib/play/validate-saved";
 
 function baseSetup() {
@@ -59,6 +63,115 @@ function startBo3Game2(match: ReturnType<typeof createMatch>) {
     opponentBattlefields: ["Baron Pit"],
   });
 }
+
+test("a configuração nova começa em Best of 3", () => {
+  assert.equal(DEFAULT_PLAY_FORMAT, "bo3");
+});
+
+test("uma partida nova exige exactamente um battlefield por jogador", () => {
+  assert.throws(
+    () =>
+      createMatch({
+        ...baseSetup(),
+        selfBattlefields: [],
+        opponentBattlefields: ["Baron Pit"],
+      }),
+    /Cada jogador escolhe um battlefield/,
+  );
+  assert.throws(
+    () =>
+      createMatch({
+        ...baseSetup(),
+        selfBattlefields: ["Bandle Tree", "Baron Pit"],
+      }),
+    /Cada jogador escolhe um battlefield/,
+  );
+  const match = createMatch(baseSetup(), { startedAt: 0 });
+  assert.deepEqual(currentGame(match).selfBattlefields, ["Bandle Tree"]);
+  assert.deepEqual(currentGame(match).opponentBattlefields, ["Baron Pit"]);
+});
+
+test("o mesmo battlefield pode voltar a ser escolhido no jogo seguinte", () => {
+  let match = createMatch(
+    { ...baseSetup(), format: "bo3" },
+    { startedAt: 0 },
+  );
+  match = winGame(match, "self");
+  match = startNextGame(match, {
+    firstPlayer: "opponent",
+    selfBattlefields: ["Bandle Tree"],
+    opponentBattlefields: ["Baron Pit"],
+  });
+  assert.equal(match.phase, "playing");
+  assert.deepEqual(currentGame(match).selfBattlefields, ["Bandle Tree"]);
+  assert.deepEqual(currentGame(match).opponentBattlefields, ["Baron Pit"]);
+});
+
+test("partidas antigas com até 3 battlefields continuam a validar", () => {
+  let match = createMatch(baseSetup(), {
+    id: "77777777-7777-4777-8777-777777777777",
+    startedAt: 0,
+  });
+  match = scoreMany(match, "self", 8, "hold");
+  const saved = toSavedPlayMatch(match, 10_000);
+  saved.games[0] = {
+    ...saved.games[0]!,
+    selfBattlefields: ["Bandle Tree", "Baron Pit", "Brush"],
+    opponentBattlefields: ["Altar of Blood", "Black Market", "Cosmic Vista"],
+  };
+  const parsed = parseSavedPlayMatch(saved);
+  assert.equal(parsed.games[0]?.selfBattlefields.length, 3);
+  assert.equal(parsed.games[0]?.opponentBattlefields.length, 3);
+});
+
+test("cada lado só anula o próprio último ponto", () => {
+  let match = createMatch(baseSetup(), { startedAt: 0 });
+  match = scorePoint(match, "self", "hold", 10);
+  assert.equal(canUndoSide(match, "self"), true);
+  assert.equal(canUndoSide(match, "opponent"), false);
+  const blocked = undoSideAction(match, "opponent");
+  assert.deepEqual(scoreGame(currentGame(blocked)), { self: 1, opponent: 0 });
+
+  match = scorePoint(match, "opponent", "ability", 11);
+  assert.equal(canUndoSide(match, "self"), false);
+  assert.equal(canUndoSide(match, "opponent"), true);
+  match = undoSideAction(match, "self");
+  assert.deepEqual(scoreGame(currentGame(match)), { self: 1, opponent: 1 });
+  match = undoSideAction(match, "opponent");
+  assert.deepEqual(scoreGame(currentGame(match)), { self: 1, opponent: 0 });
+});
+
+test("Anular só cancela a pergunta de Conquer ou o pedido de empate desse lado", () => {
+  let match = createMatch(baseSetup(), { startedAt: 0 });
+  match = scoreMany(match, "self", 7, "hold");
+  match = scorePoint(match, "self", "conquer", 20);
+  assert.equal(currentGame(match).pendingConquer, "self");
+  assert.equal(canUndoSide(match, "self"), true);
+  assert.equal(canUndoSide(match, "opponent"), false);
+  match = undoSideAction(match, "opponent");
+  assert.equal(currentGame(match).pendingConquer, "self");
+  match = undoSideAction(match, "self");
+  assert.equal(currentGame(match).pendingConquer, null);
+  assert.deepEqual(scoreGame(currentGame(match)), { self: 7, opponent: 0 });
+
+  match = requestAgreedDraw(match, "opponent");
+  assert.equal(canUndoSide(match, "opponent"), true);
+  assert.equal(canUndoSide(match, "self"), false);
+  match = undoSideAction(match, "self");
+  assert.equal(match.drawRequestedBy, "opponent");
+  match = undoSideAction(match, "opponent");
+  assert.equal(match.drawRequestedBy, null);
+});
+
+test("pausar mantém a partida; abandonar descarta-a", () => {
+  const match = createMatch(baseSetup(), { startedAt: 0 });
+  assert.equal(matchAfterLeaveAction(match, "pause"), match);
+  assert.equal(matchAfterLeaveAction(match, "abandon"), null);
+
+  const finished = scoreMany(match, "self", 8, "hold");
+  assert.equal(finished.phase, "finished");
+  assert.equal(matchAfterLeaveAction(finished, "abandon"), finished);
+});
 
 test("um jogo acaba aos 8 pontos e o Best of 1 fecha a partida", () => {
   let match = createMatch(baseSetup(), { id: "11111111-1111-4111-8111-111111111111", startedAt: 0 });

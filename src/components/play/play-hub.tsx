@@ -12,6 +12,7 @@ import {
   solePlayableGame,
   type GameSlug,
 } from "@/lib/games";
+import { matchAfterLeaveAction } from "@/lib/play/leave";
 import { createMatch } from "@/lib/play/match";
 import { toSavedPlayMatch } from "@/lib/play/serialize";
 import { summarizePlayStats, type PlayStats } from "@/lib/play/stats";
@@ -147,6 +148,25 @@ export function PlayHub({
     setHomeTab("play");
   }
 
+  function pauseMatch() {
+    if (!match) {
+      return;
+    }
+    setMatch(matchAfterLeaveAction(match, "pause"));
+    setView("home");
+    setHomeTab("play");
+  }
+
+  function abandonMatch() {
+    if (!match) {
+      return;
+    }
+    setMatch(matchAfterLeaveAction(match, "abandon"));
+    setView("home");
+    setHomeTab("play");
+    setSaveError(null);
+  }
+
   const recentMatches = useMemo(
     () => <PlayRecentMatches matches={matches} />,
     [matches],
@@ -164,6 +184,8 @@ export function PlayHub({
           onExit={() => {
             void leaveMatch();
           }}
+          onPause={pauseMatch}
+          onAbandon={abandonMatch}
         />
       </>
     );
