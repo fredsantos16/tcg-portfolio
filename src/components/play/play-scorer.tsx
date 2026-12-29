@@ -1,11 +1,7 @@
 "use client";
 
-import {
-  Maximize2,
-  Minimize2,
-  Undo2,
-} from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { Maximize2, Minimize2 } from "lucide-react";
+import { useEffect, useState } from "react";
 import { PlayNamePicker } from "@/components/play/play-name-picker";
 import { snapshotPlayClock } from "@/lib/play/clock";
 import {
@@ -37,13 +33,15 @@ function PointButtons({
   disabled: boolean;
   onScore: (side: PlaySide, method: PlayPointMethod) => void;
 }) {
+  const buttonClass =
+    side === "opponent" ? "play-score-btn play-score-btn-opponent" : "play-score-btn play-score-btn-self";
   return (
     <div className="grid grid-cols-3 gap-2">
       {METHODS.map((method) => (
         <button
           key={method}
           type="button"
-          className="btn-mint min-h-12 px-2"
+          className={buttonClass}
           disabled={disabled}
           onClick={() => onScore(side, method)}
         >
@@ -54,25 +52,197 @@ function PointButtons({
   );
 }
 
-function PointLog({
+function SidePanel({
+  side,
+  legend,
+  score,
+  disabled,
+  onScore,
+}: {
+  side: PlaySide;
+  legend: string;
+  score: number;
+  disabled: boolean;
+  onScore: (side: PlaySide, method: PlayPointMethod) => void;
+}) {
+  const opponent = side === "opponent";
+  return (
+    <section
+      className={`play-side ${opponent ? "play-side-opponent" : "play-side-self"}`}
+    >
+      <div className="flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          <p className="play-side-kicker">{opponent ? "Adversário" : "Tu"}</p>
+          <p className="font-display truncate">{legend}</p>
+        </div>
+        <p className="play-score tabular-nums" aria-label={`${opponent ? "Adversário" : "Tu"}: ${score} pontos`}>
+          {score}
+        </p>
+      </div>
+      <PointButtons side={side} disabled={disabled} onScore={onScore} />
+    </section>
+  );
+}
+
+function SharedPointOrder({
   points,
 }: {
   points: PlayMatchState["games"][number]["points"];
 }) {
   if (points.length === 0) {
-    return <p className="text-xs text-muted">Ainda sem pontos.</p>;
+    return null;
   }
   return (
-    <ol className="flex max-h-24 flex-wrap gap-1 overflow-auto text-xs">
-      {points.map((point) => (
-        <li
-          key={point.seq}
-          className="rounded-full bg-surface-elevated px-2 py-1"
-        >
-          {point.seq}. {sideLabel(point.side)} · {methodLabel(point.method)}
-        </li>
-      ))}
-    </ol>
+    <section className="space-y-2">
+      <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">
+        Ordem dos pontos
+      </h2>
+      <ol className="flex max-h-28 flex-wrap gap-1 overflow-auto text-xs">
+        {points.map((point) => (
+          <li
+            key={point.seq}
+            className={`rounded-full px-2 py-1 ${
+              point.side === "opponent"
+                ? "bg-brand-dark-teal text-brand-off-white"
+                : "bg-brand-aquamarine text-brand-dark-teal"
+            }`}
+          >
+            {point.seq}. {sideLabel(point.side)} · {methodLabel(point.method)}
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function BetweenGamesPanel({
+  match,
+  catalog,
+  onChange,
+}: {
+  match: PlayMatchState;
+  catalog: PlayCatalog;
+  onChange: (next: PlayMatchState) => void;
+}) {
+  const game = currentGame(match);
+  const loser = lastGameLoser(match);
+  const [step, setStep] = useState<1 | 2>(1);
+  const [nextFirst, setNextFirst] = useState<PlaySide | null>(null);
+  const [nextSelfBf, setNextSelfBf] = useState<string[]>([]);
+  const [nextOppBf, setNextOppBf] = useState<string[]>([]);
+  const [betweenError, setBetweenError] = useState<string | null>(null);
+
+  function confirmNextGame() {
+    if (!nextFirst) {
+      setBetweenError("O perdedor escolhe quem começa o próximo jogo.");
+      setStep(1);
+      return;
+    }
+    if (nextSelfBf.length === 0 || nextOppBf.length === 0) {
+      setBetweenError("Os dois jogadores escolhem battlefields outra vez.");
+      return;
+    }
+    onChange(
+      startNextGame(match, {
+        firstPlayer: nextFirst,
+        selfBattlefields: nextSelfBf,
+        opponentBattlefields: nextOppBf,
+      }),
+    );
+  }
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-auto p-4">
+      <h2 className="font-display">Próximo jogo</h2>
+      <p className="mt-1 text-sm text-muted">
+        {loser === "self" ? "Perdeste este jogo." : "O adversário perdeu este jogo."}{" "}
+        Jogos {gamesWon(match).self}–{gamesWon(match).opponent}. O perdedor
+        escolhe quem começa. Depois os dois escolhem battlefields.
+      </p>
+      <p className="mt-3 text-sm text-muted">Passo {step} de 2</p>
+
+      {step === 1 ? (
+        <fieldset className="mt-4 space-y-2">
+          <legend className="field-label">Quem começa o jogo {game.index + 1}</legend>
+          <div className="flex flex-wrap gap-2">
+            {(["self", "opponent"] as const).map((side) => (
+              <button
+                key={side}
+                type="button"
+                aria-pressed={nextFirst === side}
+                className={`nav-pill min-h-11 px-4 ${
+                  nextFirst === side ? "nav-pill-active" : ""
+                }`}
+                onClick={() => {
+                  setNextFirst(side);
+                  setBetweenError(null);
+                }}
+              >
+                Começa {sideLabel(side)}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      ) : (
+        <div className="mt-4 space-y-4">
+          <PlayNamePicker
+            label="Os teus battlefields"
+            options={catalog.battlefields}
+            value={nextSelfBf}
+            onChange={setNextSelfBf}
+            multiple
+            maxSelected={3}
+          />
+          <PlayNamePicker
+            label="Battlefields do adversário"
+            options={catalog.battlefields}
+            value={nextOppBf}
+            onChange={setNextOppBf}
+            multiple
+            maxSelected={3}
+          />
+        </div>
+      )}
+
+      {betweenError ? (
+        <p className="mt-3 text-sm text-danger">{betweenError}</p>
+      ) : null}
+
+      <div className="mt-5 flex flex-wrap gap-2">
+        {step === 2 ? (
+          <button
+            type="button"
+            className="btn-ghost min-h-11"
+            onClick={() => {
+              setBetweenError(null);
+              setStep(1);
+            }}
+          >
+            Voltar
+          </button>
+        ) : null}
+        {step === 1 ? (
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={() => {
+              if (!nextFirst) {
+                setBetweenError("O perdedor escolhe quem começa o próximo jogo.");
+                return;
+              }
+              setBetweenError(null);
+              setStep(2);
+            }}
+          >
+            Continuar
+          </button>
+        ) : (
+          <button type="button" className="btn-primary" onClick={confirmNextGame}>
+            Começar jogo {game.index + 1}
+          </button>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -93,10 +263,6 @@ export function PlayScorer({
 }) {
   const [now, setNow] = useState(() => Date.now());
   const [fullscreen, setFullscreen] = useState(false);
-  const [nextFirst, setNextFirst] = useState<PlaySide | null>(null);
-  const [nextSelfBf, setNextSelfBf] = useState<string[]>([]);
-  const [nextOppBf, setNextOppBf] = useState<string[]>([]);
-  const [betweenError, setBetweenError] = useState<string | null>(null);
 
   useEffect(() => {
     document.body.dataset.playMatch = "1";
@@ -123,16 +289,6 @@ export function PlayScorer({
   const scores = scoreGame(game);
   const wins = gamesWon(match);
   const scoringLocked = match.phase !== "playing";
-  const loser = lastGameLoser(match);
-
-  const selfLog = useMemo(
-    () => game.points.filter((point) => point.side === "self"),
-    [game.points],
-  );
-  const opponentLog = useMemo(
-    () => game.points.filter((point) => point.side === "opponent"),
-    [game.points],
-  );
 
   async function toggleFullscreen() {
     try {
@@ -146,30 +302,18 @@ export function PlayScorer({
     }
   }
 
-  function apply(next: PlayMatchState) {
-    onChange(next);
-  }
-
-  function confirmNextGame() {
-    if (!nextFirst) {
-      setBetweenError("O perdedor escolhe quem começa o próximo jogo.");
+  function confirmLeave() {
+    if (match.phase === "finished") {
+      onExit();
       return;
     }
-    if (nextSelfBf.length === 0 || nextOppBf.length === 0) {
-      setBetweenError("Os dois jogadores escolhem battlefields outra vez.");
-      return;
+    if (
+      window.confirm(
+        "Sair da partida? O progresso fica neste dispositivo até acabares ou anulares.",
+      )
+    ) {
+      onExit();
     }
-    apply(
-      startNextGame(match, {
-        firstPlayer: nextFirst,
-        selfBattlefields: nextSelfBf,
-        opponentBattlefields: nextOppBf,
-      }),
-    );
-    setNextFirst(null);
-    setNextSelfBf([]);
-    setNextOppBf([]);
-    setBetweenError(null);
   }
 
   return (
@@ -182,19 +326,15 @@ export function PlayScorer({
           <p className="text-xs text-muted">
             {match.format === "bo3" ? "Best of 3" : "Best of 1"} · jogos {wins.self}–
             {wins.opponent}
-            {game.firstPlayer
-              ? ` · começa ${sideLabel(game.firstPlayer)}`
-              : ""}
           </p>
         </div>
         <div className="flex items-center gap-1">
           <button
             type="button"
-            className="btn-ghost min-h-11 px-3"
-            onClick={() => apply(undoLastPoint(match))}
-            aria-label="Anular o último ponto"
+            className="btn-ghost min-h-11 px-3 font-semibold text-foreground"
+            onClick={() => onChange(undoLastPoint(match))}
           >
-            <Undo2 size={18} aria-hidden />
+            Anular
           </button>
           <button
             type="button"
@@ -223,100 +363,40 @@ export function PlayScorer({
         {clock.expired ? (
           <p className="text-sm font-semibold text-brand-amber">Tempo esgotado</p>
         ) : (
-          <p className="text-sm text-muted">Jogo {game.index}</p>
+          <p className="text-sm text-muted">
+            Jogo {game.index}
+            {game.firstPlayer ? ` · começa ${sideLabel(game.firstPlayer)}` : ""}
+          </p>
         )}
       </div>
 
-      <section className="flex min-h-0 flex-1 flex-col justify-between gap-3 overflow-auto p-3">
-        <div className="card space-y-2">
-          <div className="flex items-end justify-between gap-3">
-            <div>
-              <p className="text-xs text-muted">Adversário</p>
-              <p className="font-display">{match.opponentLegend}</p>
-            </div>
-            <p className="font-hero text-5xl tabular-nums">{scores.opponent}</p>
-          </div>
-          <PointButtons
-            side="opponent"
-            disabled={scoringLocked}
-            onScore={(side, method) => apply(scorePoint(match, side, method))}
-          />
-          <PointLog points={opponentLog} />
-        </div>
-
-        <div className="text-center text-xs text-muted">
-          {game.selfBattlefields.join(" · ")} vs {game.opponentBattlefields.join(" · ")}
-        </div>
-
-        <div className="card space-y-2">
-          <div className="flex items-end justify-between gap-3">
-            <div>
-              <p className="text-xs text-muted">Tu</p>
-              <p className="font-display">{match.selfLegend}</p>
-            </div>
-            <p className="font-hero text-5xl tabular-nums">{scores.self}</p>
-          </div>
-          <PointButtons
-            side="self"
-            disabled={scoringLocked}
-            onScore={(side, method) => apply(scorePoint(match, side, method))}
-          />
-          <PointLog points={selfLog} />
-        </div>
-      </section>
-
       {match.phase === "between_games" ? (
-        <div className="max-h-[70dvh] overflow-auto border-t border-border bg-surface p-4">
-          <h2 className="font-display">Próximo jogo</h2>
-          <p className="mt-1 text-sm text-muted">
-            {loser === "self" ? "Perdeste este jogo." : "O adversário perdeu este jogo."}{" "}
-            O perdedor escolhe quem começa. Depois os dois escolhem battlefields.
+        <BetweenGamesPanel match={match} catalog={catalog} onChange={onChange} />
+      ) : (
+        <section className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto p-3">
+          <SidePanel
+            side="opponent"
+            legend={match.opponentLegend}
+            score={scores.opponent}
+            disabled={scoringLocked}
+            onScore={(side, method) => onChange(scorePoint(match, side, method))}
+          />
+
+          <SharedPointOrder points={game.points} />
+
+          <p className="text-center text-xs text-muted">
+            {game.selfBattlefields.join(" · ")} vs {game.opponentBattlefields.join(" · ")}
           </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {(["self", "opponent"] as const).map((side) => (
-              <button
-                key={side}
-                type="button"
-                aria-pressed={nextFirst === side}
-                className={`nav-pill min-h-11 px-4 ${
-                  nextFirst === side ? "nav-pill-active" : ""
-                }`}
-                onClick={() => setNextFirst(side)}
-              >
-                Começa {sideLabel(side)}
-              </button>
-            ))}
-          </div>
-          <div className="mt-4 space-y-4">
-            <PlayNamePicker
-              label="Os teus battlefields"
-              options={catalog.battlefields}
-              value={nextSelfBf}
-              onChange={setNextSelfBf}
-              multiple
-              maxSelected={3}
-            />
-            <PlayNamePicker
-              label="Battlefields do adversário"
-              options={catalog.battlefields}
-              value={nextOppBf}
-              onChange={setNextOppBf}
-              multiple
-              maxSelected={3}
-            />
-          </div>
-          {betweenError ? (
-            <p className="mt-2 text-sm text-danger">{betweenError}</p>
-          ) : null}
-          <button
-            type="button"
-            className="btn-primary mt-4"
-            onClick={confirmNextGame}
-          >
-            Começar jogo {game.index + 1}
-          </button>
-        </div>
-      ) : null}
+
+          <SidePanel
+            side="self"
+            legend={match.selfLegend}
+            score={scores.self}
+            disabled={scoringLocked}
+            onScore={(side, method) => onChange(scorePoint(match, side, method))}
+          />
+        </section>
+      )}
 
       {match.phase === "finished" ? (
         <div className="border-t border-border bg-surface p-4">
@@ -342,23 +422,15 @@ export function PlayScorer({
           <button
             type="button"
             className="btn-ghost min-h-11"
-            onClick={() => {
-              if (
-                window.confirm(
-                  "Sair da partida? O progresso fica neste dispositivo até acabares ou anulares.",
-                )
-              ) {
-                onExit();
-              }
-            }}
+            onClick={confirmLeave}
           >
             Sair
           </button>
-          {clock.expired ? (
+          {clock.expired && match.phase === "playing" ? (
             <button
               type="button"
               className="btn-primary"
-              onClick={() => apply(declareDraw(match, Date.now(), true))}
+              onClick={() => onChange(declareDraw(match, Date.now(), true))}
             >
               Declarar empate
             </button>

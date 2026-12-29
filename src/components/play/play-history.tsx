@@ -56,15 +56,73 @@ function SplitTable({
   );
 }
 
-export function PlayHistory({
-  matches,
-  stats,
-}: {
-  matches: SavedPlayMatch[];
-  stats: PlayStats;
-}) {
+export function PlayRecentMatches({ matches }: { matches: SavedPlayMatch[] }) {
   const [openId, setOpenId] = useState<string | null>(null);
 
+  return (
+    <section className="space-y-3">
+      <h2 className="font-display">Partidas recentes</h2>
+      {matches.length === 0 ? (
+        <p className="text-sm text-muted">Ainda não há partidas guardadas.</p>
+      ) : (
+        <ul className="space-y-3">
+          {matches.map((match) => {
+            const open = openId === match.id;
+            return (
+              <li key={match.id} className="card space-y-2">
+                <button
+                  type="button"
+                  className="flex w-full items-start justify-between gap-3 text-left"
+                  onClick={() => setOpenId(open ? null : match.id)}
+                  aria-expanded={open}
+                >
+                  <span>
+                    <span className="font-semibold">{resultLabel(match.result)}</span>
+                    <span className="mt-1 block text-sm text-muted">
+                      {match.selfLegend} vs {match.opponentLegend} ·{" "}
+                      {match.selfGamesWon}–{match.opponentGamesWon}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-xs text-muted">
+                    {formatWhen(match.endedAt)}
+                  </span>
+                </button>
+                {open ? (
+                  <div className="space-y-3 border-t border-border pt-3 text-sm">
+                    <p>
+                      {match.format === "bo3" ? "Best of 3" : "Best of 1"} ·
+                      Primeiro a jogar: {sideLabel(match.firstPlayer)}
+                    </p>
+                    {match.games.map((game) => (
+                      <div key={game.index} className="space-y-1">
+                        <p className="font-semibold">
+                          Jogo {game.index}: {game.selfScore}–{game.opponentScore}
+                        </p>
+                        <p className="text-muted">
+                          Battlefields: {game.selfBattlefields.join(", ")} vs{" "}
+                          {game.opponentBattlefields.join(", ")}
+                        </p>
+                        <ol className="list-decimal space-y-1 pl-5">
+                          {game.points.map((point) => (
+                            <li key={`${game.index}-${point.seq}`}>
+                              {sideLabel(point.side)} · {methodLabel(point.method)}
+                            </li>
+                          ))}
+                        </ol>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+export function PlayStatsPanel({ stats }: { stats: PlayStats }) {
   return (
     <div className="space-y-5">
       <section className="summary-teal-band">
@@ -122,66 +180,6 @@ export function PlayHistory({
           {stats.pointsByMethod.opponent.conquer} · Ability{" "}
           {stats.pointsByMethod.opponent.ability}
         </p>
-      </section>
-
-      <section className="space-y-3">
-        <h3 className="font-display">Partidas anteriores</h3>
-        {matches.length === 0 ? (
-          <p className="text-sm text-muted">Ainda não há partidas guardadas.</p>
-        ) : (
-          <ul className="space-y-3">
-            {matches.map((match) => {
-              const open = openId === match.id;
-              return (
-                <li key={match.id} className="card space-y-2">
-                  <button
-                    type="button"
-                    className="flex w-full items-start justify-between gap-3 text-left"
-                    onClick={() => setOpenId(open ? null : match.id)}
-                    aria-expanded={open}
-                  >
-                    <span>
-                      <span className="font-semibold">{resultLabel(match.result)}</span>
-                      <span className="mt-1 block text-sm text-muted">
-                        {match.selfLegend} vs {match.opponentLegend} ·{" "}
-                        {match.format === "bo3" ? "Best of 3" : "Best of 1"} ·{" "}
-                        {match.selfGamesWon}–{match.opponentGamesWon}
-                      </span>
-                    </span>
-                    <span className="shrink-0 text-xs text-muted">
-                      {formatWhen(match.endedAt)}
-                    </span>
-                  </button>
-                  {open ? (
-                    <div className="space-y-3 border-t border-border pt-3 text-sm">
-                      <p>
-                        Primeiro a jogar: {sideLabel(match.firstPlayer)}
-                      </p>
-                      {match.games.map((game) => (
-                        <div key={game.index} className="space-y-1">
-                          <p className="font-semibold">
-                            Jogo {game.index}: {game.selfScore}–{game.opponentScore}
-                          </p>
-                          <p className="text-muted">
-                            Battlefields: {game.selfBattlefields.join(", ")} vs{" "}
-                            {game.opponentBattlefields.join(", ")}
-                          </p>
-                          <ol className="list-decimal space-y-1 pl-5">
-                            {game.points.map((point) => (
-                              <li key={`${game.index}-${point.seq}`}>
-                                {sideLabel(point.side)} · {methodLabel(point.method)}
-                              </li>
-                            ))}
-                          </ol>
-                        </div>
-                      ))}
-                    </div>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-        )}
       </section>
     </div>
   );
