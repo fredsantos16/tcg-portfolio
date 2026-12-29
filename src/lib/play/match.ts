@@ -165,7 +165,9 @@ export function createMatch(
   options?: { id?: string; startedAt?: number },
 ): PlayMatchState {
   const timeLimitSeconds = clampTimeLimitSeconds(
-    setup.timeLimitSeconds || DEFAULT_TIME_LIMIT_SECONDS,
+    Number.isFinite(setup.timeLimitSeconds)
+      ? setup.timeLimitSeconds
+      : DEFAULT_TIME_LIMIT_SECONDS,
   );
   return {
     id: options?.id ?? crypto.randomUUID(),
@@ -494,7 +496,7 @@ export function endGameAfterTime(
   now: number,
   timeExpired: boolean,
 ): PlayMatchState {
-  if (!timeExpired || match.phase !== "playing") {
+  if (!timeExpired || match.phase !== "playing" || match.timeLimitSeconds <= 0) {
     return match;
   }
   const game = currentGame(match);

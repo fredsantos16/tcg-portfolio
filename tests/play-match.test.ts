@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatPlayClock, snapshotPlayClock } from "../src/lib/play/clock";
+import {
+  clampTimeLimitSeconds,
+  formatPlayClock,
+  snapshotPlayClock,
+} from "../src/lib/play/clock";
 import { matchAfterLeaveAction } from "../src/lib/play/leave";
 import {
   acceptAgreedDraw,
@@ -20,6 +24,10 @@ import {
 } from "../src/lib/play/match";
 import { toSavedPlayMatch } from "../src/lib/play/serialize";
 import { summarizePlayStats } from "../src/lib/play/stats";
+import {
+  parseRoundMinutesInput,
+  sanitizeRoundMinutesInput,
+} from "../src/lib/play/time-limit";
 import { DEFAULT_PLAY_FORMAT } from "../src/lib/play/types";
 import { parseSavedPlayMatch } from "../src/lib/play/validate-saved";
 
@@ -357,6 +365,80 @@ test("o relógio conta para trás e depois mostra o extra com +", () => {
   const over = snapshotPlayClock(0, 60, 75_000);
   assert.equal(over.expired, true);
   assert.equal(over.label, "+0:15");
+});
+
+test("o campo de minutos pode ficar vazio e voltar a 60 sem 060", () => {
+  let value = "60";
+  value = sanitizeRoundMinutesInput("");
+  assert.equal(value, "");
+  assert.equal(parseRoundMinutesInput(value).ok, false);
+  value = sanitizeRoundMinutesInput(`${value}6`);
+  assert.equal(value, "6");
+  value = sanitizeRoundMinutesInput(`${value}0`);
+  assert.equal(value, "60");
+  const parsed = parseRoundMinutesInput(value);
+  assert.equal(parsed.ok, true);
+  if (parsed.ok) {
+    assert.equal(parsed.minutes, 60);
+    assert.equal(parsed.timeLimitSeconds, 3600);
+  }
+});
+
+test("o tempo por ronda aceita 0 e 5 a 180, e recusa vazio e 1 a 4", () => {
+  const zero = parseRoundMinutesInput("0");
+  assert.equal(zero.ok, true);
+  if (zero.ok) {
+    assert.equal(zero.timeLimitSeconds, 0);
+  }
+  const five = parseRoundMinutesInput("5");
+  assert.equal(five.ok, true);
+  if (five.ok) {
+    assert.equal(five.timeLimitSeconds, 300);
+  }
+  assert.equal(parseRoundMinutesInput("180").ok, true);
+  assert.equal(parseRoundMinutesInput("").ok, false);
+  assert.equal(parseRoundMinutesInput("1").ok, false);
+  assert.equal(parseRoundMinutesInput("2").ok, false);
+  assert.equal(parseRoundMinutesInput("3").ok, false);
+  assert.equal(parseRoundMinutesInput("4").ok, false);
+  assert.equal(parseRoundMinutesInput("181").ok, false);
+});
+
+test("tempo 0 cria partida sem relógio e não a faz expirar", () => {
+  assert.equal(clampTimeLimitSeconds(0), 0);
+  assert.equal(clampTimeLimitSeconds(3600), 3600);
+  const match = createMatch(
+    { ...baseSetup(), timeLimitSeconds: 0 },
+    { id: "88888888-8888-4888-8888-888888888888", startedAt: 0 },
+  );
+  assert.equal(match.timeLimitSeconds, 0);
+  const clock = snapshotPlayClock(match.startedAt, match.timeLimitSeconds, 10_000_000);
+  assert.equal(clock.expired, false);
+  assert.equal(clock.overtimeSeconds, 0);
+  assert.equal(clock.label, "");
+  const stillPlaying = endGameAfterTime(match, 10_000_000, true);
+  assert.equal(stillPlaying.phase, "playing");
+  assert.equal(currentGame(stillPlaying).endReason, null);
+});
+
+test("partidas guardadas com 0 segundos e com o tempo antigo continuam a validar", () => {
+  let untimed = createMatch(
+    { ...baseSetup(), timeLimitSeconds: 0 },
+    { id: "99999999-9999-4999-8999-999999999999", startedAt: 0 },
+  );
+  untimed = scoreMany(untimed, "self", 8, "hold");
+  const savedUntimed = parseSavedPlayMatch(toSavedPlayMatch(untimed, 12_000));
+  assert.equal(savedUntimed.timeLimitSeconds, 0);
+  assert.equal(savedUntimed.overtimeSeconds, 0);
+  assert.equal(savedUntimed.result, "win");
+
+  let timed = createMatch(baseSetup(), {
+    id: "11111111-1111-4111-8111-111111111111",
+    startedAt: 0,
+  });
+  timed = scoreMany(timed, "self", 8, "hold");
+  const savedTimed = parseSavedPlayMatch(toSavedPlayMatch(timed, 10_000));
+  assert.equal(savedTimed.timeLimitSeconds, 3600);
 });
 
 test("as estatísticas cruzam legends, battlefields e quem começou", () => {

@@ -29,6 +29,15 @@ export function snapshotPlayClock(
   now: number,
 ): PlayClockSnapshot {
   const elapsedSeconds = Math.max(0, Math.floor((now - startedAt) / 1000));
+  if (timeLimitSeconds <= 0) {
+    return {
+      elapsedSeconds,
+      remainingSeconds: 0,
+      overtimeSeconds: 0,
+      expired: false,
+      label: "",
+    };
+  }
   const remainingSeconds = timeLimitSeconds - elapsedSeconds;
   const expired = remainingSeconds <= 0;
   const overtimeSeconds = expired ? elapsedSeconds - timeLimitSeconds : 0;
@@ -47,5 +56,9 @@ export function clampTimeLimitSeconds(value: number): number {
   if (!Number.isFinite(value)) {
     return 60 * 60;
   }
-  return Math.min(3 * 60 * 60, Math.max(5 * 60, Math.round(value)));
+  const rounded = Math.round(value);
+  if (rounded === 0) {
+    return 0;
+  }
+  return Math.min(3 * 60 * 60, Math.max(5 * 60, rounded));
 }
