@@ -187,6 +187,51 @@ export function collectionSetOptions(
     });
 }
 
+/** O X da pesquisa da Coleção aparece com qualquer texto, como no Scan. */
+export function collectionSearchClearVisible(query: string): boolean {
+  return query.length > 0;
+}
+
+export type CollectionFilterChipKind = "set" | "type";
+
+export type CollectionFilterChip = {
+  kind: CollectionFilterChipKind;
+  label: string;
+};
+
+export function collectionSetFilterLabel(
+  setCode: string,
+  setOptions: readonly CollectionSetOption[],
+): string {
+  const option = setOptions.find((entry) => entry.setCode === setCode);
+  if (!option) {
+    return setCode;
+  }
+  return `${option.setCode} · ${option.setName}`;
+}
+
+/** Chips só para edição e tipo activos. A pesquisa e o TCG ficam de fora. */
+export function collectionActiveFilterChips(input: {
+  setFilter: CollectionSetFilterValue;
+  typeFilter: CollectionTypeFilterValue;
+  setOptions: readonly CollectionSetOption[];
+}): CollectionFilterChip[] {
+  const chips: CollectionFilterChip[] = [];
+  if (input.setFilter !== "all") {
+    chips.push({
+      kind: "set",
+      label: collectionSetFilterLabel(input.setFilter, input.setOptions),
+    });
+  }
+  if (input.typeFilter !== "all") {
+    chips.push({
+      kind: "type",
+      label: COLLECTION_TYPE_FILTER_LABELS[input.typeFilter],
+    });
+  }
+  return chips;
+}
+
 /**
  * Compara `riftboundId` na ordem impressa: `007` antes de `007a`,
  * `299` antes de `299*`. Números no id comparam-se pelo valor.

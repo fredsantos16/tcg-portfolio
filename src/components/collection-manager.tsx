@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { LayoutGrid, List, Plus, ScanLine, Search } from "lucide-react";
+import { LayoutGrid, List, Plus, ScanLine, Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CardArtImage } from "@/components/card-art-image";
 import { CardStack } from "@/components/card-stack";
 import { CollectionCardDetail } from "@/components/collection-card-detail";
+import { CollectionFilterControls } from "@/components/collection-filter-controls";
 import { CollectionTilePerformance } from "@/components/collection-tile-performance";
 import { FinishPickerDialog } from "@/components/finish-picker-dialog";
 import { PageHeader } from "@/components/page-header";
@@ -13,9 +14,8 @@ import { TcgFilter } from "@/components/tcg-filter";
 import {
   COLLECTION_ADD_QUANTITY_MAX,
   COLLECTION_ADD_QUANTITY_MIN,
-  COLLECTION_TYPE_FILTER_LABELS,
-  COLLECTION_TYPE_FILTERS,
   clampCollectionAddQuantity,
+  collectionSearchClearVisible,
   collectionSetOptions,
   filterCollectionHoldings,
   nextQuantityAfterCollectionAdd,
@@ -556,63 +556,41 @@ export function CollectionManager({
 
       {!isEmpty ? (
         <section className="space-y-3">
-          <label className="relative block min-w-0">
-            <span className="sr-only">Pesquisar na coleção</span>
-            <Search
-              className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-brand-teal"
-              size={21}
-              aria-hidden
-            />
-            <input
-              type="search"
-              value={collectionQuery}
-              onChange={(e) => setCollectionQuery(e.target.value)}
-              placeholder="Nome, set ou código…"
-              className="input-field min-h-13 w-full pl-12 shadow-sm"
-            />
-          </label>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block min-w-0 space-y-1">
-              <span className="field-label">Edição</span>
-              <select
-                className="input-field w-full"
-                value={setFilter}
-                aria-label="Filtrar coleção por edição"
-                onChange={(event) =>
-                  setSetFilter(event.target.value === "all" ? "all" : event.target.value)
-                }
-              >
-                <option value="all">Todas as edições</option>
-                {setOptions.map((option) => (
-                  <option key={option.setCode} value={option.setCode}>
-                    {option.setCode} · {option.setName}
-                  </option>
-                ))}
-              </select>
+          <CollectionFilterControls
+            setFilter={setFilter}
+            typeFilter={typeFilter}
+            setOptions={setOptions}
+            onSetFilterChange={setSetFilter}
+            onTypeFilterChange={setTypeFilter}
+          >
+            <label className="relative block min-w-0">
+              <span className="sr-only">Pesquisar na coleção</span>
+              <Search
+                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-brand-teal"
+                size={21}
+                aria-hidden
+              />
+              <input
+                type="search"
+                value={collectionQuery}
+                onChange={(e) => setCollectionQuery(e.target.value)}
+                placeholder="Nome, set ou código…"
+                className={`input-field collection-search-field min-h-13 w-full pl-12 shadow-sm ${
+                  collectionSearchClearVisible(collectionQuery) ? "pr-12" : ""
+                }`}
+              />
+              {collectionSearchClearVisible(collectionQuery) ? (
+                <button
+                  type="button"
+                  className="absolute right-2 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-full text-muted hover:bg-surface-elevated hover:text-foreground"
+                  aria-label="Limpar pesquisa"
+                  onClick={() => setCollectionQuery("")}
+                >
+                  <X className="size-4" aria-hidden />
+                </button>
+              ) : null}
             </label>
-            <label className="block min-w-0 space-y-1">
-              <span className="field-label">Tipo</span>
-              <select
-                className="input-field w-full"
-                value={typeFilter}
-                aria-label="Filtrar coleção por tipo"
-                onChange={(event) =>
-                  setTypeFilter(
-                    event.target.value === "all"
-                      ? "all"
-                      : (event.target.value as CollectionTypeFilterValue),
-                  )
-                }
-              >
-                <option value="all">Todos os tipos</option>
-                {COLLECTION_TYPE_FILTERS.map((option) => (
-                  <option key={option} value={option}>
-                    {COLLECTION_TYPE_FILTER_LABELS[option]}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
+          </CollectionFilterControls>
         </section>
       ) : null}
 

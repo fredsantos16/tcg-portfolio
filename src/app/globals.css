@@ -826,6 +826,12 @@ body[data-play-match="1"] .main-with-mobile-nav {
     border-color: var(--input-border);
   }
 
+  .collection-search-field::-webkit-search-decoration,
+  .collection-search-field::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
   .btn-primary {
     @apply min-h-11 rounded-full bg-primary px-5 py-3 font-semibold text-primary-foreground transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-surface-elevated disabled:text-muted;
     font-family: var(--font-sofia), system-ui, sans-serif;
