@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   clampCollectionAddQuantity,
+  collectionActiveFilterChips,
+  collectionSearchClearVisible,
+  collectionSetFilterLabel,
   collectionSetOptions,
   compareRiftboundIds,
   filterCollectionHoldings,
@@ -322,6 +325,56 @@ test("as opções de edição vêm só das cartas da coleção", () => {
     { setCode: "OGN", setName: "Origins" },
     { setCode: "SFD", setName: "Spiritforged" },
   ]);
+});
+
+test("o X da pesquisa da coleção só aparece quando há texto", () => {
+  assert.equal(collectionSearchClearVisible(""), false);
+  assert.equal(collectionSearchClearVisible("a"), true);
+  assert.equal(collectionSearchClearVisible(" "), true);
+});
+
+test("os chips de filtro só existem com edição ou tipo activos", () => {
+  const setOptions = [
+    { setCode: "OGN", setName: "Origins" },
+    { setCode: "SFD", setName: "Spiritforged" },
+  ];
+
+  assert.deepEqual(
+    collectionActiveFilterChips({
+      setFilter: "all",
+      typeFilter: "all",
+      setOptions,
+    }),
+    [],
+  );
+  assert.equal(collectionSetFilterLabel("OGN", setOptions), "OGN · Origins");
+  assert.deepEqual(
+    collectionActiveFilterChips({
+      setFilter: "OGN",
+      typeFilter: "all",
+      setOptions,
+    }),
+    [{ kind: "set", label: "OGN · Origins" }],
+  );
+  assert.deepEqual(
+    collectionActiveFilterChips({
+      setFilter: "all",
+      typeFilter: "Legend",
+      setOptions,
+    }),
+    [{ kind: "type", label: "Legend" }],
+  );
+  assert.deepEqual(
+    collectionActiveFilterChips({
+      setFilter: "SFD",
+      typeFilter: "Promo",
+      setOptions,
+    }),
+    [
+      { kind: "set", label: "SFD · Spiritforged" },
+      { kind: "type", label: "Promo" },
+    ],
+  );
 });
 
 test("a quantidade ao adicionar começa em 1 e soma-se à coleção", () => {
