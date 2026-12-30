@@ -24,11 +24,21 @@ export type RulesOrientationChoice = "upright" | "flipped" | "unknown";
 /**
  * Escolhe a orientação em que o texto das regras se lê.
  * `uprightLetters` é a leitura da imagem como está; `flippedLetters`, depois de 180°.
+ * `sidewaysLetters` é a melhor leitura depois de 90°/270°: num battlefield
+ * seguro ao alto o texto fica de lado, e rodar 180° pioraria a foto.
  */
 export function chooseOrientationByRulesText(
   uprightLetters: number,
   flippedLetters: number,
+  sidewaysLetters = 0,
 ): RulesOrientationChoice {
+  const portraitBest = Math.max(uprightLetters, flippedLetters);
+  const sidewaysWins =
+    sidewaysLetters >= RULES_TEXT_MIN_LETTERS &&
+    sidewaysLetters >= portraitBest * 2 + RULES_TEXT_LETTER_GAP;
+  if (sidewaysWins) {
+    return "unknown";
+  }
   const uprightWins =
     uprightLetters >= RULES_TEXT_MIN_LETTERS &&
     uprightLetters >= flippedLetters * 2 + RULES_TEXT_LETTER_GAP;

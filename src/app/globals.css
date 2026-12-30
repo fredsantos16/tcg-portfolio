@@ -904,6 +904,32 @@ body[data-play-match="1"] .main-with-mobile-nav {
   }
 }
 
+/* Moldura portrait das imagens de catálogo. Battlefields landscape rodam 90°. */
+.card-art-frame {
+  position: relative;
+  display: inline-block;
+  overflow: hidden;
+  container-type: size;
+  vertical-align: middle;
+}
+
+.card-art-frame-fill {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.card-art-image-rotated {
+  position: absolute !important;
+  left: 50%;
+  top: 50%;
+  width: 100cqh !important;
+  height: 100cqw !important;
+  max-width: none !important;
+  object-fit: contain !important;
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+
 .finish-picker-dialog,
 .card-detail-dialog {
   margin: auto;

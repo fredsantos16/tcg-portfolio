@@ -45,6 +45,7 @@ type SearchResult = {
   setCode: string;
   setName: string;
   imgUrl: string | null;
+  cardType?: string | null;
 };
 
 /** Impressão escolhida à mão (na pesquisa ou entre as sugestões). */
@@ -53,10 +54,17 @@ type PickedPrinting = {
   name: string;
   detail: string;
   imgUrl: string | null;
+  cardType?: string | null;
 };
 
 function fromSearchResult(hit: SearchResult): PickedPrinting {
-  return { id: hit.id, name: hit.name, detail: `${hit.setCode} · ${hit.setName}`, imgUrl: hit.imgUrl };
+  return {
+    id: hit.id,
+    name: hit.name,
+    detail: `${hit.setCode} · ${hit.setName}`,
+    imgUrl: hit.imgUrl,
+    cardType: hit.cardType ?? null,
+  };
 }
 
 function fromSuggestion(suggestion: ScanSuggestion): PickedPrinting {
@@ -65,6 +73,7 @@ function fromSuggestion(suggestion: ScanSuggestion): PickedPrinting {
     name: suggestion.cardName,
     detail: formatCollectorLabel(suggestion.riftboundId),
     imgUrl: suggestion.imgUrl,
+    cardType: suggestion.cardType,
   };
 }
 

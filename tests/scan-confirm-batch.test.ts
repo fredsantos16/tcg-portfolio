@@ -17,6 +17,7 @@ function rec(kind: ScanRecognition["kind"]): ScanRecognition {
     setCode: null,
     riftboundId: null,
     imgUrl: null,
+    cardType: null,
     confidence: 0.9,
     alternatives: [],
     otherPrintings: 0,

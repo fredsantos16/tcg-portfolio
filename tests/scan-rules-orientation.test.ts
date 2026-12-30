@@ -13,4 +13,9 @@ describe("chooseOrientationByRulesText", () => {
     assert.equal(chooseOrientationByRulesText(40, 36), "unknown");
     assert.equal(chooseOrientationByRulesText(0, 0), "unknown");
   });
+
+  it("não roda 180° quando o texto se lê melhor de lado (battlefield ao alto)", () => {
+    assert.equal(chooseOrientationByRulesText(12, 40, 90), "unknown");
+    assert.equal(chooseOrientationByRulesText(80, 10, 20), "upright");
+  });
 });

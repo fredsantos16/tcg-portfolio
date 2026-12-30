@@ -14,6 +14,7 @@ export type CollectionHolding = {
   name: string;
   setCode: string;
   imgUrl: string | null;
+  cardType: string | null;
   finish: CardFinishOption;
   quantity: number;
   eurTrend: number | null;
@@ -27,6 +28,7 @@ export type CollectionGroup = {
   name: string;
   setCode: string;
   imgUrl: string | null;
+  cardType: string | null;
   availableFinishes: CardFinishOption[];
   copies: CollectionFinishCopy[];
   totalQuantity: number;
@@ -60,6 +62,7 @@ export function groupCollectionRows(rows: readonly CollectionHolding[]): Collect
         name: row.name,
         setCode: row.setCode,
         imgUrl: row.imgUrl,
+        cardType: row.cardType,
         availableFinishes: sortFinishes(
           row.availableFinishes.length > 0 ? row.availableFinishes : [row.finish],
         ),

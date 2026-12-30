@@ -40,6 +40,7 @@ export type CatalogCard = {
   riftboundId: string;
   setCode: string;
   imgUrl: string | null;
+  cardType?: string | null;
   /** Assinatura serializada da arte (`printings.art_fingerprint`), se já calculada. */
   artFingerprint?: string | null;
 };

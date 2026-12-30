@@ -23,3 +23,28 @@ export const COLLECTOR_NUMBER_REGIONS: readonly NormalizedRect[] = [
   { x: 0.02, y: 0.915, width: 0.36, height: 0.08 },
   { x: 0.03, y: 0.88, width: 0.38, height: 0.08 },
 ];
+
+/**
+ * Zonas de um battlefield landscape (imagens oficiais 1038×744), usadas
+ * depois de rodar a foto vertical 90° para a carta ficar deitada como no
+ * catálogo. Medidas em Targon's Peak e The Candlelit Sanctum.
+ */
+export const BATTLEFIELD_NAME_REGION: NormalizedRect = {
+  x: 0.08,
+  y: 0.69,
+  width: 0.84,
+  height: 0.08,
+};
+
+export const BATTLEFIELD_NUMBER_REGIONS: readonly NormalizedRect[] = [
+  { x: 0.02, y: 0.9, width: 0.3, height: 0.08 },
+  { x: 0.03, y: 0.88, width: 0.34, height: 0.08 },
+];
+
+/** Texto das regras legível (faixa de baixo) num battlefield landscape. */
+export const BATTLEFIELD_RULES_REGION: NormalizedRect = {
+  x: 0.06,
+  y: 0.78,
+  width: 0.88,
+  height: 0.13,
+};

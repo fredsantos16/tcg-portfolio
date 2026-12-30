@@ -68,6 +68,7 @@ export async function GET(_request: Request, { params }: Params) {
       name: printings.name,
       setCode: printings.setCode,
       imgUrl: printings.imgUrl,
+      cardType: printings.cardType,
     })
     .from(collectionEntries)
     .innerJoin(printings, eq(printings.id, collectionEntries.printingId))

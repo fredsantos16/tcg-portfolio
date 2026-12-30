@@ -48,6 +48,7 @@ export async function getFriendCollection(viewerId: string, friendId: string) {
       name: printings.name,
       setCode: printings.setCode,
       imgUrl: printings.imgUrl,
+      cardType: printings.cardType,
     })
     .from(collectionEntries)
     .innerJoin(printings, eq(printings.id, collectionEntries.printingId))

@@ -1,7 +1,7 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect, useId, useRef, useState } from "react";
+import { CardArtImage } from "@/components/card-art-image";
 import { CardPriceChart } from "@/components/card-price-chart";
 import { CollectionTilePerformance } from "@/components/collection-tile-performance";
 import type { TileUnitPerformance } from "@/lib/collection-performance";
@@ -105,13 +105,13 @@ export function CollectionCardDetail({
         <div className="space-y-5 p-5">
           <div className="flex items-start gap-4">
             {group.imgUrl ? (
-              <Image
+              <CardArtImage
                 src={group.imgUrl}
                 alt=""
+                cardType={group.cardType}
                 width={88}
                 height={123}
-                className="h-[123px] w-[88px] rounded-lg object-cover shadow-sm"
-                unoptimized
+                className="h-[123px] w-[88px] rounded-lg shadow-sm"
               />
             ) : (
               <div className="h-[123px] w-[88px] rounded-lg bg-surface-elevated" />

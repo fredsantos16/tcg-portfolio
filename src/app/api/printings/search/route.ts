@@ -21,6 +21,7 @@ export async function GET(request: Request) {
       setCode: printings.setCode,
       setName: printings.setName,
       imgUrl: printings.imgUrl,
+      cardType: printings.cardType,
       riftboundId: printings.riftboundId,
       collectorNumber: printings.collectorNumber,
       game: printings.game,

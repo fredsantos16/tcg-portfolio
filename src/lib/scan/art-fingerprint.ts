@@ -22,7 +22,7 @@ import type { RgbaPixels } from "@/lib/scan/image-preprocess";
 export const ART_WINDOW = { x: 0.07, y: 0.06, width: 0.86, height: 0.44 };
 
 /** Versão do algoritmo, guardada com cada assinatura: mudar o algoritmo invalida as antigas. */
-export const ART_FINGERPRINT_VERSION = "v1";
+export const ART_FINGERPRINT_VERSION = "v2";
 
 const HASH_SIZE = 32;
 const DCT_SIZE = 8;
@@ -207,7 +207,7 @@ function hex(value: number, digits: number): string {
   return value.toString(16).padStart(digits, "0");
 }
 
-/** Texto compacto para guardar na base de dados ou enviar ao servidor («v1.<hash>.<cor>»). */
+/** Texto compacto para guardar na base de dados ou enviar ao servidor («v2.<hash>.<cor>»). */
 export function serializeArtFingerprint({ hash, colour }: ArtFingerprint): string {
   const colourHex = Array.from(colour, (value) => hex(Math.round(Math.min(1, Math.max(0, value)) * 255), 2)).join("");
   return `${ART_FINGERPRINT_VERSION}.${hex(hash[1], 8)}${hex(hash[0], 8)}.${colourHex}`;

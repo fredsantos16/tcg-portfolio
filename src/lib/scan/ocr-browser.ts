@@ -4,7 +4,13 @@ import {
   chooseOrientationByRulesText,
   RULES_TEXT_REGION,
 } from "@/lib/scan/rules-orientation";
-import { COLLECTOR_NUMBER_REGIONS, NAME_BANNER_REGION } from "@/lib/scan/card-regions";
+import {
+  BATTLEFIELD_NAME_REGION,
+  BATTLEFIELD_NUMBER_REGIONS,
+  BATTLEFIELD_RULES_REGION,
+  COLLECTOR_NUMBER_REGIONS,
+  NAME_BANNER_REGION,
+} from "@/lib/scan/card-regions";
 import type { ScanOcrReading } from "@/lib/scan/card-match";
 import { parseCollectorNumber } from "@/lib/scan/collector-number";
 import { countLetters } from "@/lib/scan/fuzzy-name";
@@ -172,6 +178,20 @@ function rotate180(card: HTMLCanvasElement): HTMLCanvasElement {
   return canvas;
 }
 
+/** Roda 90°: `clockwise` = sentido dos ponteiros do relógio (battlefields). */
+function rotate90(card: HTMLCanvasElement, clockwise: boolean): HTMLCanvasElement {
+  const { canvas, ctx } = create2d(card.height, card.width);
+  if (clockwise) {
+    ctx.translate(canvas.width, 0);
+    ctx.rotate(Math.PI / 2);
+  } else {
+    ctx.translate(0, canvas.height);
+    ctx.rotate(-Math.PI / 2);
+  }
+  ctx.drawImage(card, 0, 0);
+  return canvas;
+}
+
 /**
  * A carta rectificada já vem ao alto quando a extração o consegue decidir; se
  * não (full-art, foil, recorte simples), tenta as duas orientações.
@@ -190,11 +210,12 @@ async function readCollectorNumber(
   card: HTMLCanvasElement,
   psm: PSM,
   quick: boolean,
+  regions: readonly { x: number; y: number; width: number; height: number }[] = COLLECTOR_NUMBER_REGIONS,
 ): Promise<{ texts: string[]; found: boolean }> {
-  const regions = quick ? COLLECTOR_NUMBER_REGIONS.slice(0, 1) : COLLECTOR_NUMBER_REGIONS;
+  const tried = quick ? regions.slice(0, 1) : regions;
   const channels = quick ? CHANNELS.slice(0, 1) : CHANNELS;
   const texts: string[] = [];
-  for (const region of regions) {
+  for (const region of tried) {
     for (const channel of channels) {
       const text = await recognizeLine(
         worker,
@@ -212,12 +233,17 @@ async function readCollectorNumber(
   return { texts, found: false };
 }
 
-async function readNameBanner(worker: Worker, card: HTMLCanvasElement, psm: PSM): Promise<string[]> {
+async function readNameBanner(
+  worker: Worker,
+  card: HTMLCanvasElement,
+  psm: PSM,
+  region: { x: number; y: number; width: number; height: number } = NAME_BANNER_REGION,
+): Promise<string[]> {
   const texts: string[] = [];
   for (const channel of CHANNELS) {
     const text = await recognizeLine(
       worker,
-      prepareRegion(card, NAME_BANNER_REGION, NAME_REGION_TARGET_HEIGHT, channel),
+      prepareRegion(card, region, NAME_REGION_TARGET_HEIGHT, channel),
       { psm, whitelist: NAME_WHITELIST },
     );
     if (countLetters(text) >= 2) {
@@ -231,17 +257,32 @@ async function rulesLetterCount(
   worker: Worker,
   card: HTMLCanvasElement,
   psm: PSM,
+  region: { x: number; y: number; width: number; height: number } = RULES_TEXT_REGION,
 ): Promise<number> {
   let best = 0;
   for (const channel of CHANNELS) {
     const text = await recognizeLine(
       worker,
-      prepareRegion(card, RULES_TEXT_REGION, RULES_REGION_TARGET_HEIGHT, channel),
+      prepareRegion(card, region, RULES_REGION_TARGET_HEIGHT, channel),
       { psm, whitelist: NAME_WHITELIST },
     );
     best = Math.max(best, countLetters(text));
   }
   return best;
+}
+
+async function battlefieldRulesLetterCount(
+  worker: Worker,
+  card: HTMLCanvasElement,
+  psm: PSM,
+): Promise<number> {
+  const clockwise = rotate90(card, true);
+  const counterClockwise = rotate90(card, false);
+  const [cw, ccw] = await Promise.all([
+    rulesLetterCount(worker, clockwise, psm, BATTLEFIELD_RULES_REGION),
+    rulesLetterCount(worker, counterClockwise, psm, BATTLEFIELD_RULES_REGION),
+  ]);
+  return Math.max(cw, ccw);
 }
 
 function canvasToJpegFile(canvas: HTMLCanvasElement, fileName: string): Promise<File> {
@@ -282,7 +323,8 @@ export async function orientCardFileByRulesText(file: File): Promise<File> {
     const flipped = rotate180(card);
     const uprightLetters = await rulesLetterCount(worker, card, tesseract.PSM.SINGLE_BLOCK);
     const flippedLetters = await rulesLetterCount(worker, flipped, tesseract.PSM.SINGLE_BLOCK);
-    const choice = chooseOrientationByRulesText(uprightLetters, flippedLetters);
+    const sidewaysLetters = await battlefieldRulesLetterCount(worker, card, tesseract.PSM.SINGLE_BLOCK);
+    const choice = chooseOrientationByRulesText(uprightLetters, flippedLetters, sidewaysLetters);
     if (choice !== "flipped") {
       return file;
     }
@@ -330,16 +372,66 @@ export async function readCardFromFile(file: Blob): Promise<ScanOcrReading> {
     }
   }
 
-  const numberFound = numberTexts.some((t) => parseCollectorNumber(t));
+  let numberFound = numberTexts.some((t) => parseCollectorNumber(t));
   if (empty && !numberFound) {
     return { nameTexts: [], numberTexts: numberTexts.slice(0, MAX_NUMBER_TEXTS), looksEmpty: true };
+  }
+
+  // Battlefield seguro ao alto: o número e o nome ficam de lado no layout
+  // portrait. Se o OCR normal falhou, tenta a carta rodada 90° nos dois sentidos.
+  const battlefieldCards: HTMLCanvasElement[] = [];
+  if (!numberFound && !empty) {
+    for (const card of readable) {
+      for (const clockwise of [true, false]) {
+        const landscape = rotate90(card, clockwise);
+        const result = await readCollectorNumber(
+          worker,
+          landscape,
+          tesseract.PSM.SINGLE_LINE,
+          false,
+          BATTLEFIELD_NUMBER_REGIONS,
+        );
+        numberTexts.push(...result.texts);
+        if (result.found) {
+          numberFound = true;
+          battlefieldCards.push(landscape);
+          break;
+        }
+      }
+      if (numberFound) {
+        break;
+      }
+    }
   }
 
   // O nome só é decisivo no servidor (contra o catálogo), por isso envia todas
   // as leituras com texto suficiente.
   const nameTexts: string[] = [];
-  for (const card of readable) {
-    nameTexts.push(...(await readNameBanner(worker, card, tesseract.PSM.SINGLE_BLOCK)));
+  if (battlefieldCards.length > 0) {
+    for (const card of battlefieldCards) {
+      nameTexts.push(
+        ...(await readNameBanner(worker, card, tesseract.PSM.SINGLE_BLOCK, BATTLEFIELD_NAME_REGION)),
+      );
+    }
+  } else {
+    for (const card of readable) {
+      nameTexts.push(...(await readNameBanner(worker, card, tesseract.PSM.SINGLE_BLOCK)));
+    }
+    if (!numberFound && !empty) {
+      for (const card of readable) {
+        for (const clockwise of [true, false]) {
+          const landscape = rotate90(card, clockwise);
+          nameTexts.push(
+            ...(await readNameBanner(
+              worker,
+              landscape,
+              tesseract.PSM.SINGLE_BLOCK,
+              BATTLEFIELD_NAME_REGION,
+            )),
+          );
+        }
+      }
+    }
   }
 
   return {

@@ -27,6 +27,7 @@ export type ScanSuggestion = {
   setCode: string;
   riftboundId: string;
   imgUrl: string | null;
+  cardType: string | null;
   confidence: number;
 };
 
@@ -39,6 +40,7 @@ export type ScanRecognition = {
   setCode: string | null;
   riftboundId: string | null;
   imgUrl: string | null;
+  cardType: string | null;
   otherPrintings: number;
   /** Outras cartas possíveis (para o utilizador escolher quando há dúvidas). */
   alternatives: ScanSuggestion[];
@@ -51,6 +53,7 @@ function toSuggestion(card: CatalogCard, confidence: number): ScanSuggestion {
     setCode: card.setCode,
     riftboundId: card.riftboundId,
     imgUrl: card.imgUrl,
+    cardType: card.cardType ?? null,
     confidence,
   };
 }
@@ -77,6 +80,7 @@ function toRecognition(match: CardMatch, fromVision = false): ScanRecognition {
     setCode: match.card?.setCode ?? null,
     riftboundId: match.card?.riftboundId ?? null,
     imgUrl: match.card?.imgUrl ?? null,
+    cardType: match.card?.cardType ?? null,
     otherPrintings: match.otherPrintings,
     alternatives: match.alternatives.map((s) => toSuggestion(s.card, s.confidence)),
   };
