@@ -94,8 +94,9 @@ describe("art-fingerprint", () => {
 
   it("ignora assinaturas de outra versão ou mal formadas", () => {
     const text = serializeArtFingerprint(computeArtFingerprint(syntheticCard(1)));
-    assert.equal(parseArtFingerprint(text.replace(/^v1\./, "v0.")), null);
+    assert.equal(parseArtFingerprint(text.replace(new RegExp(`^${ART_FINGERPRINT_VERSION}\\.`), "v0.")), null);
     assert.equal(parseArtFingerprint("v1.zz"), null);
+    assert.equal(parseArtFingerprint("v2.zz"), null);
     assert.equal(parseArtFingerprint(null), null);
   });
 

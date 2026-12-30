@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { CardArtImage } from "@/components/card-art-image";
 import { Check, Minus, Plus, Search, X } from "lucide-react";
 import type { ScanRecognition, ScanSuggestion } from "@/lib/recognition";
 import {
@@ -33,6 +34,7 @@ export type SearchResult = {
   setCode: string;
   setName: string;
   imgUrl: string | null;
+  cardType?: string | null;
 };
 
 export type PickedPrinting = {
@@ -40,6 +42,7 @@ export type PickedPrinting = {
   name: string;
   detail: string;
   imgUrl: string | null;
+  cardType?: string | null;
 };
 
 type Candidate = {
@@ -62,6 +65,7 @@ function suggestionsOf(recognition: ScanRecognition): ScanSuggestion[] {
             setCode: recognition.setCode,
             riftboundId: recognition.riftboundId,
             imgUrl: recognition.imgUrl,
+            cardType: recognition.cardType,
             confidence: recognition.confidence,
           },
         ]
@@ -407,7 +411,9 @@ function CompactRowBody(props: {
       </div>
       <div className="flex gap-3">
         <Thumb src={preview} alt="Foto" />
-        {picked?.imgUrl ? <Thumb src={picked.imgUrl} alt={picked.name} catalog /> : null}
+        {picked?.imgUrl ? (
+          <Thumb src={picked.imgUrl} alt={picked.name} catalog cardType={picked.cardType} />
+        ) : null}
         <div className="min-w-0 flex-1 space-y-1 text-sm">
           {picked ? (
             <>
@@ -544,7 +550,9 @@ function ExpandedContent(props: {
       </div>
       <div className="flex gap-2">
         <Thumb src={preview} alt="Foto" />
-        {picked?.imgUrl ? <Thumb src={picked.imgUrl} alt={picked.name} catalog /> : null}
+        {picked?.imgUrl ? (
+          <Thumb src={picked.imgUrl} alt={picked.name} catalog cardType={picked.cardType} />
+        ) : null}
       </div>
       {picked ? (
         <p>
@@ -616,13 +624,13 @@ function SuggestionsList(props: {
               className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-md border border-border bg-surface px-2 py-1.5 text-left hover:bg-surface-elevated"
             >
               {suggestion.imgUrl ? (
-                <Image
+                <CardArtImage
                   src={suggestion.imgUrl}
                   alt=""
+                  cardType={suggestion.cardType}
                   width={36}
                   height={50}
-                  className="h-[50px] w-9 shrink-0 rounded object-cover"
-                  unoptimized
+                  className="h-[50px] w-9 shrink-0 rounded"
                 />
               ) : null}
               <span className="min-w-0 flex-1">
@@ -688,13 +696,13 @@ function SearchBlock(props: {
                 }`}
               >
                 {r.imgUrl ? (
-                  <Image
+                  <CardArtImage
                     src={r.imgUrl}
                     alt=""
+                    cardType={r.cardType}
                     width={28}
                     height={40}
-                    className="h-10 w-7 shrink-0 rounded object-cover"
-                    unoptimized
+                    className="h-10 w-7 shrink-0 rounded"
                   />
                 ) : null}
                 <span className="min-w-0">
@@ -715,8 +723,13 @@ function SearchBlock(props: {
   );
 }
 
-function Thumb(props: { src: string | null; alt: string; catalog?: boolean }) {
-  const { src, alt, catalog } = props;
+function Thumb(props: {
+  src: string | null;
+  alt: string;
+  catalog?: boolean;
+  cardType?: string | null;
+}) {
+  const { src, alt, catalog, cardType } = props;
   if (!src) {
     return (
       <div className="flex h-20 w-14 shrink-0 items-center justify-center rounded bg-surface-elevated text-[10px] text-muted">
@@ -726,14 +739,25 @@ function Thumb(props: { src: string | null; alt: string; catalog?: boolean }) {
   }
   return (
     <figure className="shrink-0 space-y-0.5">
-      <Image
-        src={src}
-        alt={alt}
-        width={56}
-        height={78}
-        className="h-20 w-14 rounded object-cover ring-1 ring-border"
-        unoptimized
-      />
+      {catalog ? (
+        <CardArtImage
+          src={src}
+          alt={alt}
+          cardType={cardType}
+          width={56}
+          height={78}
+          className="h-20 w-14 rounded ring-1 ring-border"
+        />
+      ) : (
+        <Image
+          src={src}
+          alt={alt}
+          width={56}
+          height={78}
+          className="h-20 w-14 rounded object-cover ring-1 ring-border"
+          unoptimized
+        />
+      )}
       <figcaption className="text-center text-[10px] text-muted">
         {catalog ? "Catálogo" : "Foto"}
       </figcaption>

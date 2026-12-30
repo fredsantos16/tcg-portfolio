@@ -23,6 +23,7 @@ function holding(
     name: partial.name ?? "Repulse",
     setCode: partial.setCode ?? "OGN",
     imgUrl: null,
+    cardType: null,
     eurTrend: partial.eurTrend ?? 1,
     availableFinishes: partial.availableFinishes ?? ["normal", "foil"],
     ...partial,

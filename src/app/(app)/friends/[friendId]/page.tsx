@@ -1,5 +1,5 @@
-import Image from "next/image";
 import Link from "next/link";
+import { CardArtImage } from "@/components/card-art-image";
 import { notFound } from "next/navigation";
 import { isUuid } from "@/lib/uuid";
 import { PageHeader } from "@/components/page-header";
@@ -95,13 +95,13 @@ async function renderFriendCollectionPage(params: Params["params"]) {
               className="card flex min-w-0 gap-3 p-3"
             >
               {row.imgUrl ? (
-                <Image
+                <CardArtImage
                   src={row.imgUrl}
                   alt=""
+                  cardType={row.cardType}
                   width={48}
                   height={68}
-                  className="h-[68px] w-12 shrink-0 rounded-md object-cover shadow-sm"
-                  unoptimized
+                  className="h-[68px] w-12 shrink-0 rounded-md shadow-sm"
                 />
               ) : (
                 <div className="h-[68px] w-12 shrink-0 rounded-md bg-surface-elevated" />

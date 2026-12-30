@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import { isLandscapeImageSize } from "@/lib/card-art";
 import {
   type ArtFingerprint,
   computeArtFingerprint,
@@ -11,15 +12,26 @@ import type { RgbaPixels } from "@/lib/scan/image-preprocess";
  * imagens do catálogo e as cartas fotografadas passam pelo mesmo
  * redimensionamento antes de calcular a assinatura.
  */
-const CARD_WIDTH = 372;
-const CARD_HEIGHT = 519;
+export const CARD_FINGERPRINT_WIDTH = 372;
+export const CARD_FINGERPRINT_HEIGHT = 519;
 /** Imagens maiores do que isto não são cartas (protege o servidor). */
 const MAX_INPUT_PIXELS = 40_000_000;
 
-async function decodeCardImage(image: Buffer): Promise<RgbaPixels> {
-  const { data, info } = await sharp(image, { limitInputPixels: MAX_INPUT_PIXELS })
+/**
+ * Descodifica a carta para o formato de trabalho. Battlefields oficiais são
+ * landscape: rodam 90° no sentido dos ponteiros do relógio **antes** do
+ * resize 372×519, para não esmagar a arte. Cartas portrait não rodam.
+ */
+export async function decodeCardImage(image: Buffer): Promise<RgbaPixels> {
+  const oriented = await sharp(image, { limitInputPixels: MAX_INPUT_PIXELS })
     .rotate()
-    .resize(CARD_WIDTH, CARD_HEIGHT, { fit: "fill" })
+    .toBuffer({ resolveWithObject: true });
+  let pipeline = sharp(oriented.data, { limitInputPixels: MAX_INPUT_PIXELS });
+  if (isLandscapeImageSize(oriented.info.width, oriented.info.height)) {
+    pipeline = pipeline.rotate(90);
+  }
+  const { data, info } = await pipeline
+    .resize(CARD_FINGERPRINT_WIDTH, CARD_FINGERPRINT_HEIGHT, { fit: "fill" })
     .ensureAlpha()
     .raw()
     .toBuffer({ resolveWithObject: true });

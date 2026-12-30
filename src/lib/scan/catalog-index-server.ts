@@ -14,6 +14,7 @@ const BASE_COLUMNS = {
   riftboundId: printings.riftboundId,
   setCode: printings.setCode,
   imgUrl: printings.imgUrl,
+  cardType: printings.cardType,
 };
 
 /** Postgres «undefined_column»: a migração das assinaturas ainda não foi aplicada. */

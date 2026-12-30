@@ -1,9 +1,9 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { LayoutGrid, List, Plus, ScanLine, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { CardArtImage } from "@/components/card-art-image";
 import { CardStack } from "@/components/card-stack";
 import { CollectionCardDetail } from "@/components/collection-card-detail";
 import { CollectionTilePerformance } from "@/components/collection-tile-performance";
@@ -206,6 +206,7 @@ export function CollectionManager({
             name: card?.name ?? source?.name ?? "",
             setCode: card?.setCode ?? source?.setCode ?? "",
             imgUrl: card?.imgUrl ?? source?.imgUrl ?? null,
+            cardType: card?.cardType ?? source?.cardType ?? null,
             eurTrend,
             availableFinishes:
               availableFinishes ??
@@ -372,13 +373,13 @@ export function CollectionManager({
                   className="flex w-full items-center gap-3 rounded-xl border border-border bg-surface-elevated/60 px-2 py-2 text-left transition-colors hover:border-brand-teal/30 hover:bg-surface"
                 >
                   {card.imgUrl ? (
-                    <Image
+                    <CardArtImage
                       src={card.imgUrl}
                       alt=""
+                      cardType={card.cardType}
                       width={44}
                       height={62}
-                      className="h-[62px] w-11 rounded-md object-cover shadow-sm"
-                      unoptimized
+                      className="h-[62px] w-11 rounded-md shadow-sm"
                     />
                   ) : (
                     <div className="h-[62px] w-11 rounded-md bg-surface-elevated" />
@@ -449,13 +450,12 @@ export function CollectionManager({
                 >
                   <div className="relative aspect-[5/7] w-full overflow-hidden rounded-lg bg-surface-elevated shadow-sm">
                     {group.imgUrl ? (
-                      <Image
+                      <CardArtImage
                         src={group.imgUrl}
                         alt=""
+                        cardType={group.cardType}
                         fill
-                        className="object-cover"
                         sizes="(max-width:640px) 45vw, 180px"
-                        unoptimized
                       />
                     ) : null}
                     <span className="absolute right-1 top-1 rounded-full bg-brand-dark-teal/85 px-2 py-0.5 text-xs font-semibold text-brand-off-white">
@@ -513,13 +513,13 @@ export function CollectionManager({
                   onClick={() => setDetailId(group.printingId)}
                 >
                   {group.imgUrl ? (
-                    <Image
+                    <CardArtImage
                       src={group.imgUrl}
                       alt=""
+                      cardType={group.cardType}
                       width={48}
                       height={68}
-                      className="h-[68px] w-12 rounded-md object-cover shadow-sm"
-                      unoptimized
+                      className="h-[68px] w-12 rounded-md shadow-sm"
                     />
                   ) : (
                     <div className="h-[68px] w-12 rounded-md bg-surface-elevated" />

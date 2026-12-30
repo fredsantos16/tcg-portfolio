@@ -8,6 +8,7 @@ export type PrintingSearchHit = {
   setCode: string;
   setName: string;
   imgUrl: string | null;
+  cardType: string | null;
   riftboundId: string | null;
   collectorNumber: number | null;
   game: GameSlug;
@@ -35,6 +36,7 @@ export async function fetchPrintingSearch(
     }
     return data.results.map((hit) => ({
       ...hit,
+      cardType: hit.cardType ?? null,
       riftboundId: hit.riftboundId ?? null,
       collectorNumber:
         typeof hit.collectorNumber === "number" ? hit.collectorNumber : null,
