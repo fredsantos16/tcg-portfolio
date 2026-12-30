@@ -24,6 +24,7 @@ export async function GET(request: Request) {
       cardType: printings.cardType,
       riftboundId: printings.riftboundId,
       collectorNumber: printings.collectorNumber,
+      rarity: printings.rarity,
       game: printings.game,
       catalogFinishes: printings.catalogFinishes,
     })

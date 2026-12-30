@@ -13,8 +13,12 @@ export type CollectionHolding = {
   game: GameSlug;
   name: string;
   setCode: string;
+  setName: string;
   imgUrl: string | null;
   cardType: string | null;
+  collectorNumber: number | null;
+  riftboundId: string | null;
+  rarity: string | null;
   finish: CardFinishOption;
   quantity: number;
   eurTrend: number | null;
@@ -27,8 +31,12 @@ export type CollectionGroup = {
   game: GameSlug;
   name: string;
   setCode: string;
+  setName: string;
   imgUrl: string | null;
   cardType: string | null;
+  collectorNumber: number | null;
+  riftboundId: string | null;
+  rarity: string | null;
   availableFinishes: CardFinishOption[];
   copies: CollectionFinishCopy[];
   totalQuantity: number;
@@ -61,8 +69,12 @@ export function groupCollectionRows(rows: readonly CollectionHolding[]): Collect
         game: row.game,
         name: row.name,
         setCode: row.setCode,
+        setName: row.setName,
         imgUrl: row.imgUrl,
         cardType: row.cardType,
+        collectorNumber: row.collectorNumber,
+        riftboundId: row.riftboundId,
+        rarity: row.rarity,
         availableFinishes: sortFinishes(
           row.availableFinishes.length > 0 ? row.availableFinishes : [row.finish],
         ),

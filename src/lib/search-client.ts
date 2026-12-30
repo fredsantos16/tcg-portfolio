@@ -11,6 +11,7 @@ export type PrintingSearchHit = {
   cardType: string | null;
   riftboundId: string | null;
   collectorNumber: number | null;
+  rarity: string | null;
   game: GameSlug;
   catalogFinishes: CardFinishOption[] | null;
 };
@@ -40,6 +41,7 @@ export async function fetchPrintingSearch(
       riftboundId: hit.riftboundId ?? null,
       collectorNumber:
         typeof hit.collectorNumber === "number" ? hit.collectorNumber : null,
+      rarity: hit.rarity ?? null,
     }));
   } catch {
     return [];
