@@ -8,7 +8,6 @@ import {
   RIFTBOUND_BATTLEFIELD_NAMES,
   RIFTBOUND_LEGEND_NAMES,
 } from "@/lib/play/riftbound-names";
-import { summarizePlayStats } from "@/lib/play/stats";
 import { PAGE_DATA_DEADLINE_MS, isPageDeadlineError, withDeadline } from "@/lib/page-deadline";
 import { requireProfileForPage } from "@/lib/require-profile-page";
 import { createClient } from "@/lib/supabase/server";
@@ -56,7 +55,6 @@ async function renderPlayPage() {
         <PlayHub
           userId={profile.id}
           initialMatches={[]}
-          initialStats={summarizePlayStats([])}
           catalog={{
             legends: [...RIFTBOUND_LEGEND_NAMES],
             battlefields: [...RIFTBOUND_BATTLEFIELD_NAMES],
@@ -72,7 +70,6 @@ async function renderPlayPage() {
     <PlayHub
       userId={profile.id}
       initialMatches={dataResult.value.matches}
-      initialStats={summarizePlayStats(dataResult.value.matches)}
       catalog={dataResult.value.catalog}
     />
   );

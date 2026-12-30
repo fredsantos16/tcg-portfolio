@@ -2,13 +2,21 @@
 
 import { useState } from "react";
 import {
+  formatRecord,
   formatWinRate,
+  gameResult,
   methodLabel,
   resultLabel,
   sideLabel,
+  unsetFirstPlayerNote,
+  type PlayBattlefieldRow,
+  type PlayGameTally,
+  type PlayNamedCount,
+  type PlayRecord,
+  type PlaySplitRow,
   type PlayStats,
 } from "@/lib/play/stats";
-import type { SavedPlayMatch } from "@/lib/play/types";
+import type { PlayMatchResult, PlayPointMethod, SavedPlayMatch } from "@/lib/play/types";
 
 function formatWhen(iso: string): string {
   const date = new Date(iso);
@@ -21,38 +29,216 @@ function formatWhen(iso: string): string {
   }).format(date);
 }
 
-function SplitTable({
+function ResultPill({ result }: { result: PlayMatchResult }) {
+  return (
+    <span className={`play-result-pill play-result-${result}`}>
+      {resultLabel(result)}
+    </span>
+  );
+}
+
+function RecordWithRate({
+  row,
+}: {
+  row: { wins: number; losses: number; draws: number; winRate: number | null };
+}) {
+  return (
+    <span className="shrink-0 text-sm text-muted">
+      {formatRecord(row)} · {formatWinRate(row.winRate)}
+    </span>
+  );
+}
+
+function EmptyNote({ children }: { children: string }) {
+  return <p className="text-sm text-muted">{children}</p>;
+}
+
+function NamedCountCard({
   title,
-  rows,
+  value,
 }: {
   title: string;
-  rows: PlayStats["vsOpponentLegend"];
+  value: PlayNamedCount | null;
 }) {
-  if (rows.length === 0) {
-    return (
-      <section className="card space-y-2">
-        <h3 className="font-display">{title}</h3>
-        <p className="text-sm text-muted">Ainda não há dados.</p>
-      </section>
-    );
+  return (
+    <section className="card space-y-2">
+      <h3 className="font-display">{title}</h3>
+      {value ? (
+        <>
+          <p className="font-semibold">{value.key}</p>
+          <p className="text-sm text-muted">
+            {value.matches} {value.matches === 1 ? "partida" : "partidas"}
+          </p>
+        </>
+      ) : (
+        <EmptyNote>Ainda não há dados.</EmptyNote>
+      )}
+    </section>
+  );
+}
+
+function CalloutPair({
+  bestLabel,
+  worstLabel,
+  emptyHint,
+  best,
+  worst,
+}: {
+  bestLabel: string;
+  worstLabel: string;
+  emptyHint: string;
+  best: { key: string; wins: number; losses: number; draws: number; winRate: number | null } | null;
+  worst: { key: string; wins: number; losses: number; draws: number; winRate: number | null } | null;
+}) {
+  if (!best && !worst) {
+    return <p className="text-sm text-muted">{emptyHint}</p>;
   }
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      {best ? (
+        <div className="rounded-xl bg-brand-aquamarine/40 px-3 py-2">
+          <p className="text-xs font-semibold uppercase tracking-wide text-brand-teal">
+            {bestLabel}
+          </p>
+          <p className="mt-1 font-semibold">{best.key}</p>
+          <RecordWithRate row={best} />
+        </div>
+      ) : null}
+      {worst ? (
+        <div className="rounded-xl bg-brand-tangerine/20 px-3 py-2">
+          <p className="text-xs font-semibold uppercase tracking-wide text-brand-teal">
+            {worstLabel}
+          </p>
+          <p className="mt-1 font-semibold">{worst.key}</p>
+          <RecordWithRate row={worst} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function MatchRanking({
+  title,
+  rows,
+  empty,
+}: {
+  title: string;
+  rows: PlaySplitRow[];
+  empty: string;
+}) {
   return (
     <section className="card space-y-3">
       <h3 className="font-display">{title}</h3>
-      <ul className="space-y-2">
-        {rows.map((row) => (
-          <li
-            key={row.key}
-            className="flex items-baseline justify-between gap-3 text-sm"
-          >
-            <span className="min-w-0 break-words">{row.key}</span>
-            <span className="shrink-0 text-muted">
-              {row.wins}V {row.losses}D {row.draws}E · {formatWinRate(row.winRate)}
-            </span>
-          </li>
-        ))}
-      </ul>
+      {rows.length === 0 ? (
+        <EmptyNote>{empty}</EmptyNote>
+      ) : (
+        <ul className="space-y-2">
+          {rows.map((row) => (
+            <li
+              key={row.key}
+              className="flex items-baseline justify-between gap-3 text-sm"
+            >
+              <span className="min-w-0 break-words">{row.key}</span>
+              <RecordWithRate row={row} />
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
+  );
+}
+
+function BattlefieldRanking({
+  title,
+  rows,
+  best,
+  worst,
+}: {
+  title: string;
+  rows: PlayBattlefieldRow[];
+  best: PlayBattlefieldRow | null;
+  worst: PlayBattlefieldRow | null;
+}) {
+  return (
+    <section className="card space-y-3">
+      <h3 className="font-display">{title}</h3>
+      <CalloutPair
+        bestLabel="Melhor"
+        worstLabel="Pior"
+        emptyHint="Melhor e pior pedem pelo menos 3 jogos com resultado decidido."
+        best={best}
+        worst={worst}
+      />
+      {rows.length === 0 ? (
+        <EmptyNote>Ainda não há dados.</EmptyNote>
+      ) : (
+        <ul className="space-y-2">
+          {rows.map((row) => (
+            <li
+              key={row.key}
+              className="flex items-baseline justify-between gap-3 text-sm"
+            >
+              <span className="min-w-0 break-words">{row.key}</span>
+              <RecordWithRate row={row} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function FirstSecondRow({
+  label,
+  tally,
+}: {
+  label: string;
+  tally: PlayGameTally;
+}) {
+  return (
+    <li className="flex items-baseline justify-between gap-3 text-sm">
+      <span>{label}</span>
+      {tally.games === 0 ? (
+        <span className="text-muted">—</span>
+      ) : (
+        <RecordWithRate row={tally} />
+      )}
+    </li>
+  );
+}
+
+function PointShareRow({
+  method,
+  count,
+  share,
+  highlighted,
+}: {
+  method: PlayPointMethod;
+  count: number;
+  share: number | null;
+  highlighted: boolean;
+}) {
+  const width = share === null ? 0 : Math.round(share * 100);
+  return (
+    <li className="space-y-1">
+      <div className="flex items-baseline justify-between gap-3 text-sm">
+        <span className={highlighted ? "font-semibold" : undefined}>
+          {methodLabel(method)}
+          {highlighted ? " · o mais marcado" : ""}
+        </span>
+        <span className="text-muted">
+          {count} · {formatWinRate(share)}
+        </span>
+      </div>
+      <div className="h-2 overflow-hidden rounded-full bg-brand-teal/10">
+        <div
+          className={`h-full rounded-full ${
+            highlighted ? "bg-brand-aquamarine" : "bg-brand-teal/50"
+          }`}
+          style={{ width: `${width}%` }}
+        />
+      </div>
+    </li>
   );
 }
 
@@ -76,8 +262,8 @@ export function PlayRecentMatches({ matches }: { matches: SavedPlayMatch[] }) {
                   onClick={() => setOpenId(open ? null : match.id)}
                   aria-expanded={open}
                 >
-                  <span>
-                    <span className="font-semibold">{resultLabel(match.result)}</span>
+                  <span className="min-w-0 space-y-1">
+                    <ResultPill result={match.result} />
                     <span className="mt-1 block text-sm text-muted">
                       {match.selfLegend} vs {match.opponentLegend} ·{" "}
                       {match.selfGamesWon}–{match.opponentGamesWon}
@@ -95,11 +281,11 @@ export function PlayRecentMatches({ matches }: { matches: SavedPlayMatch[] }) {
                     </p>
                     {match.games.map((game) => (
                       <div key={game.index} className="space-y-1">
-                        <p className="font-semibold">
-                          Jogo {game.index}: {game.selfScore}–{game.opponentScore}
-                          {game.winner
-                            ? ` · ${sideLabel(game.winner)}`
-                            : " · Empate"}
+                        <p className="flex flex-wrap items-center gap-2 font-semibold">
+                          <span>
+                            Jogo {game.index}: {game.selfScore}–{game.opponentScore}
+                          </span>
+                          <ResultPill result={gameResult(game.winner)} />
                         </p>
                         <p className="text-muted">
                           Battlefields: {game.selfBattlefields.join(", ")} vs{" "}
@@ -125,60 +311,138 @@ export function PlayRecentMatches({ matches }: { matches: SavedPlayMatch[] }) {
   );
 }
 
-export function PlayStatsPanel({ stats }: { stats: PlayStats }) {
+export function PlayStatsPanel({
+  stats,
+  selectedLegend,
+  onSelectLegend,
+}: {
+  stats: PlayStats;
+  selectedLegend: string | null;
+  onSelectLegend: (legend: string | null) => void;
+}) {
+  const unsetNote = unsetFirstPlayerNote(stats.firstSecond.excludedUnsetGames);
+  const record: PlayRecord = stats.record;
+
   return (
     <div className="space-y-5">
+      <section className="space-y-2">
+        <h2 className="font-display">Legend</h2>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar por legend">
+          <button
+            type="button"
+            className={`play-choice ${selectedLegend === null ? "play-choice-active" : ""}`}
+            aria-pressed={selectedLegend === null}
+            onClick={() => onSelectLegend(null)}
+          >
+            Todas
+          </button>
+          {stats.playedLegends.map((legend) => (
+            <button
+              key={legend}
+              type="button"
+              className={`play-choice ${
+                selectedLegend === legend ? "play-choice-active" : ""
+              }`}
+              aria-pressed={selectedLegend === legend}
+              onClick={() => onSelectLegend(legend)}
+            >
+              {legend}
+            </button>
+          ))}
+        </div>
+      </section>
+
       <section className="summary-teal-band">
         <p className="summary-label font-display">Registo</p>
-        <p className="mt-2 font-hero text-brand-off-white">
-          {stats.record.wins}V · {stats.record.losses}D · {stats.record.draws}E
+        <p className="mt-2 flex flex-wrap items-baseline gap-3">
+          <span className="font-hero text-brand-off-white">{formatRecord(record)}</span>
+          <span className="text-sm text-brand-aquamarine">V-D-E</span>
         </p>
         <p className="mt-2 text-sm text-brand-aquamarine">
-          {stats.record.matches} partidas · win rate{" "}
-          {formatWinRate(stats.record.winRate)}
+          {record.matches} {record.matches === 1 ? "partida" : "partidas"} · win rate{" "}
+          {formatWinRate(record.winRate)}
         </p>
       </section>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <SplitTable title="Contra legends" rows={stats.vsOpponentLegend} />
-        <SplitTable title="Com as tuas legends" rows={stats.vsSelfLegend} />
-        <SplitTable
-          title="Contra battlefields"
-          rows={stats.vsOpponentBattlefield}
+        {stats.mostPlayedLegend !== null || selectedLegend === null ? (
+          <NamedCountCard title="Legend mais jogada" value={stats.mostPlayedLegend} />
+        ) : null}
+        <NamedCountCard
+          title="Legend mais enfrentada"
+          value={stats.mostPlayedAgainst}
         />
-        <SplitTable title="Com os teus battlefields" rows={stats.vsSelfBattlefield} />
       </div>
 
       <section className="card space-y-3">
+        <h3 className="font-display">Matchups de legend</h3>
+        <CalloutPair
+          bestLabel="Melhor matchup"
+          worstLabel="Pior matchup"
+          emptyHint="Melhor e pior pedem pelo menos 3 partidas com resultado decidido."
+          best={stats.bestMatchup}
+          worst={stats.worstMatchup}
+        />
+      </section>
+
+      <MatchRanking
+        title="Contra legends"
+        rows={stats.legendMatchups}
+        empty="Ainda não há dados."
+      />
+
+      <BattlefieldRanking
+        title="Os teus battlefields a começar primeiro"
+        rows={stats.ownBattlefieldsFirst}
+        best={stats.bestOwnBattlefieldFirst}
+        worst={stats.worstOwnBattlefieldFirst}
+      />
+      <BattlefieldRanking
+        title="Os teus battlefields a começar em segundo"
+        rows={stats.ownBattlefieldsSecond}
+        best={stats.bestOwnBattlefieldSecond}
+        worst={stats.worstOwnBattlefieldSecond}
+      />
+      <BattlefieldRanking
+        title="Battlefields do adversário"
+        rows={stats.opponentBattlefields}
+        best={stats.bestOpponentBattlefield}
+        worst={stats.worstOpponentBattlefield}
+      />
+
+      <section className="card space-y-3">
         <h3 className="font-display">Quem começou</h3>
-        <ul className="space-y-2 text-sm">
-          {stats.firstPlayer.map((row) => (
-            <li key={row.key} className="flex justify-between gap-3">
-              <span>
-                {row.key === "unset"
-                  ? "Não definido"
-                  : row.key === "self"
-                    ? "Tu"
-                    : "Adversário"}
-              </span>
-              <span className="text-muted">
-                {row.matches === 0
-                  ? "—"
-                  : `${row.wins}V ${row.losses}D ${row.draws}E · ${formatWinRate(row.winRate)}`}
-              </span>
-            </li>
-          ))}
+        <ul className="space-y-2">
+          <FirstSecondRow label="Primeiro" tally={stats.firstSecond.first} />
+          <FirstSecondRow label="Segundo" tally={stats.firstSecond.second} />
         </ul>
+        {unsetNote ? <p className="text-sm text-muted">{unsetNote}</p> : null}
       </section>
 
       <section className="card space-y-3">
-        <h3 className="font-display">Como se marcaram os pontos</h3>
-        <p className="text-sm">
-          Tu: Hold {stats.pointsByMethod.self.hold} · Conquer{" "}
-          {stats.pointsByMethod.self.conquer} · Ability{" "}
-          {stats.pointsByMethod.self.ability}
-        </p>
-        <p className="text-sm">
+        <h3 className="font-display">Como marcas os pontos</h3>
+        {stats.mostScoredMethods.length > 0 ? (
+          <p className="text-sm">
+            O tipo que mais marcas:{" "}
+            <span className="font-semibold">
+              {stats.mostScoredMethods.map(methodLabel).join(" e ")}
+            </span>
+          </p>
+        ) : (
+          <EmptyNote>Ainda não há pontos marcados.</EmptyNote>
+        )}
+        <ul className="space-y-3">
+          {(["hold", "conquer", "ability"] as const).map((method) => (
+            <PointShareRow
+              key={method}
+              method={method}
+              count={stats.pointsByMethod.self[method]}
+              share={stats.selfPointShares[method]}
+              highlighted={stats.mostScoredMethods.includes(method)}
+            />
+          ))}
+        </ul>
+        <p className="text-sm text-muted">
           Adversário: Hold {stats.pointsByMethod.opponent.hold} · Conquer{" "}
           {stats.pointsByMethod.opponent.conquer} · Ability{" "}
           {stats.pointsByMethod.opponent.ability}
