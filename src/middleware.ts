@@ -65,6 +65,9 @@ export async function middleware(request: NextRequest) {
   }
 
   if (!url || !key) {
+    if (pathname.startsWith("/api/")) {
+      return NextResponse.json({ error: "config" }, { status: 503 });
+    }
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
     loginUrl.searchParams.set("error", "config");
@@ -72,6 +75,15 @@ export async function middleware(request: NextRequest) {
   }
 
   if (!user) {
+    // O Scan faz fetch JSON; um 307 para /login devolve HTML e o cliente
+    // mostrava «Resposta inesperada do servidor.»
+    if (pathname.startsWith("/api/")) {
+      const unauthorized = NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      for (const cookie of response.cookies.getAll()) {
+        unauthorized.cookies.set(cookie);
+      }
+      return unauthorized;
+    }
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
     loginUrl.searchParams.set("next", pathname);

@@ -13,6 +13,13 @@ import type { ScanRecognition, ScanSuggestion } from "@/lib/recognition";
 import type { ScanOcrReading } from "@/lib/scan/card-match";
 import { formatCollectorLabel } from "@/lib/scan/collector-number";
 import { MAX_LIVE_BATCH, MAX_MESA_BATCH } from "@/lib/scan/batch-limits";
+import {
+  parseScanApiJson,
+  scanAnalyzeFailureMessage,
+  scanSessionBodyExceedsSafeLimit,
+  scanSessionRequestBody,
+  scanUploadDataUrlBudget,
+} from "@/lib/scan/scan-upload";
 import { TABLE_GRID_SLOTS } from "@/lib/scan/grid-layout";
 import {
   canConfirmBatch,
@@ -282,15 +289,6 @@ export function ScanSessionClient({
     setFiles((prev) => prev.filter((_, i) => i !== index));
   }
 
-  async function fileToDataUrl(file: File): Promise<string> {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result));
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    });
-  }
-
   function setStatus(text: string, isError = false) {
     setMessage(text);
     setMessageIsError(isError);
@@ -334,33 +332,54 @@ export function ScanSessionClient({
         }
       }
 
-      const images = await Promise.all(
-        batch.map(async (file, index) => ({
-          dataUrl: await fileToDataUrl(file),
-          mimeType: file.type || "image/jpeg",
-          ocr: readings[index],
-        })),
-      );
+      setStatus("A preparar as imagens para análise…");
+      const { encodeScanUploadFile } = await import("@/lib/scan/scan-upload-browser");
+      const dataUrlBudget = scanUploadDataUrlBudget(batch.length);
+      const images: {
+        dataUrl: string;
+        mimeType: string;
+        ocr: ScanOcrReading | undefined;
+      }[] = [];
+      for (let i = 0; i < batch.length; i++) {
+        const encoded = await encodeScanUploadFile(batch[i], dataUrlBudget);
+        images.push({
+          dataUrl: encoded.dataUrl,
+          mimeType: encoded.mimeType,
+          ocr: readings[i],
+        });
+      }
+
+      const body = scanSessionRequestBody(images);
+      if (scanSessionBodyExceedsSafeLimit(body)) {
+        setStatus(
+          "O lote ficou demasiado grande para o servidor. Remove algumas cartas e tenta analisar outra vez.",
+          true,
+        );
+        return;
+      }
 
       const res = await fetch("/api/scan/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ images }),
+        body,
       });
-      let data: {
+      const bodyText = await res.text();
+      const parsed = parseScanApiJson(bodyText);
+      const data = (parsed ?? {}) as {
         sessionId?: string;
         candidates?: Candidate[];
         finishesByPrintingId?: Record<string, CardFinishOption[]>;
         error?: string;
-      } = {};
-      try {
-        data = await res.json();
-      } catch {
-        setStatus("Resposta inesperada do servidor.", true);
-        return;
-      }
+      };
       if (!res.ok || !data.sessionId || !data.candidates) {
-        setStatus(data.error ?? "Falha ao analisar as imagens.", true);
+        setStatus(
+          scanAnalyzeFailureMessage({
+            status: res.status,
+            bodyText,
+            parsed,
+          }),
+          true,
+        );
         return;
       }
       setSessionId(data.sessionId);
