@@ -2,12 +2,14 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { API_ERROR_PT, translateSupabaseAuthError } from "@/lib/api-messages-pt";
 import { buildAuthCallbackUrl, resolveAppOrigin } from "@/lib/auth-callback-url";
+import { parseDisplayName } from "@/lib/display-name";
 import { validateInviteCode } from "@/lib/invites";
 import { createClient } from "@/lib/supabase/server";
 
 const bodySchema = z.object({
   email: z.string().email(),
   inviteCode: z.string().optional(),
+  displayName: z.string().optional(),
   mode: z.enum(["login", "register"]).default("login"),
 });
 
@@ -24,7 +26,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: API_ERROR_PT.invalidRequest }, { status: 400 });
   }
 
-  const { email, inviteCode, mode } = parsed.data;
+  const { email, inviteCode, displayName, mode } = parsed.data;
   const appOrigin = resolveAppOrigin(request);
   if (!appOrigin) {
     return NextResponse.json(
@@ -41,6 +43,12 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
+
+    const parsedName = parseDisplayName(displayName);
+    if (!parsedName.ok) {
+      return NextResponse.json({ error: parsedName.error }, { status: 400 });
+    }
+
     const invite = await validateInviteCode(inviteCode);
     if (!invite) {
       return NextResponse.json(
@@ -56,6 +64,7 @@ export async function POST(request: Request) {
         emailRedirectTo: buildAuthCallbackUrl(appOrigin, "register", invite.code),
         data: {
           invite_code: invite.code,
+          display_name: parsedName.value,
         },
       },
     });

@@ -11,7 +11,7 @@ Guia para o **Frederico** configurar **Google OAuth** na **TCG Portfolio** (Seal
 | Página | Google | Convite |
 |--------|--------|---------|
 | **Entrar** (`/login`) | Sim | Não — só contas com perfil na base de dados |
-| **Registo** (`/register`) | Sim | **Obrigatório** — o campo convite tem de estar preenchido antes do OAuth; o servidor valida o código antes de redirecionar |
+| **Registo** (`/register`) | Sim | **Obrigatório** — o campo convite e o **nome** têm de estar preenchidos antes do OAuth; o servidor valida os dois antes de redirecionar |
 | Magic link | Igual ao anterior | Registo exige convite |
 
 Depois da Google, o browser volta a:
@@ -20,7 +20,7 @@ Depois da Google, o browser volta a:
 https://<a-tua-app>/auth/callback?mode=login|register&invite=<CODE>
 ```
 
-O handler (`src/app/auth/callback/route.ts`) troca o código por sessão (cookies SSR), valida convite em `mode=register`, cria perfil e usa o convite — como no magic link.
+O handler (`src/app/auth/callback/route.ts`) troca o código por sessão (cookies SSR), valida convite em `mode=register`, cria perfil com o nome escolhido e usa o convite — como no magic link. O nome do Google não substitui o nome escrito no formulário.
 
 **Sem convite válido no registo:** a sessão é fechada e o utilizador vê erro em `/register?error=invite`.
 

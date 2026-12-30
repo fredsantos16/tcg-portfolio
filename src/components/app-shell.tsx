@@ -14,9 +14,11 @@ import { stopActiveCameraStreams } from "@/lib/stop-active-camera-streams";
 export function AppShell({
   children,
   email,
+  displayName,
 }: {
   children: React.ReactNode;
   email?: string | null;
+  displayName?: string | null;
 }) {
   const pathname = usePathname();
 
@@ -45,7 +47,7 @@ export function AppShell({
           </Link>
           <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
             <DesktopNav pathname={pathname} />
-            <AccountMenu email={email} />
+            <AccountMenu email={email} displayName={displayName} />
           </div>
         </div>
       </header>

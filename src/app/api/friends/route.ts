@@ -28,6 +28,7 @@ export async function GET() {
       id: friendships.id,
       friendId: friendships.friendId,
       displayName: profiles.displayName,
+      nickname: friendships.nickname,
       friendCode: profiles.friendCode,
     })
     .from(friendships)

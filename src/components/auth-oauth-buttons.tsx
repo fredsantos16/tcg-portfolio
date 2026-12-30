@@ -30,19 +30,26 @@ function GoogleIcon() {
 export function AuthOAuthButtons({
   mode,
   inviteCode,
+  displayName,
 }: {
   mode: Mode;
   inviteCode?: string;
+  displayName?: string;
 }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const registerBlocked =
-    mode === "register" && !inviteCode?.trim();
+  const registerMissingInvite = mode === "register" && !inviteCode?.trim();
+  const registerMissingName = mode === "register" && !displayName?.trim();
+  const registerBlocked = registerMissingInvite || registerMissingName;
 
   async function startGoogleOAuth() {
-    if (registerBlocked) {
+    if (registerMissingInvite) {
       setError("Indica o código de convite antes de continuar com Google.");
+      return;
+    }
+    if (registerMissingName) {
+      setError("Indica o nome que os amigos vão ver antes de continuar com Google.");
       return;
     }
 
@@ -56,6 +63,7 @@ export function AuthOAuthButtons({
         body: JSON.stringify({
           mode,
           inviteCode: mode === "register" ? inviteCode?.trim() : undefined,
+          displayName: mode === "register" ? displayName?.trim() : undefined,
         }),
       });
 
@@ -95,7 +103,8 @@ export function AuthOAuthButtons({
       </button>
       {registerBlocked ? (
         <p className="text-center text-xs text-muted">
-          Preenche o código de convite acima para usar Google no registo.
+          Preenche o código de convite e o nome acima para usar Google no
+          registo.
         </p>
       ) : null}
       {error ? (

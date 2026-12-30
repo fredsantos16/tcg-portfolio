@@ -74,8 +74,10 @@ async function renderHelpPage() {
         <p className="text-sm text-muted">
           Esta app guarda a tua coleção Riftbound, mostra quanto vale em euros,
           deixa marcar partidas no Play e fotografar cartas para as adicionar.
-          No menu da conta encontras Amigos, esta Ajuda e Sair. Amigos serve
-          para partilhar o código e ver a coleção uns dos outros, só em leitura.
+          No menu da conta encontras Alterar nome, Amigos, esta Ajuda e Sair.
+          O nome é o que os amigos vêem. Em Amigos podes dar uma alcunha só
+          tua a cada amigo: só tu a vês. Amigos serve para partilhar o código
+          e ver a coleção uns dos outros, só em leitura.
         </p>
       </section>
 
@@ -127,7 +129,8 @@ async function renderHelpPage() {
           Estatísticas: o selector é um botão com o valor actual (Todas, ou a
           legend escolhida). Tocar abre a lista, com Todas primeiro; escolher
           uma opção fecha a lista e recalcula o ecrã. O registo aparece como
-          V-D-E; o win rate ignora os empates.
+          V-D-E; o win rate ignora os empates. O bloco Win Rate mostra o
+          resultado a começar primeiro e a começar em segundo.
         </p>
         <p className="text-sm text-muted">
           A configuração tem quatro passos: formato e tempo, legends,

@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { FriendCollectionBrowser } from "@/components/friend-collection-browser";
 import { isUuid } from "@/lib/uuid";
 import { PageTimeoutMessage } from "@/components/page-timeout-message";
+import { friendVisibleName } from "@/lib/display-name";
 import { getFriendCollection } from "@/lib/friends";
 import { PAGE_DATA_DEADLINE_MS, isPageDeadlineError, withDeadline } from "@/lib/page-deadline";
 import { requireProfileForPage } from "@/lib/require-profile-page";
@@ -48,7 +49,11 @@ async function renderFriendCollectionPage(params: Params["params"]) {
     notFound();
   }
 
-  const displayName = data.friend.displayName ?? "amigo";
+  const displayName = friendVisibleName({
+    nickname: data.friend.nickname,
+    displayName: data.friend.displayName,
+    fallback: "amigo",
+  });
 
   return (
     <FriendCollectionBrowser

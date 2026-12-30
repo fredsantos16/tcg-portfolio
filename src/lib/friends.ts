@@ -42,6 +42,11 @@ export async function getFriendCollection(viewerId: string, friendId: string) {
     return null;
   }
 
+  const friend = {
+    ...friendProfile,
+    nickname: link.nickname,
+  };
+
   const holdings = await db
     .select({
       printingId: collectionEntries.printingId,
@@ -76,8 +81,31 @@ export async function getFriendCollection(viewerId: string, friendId: string) {
   });
 
   return {
-    friend: friendProfile,
+    friend,
     entries,
     totals: summarizeCollection(entries),
   };
+}
+
+export async function setFriendNickname(
+  viewerId: string,
+  friendId: string,
+  nickname: string | null,
+) {
+  const db = getDb();
+  const [updated] = await db
+    .update(friendships)
+    .set({ nickname })
+    .where(
+      and(
+        eq(friendships.userId, viewerId),
+        eq(friendships.friendId, friendId),
+        eq(friendships.status, "accepted"),
+      ),
+    )
+    .returning({
+      friendId: friendships.friendId,
+      nickname: friendships.nickname,
+    });
+  return updated ?? null;
 }
