@@ -34,3 +34,80 @@ export function shouldRotateCardArt(input: {
   }
   return isBattlefieldCardType(input.cardType);
 }
+
+/** Variáveis CSS com o tamanho medido da moldura portrait. */
+export const CARD_ART_FRAME_WIDTH_VAR = "--card-art-frame-w";
+export const CARD_ART_FRAME_HEIGHT_VAR = "--card-art-frame-h";
+
+/**
+ * Depois de rodar 90°, a largura da imagem passa a ser a altura da moldura
+ * e a altura da imagem passa a ser a largura da moldura. Sem esta troca a
+ * arte landscape fica numa faixa estreita e a moldura corta o resto.
+ */
+export function rotatedCardArtBox(
+  frameWidth: number,
+  frameHeight: number,
+): { width: number; height: number } {
+  return { width: frameHeight, height: frameWidth };
+}
+
+/**
+ * Tamanho da moldura para o CSS da arte rodada. Sem medidas válidas o CSS
+ * recua para unidades do contentor (`cqh` / `cqw`).
+ */
+export function cardArtFrameSizeVars(
+  frameWidth: number,
+  frameHeight: number,
+): Record<string, string> | undefined {
+  if (!(frameWidth > 0 && frameHeight > 0)) {
+    return undefined;
+  }
+  return {
+    [CARD_ART_FRAME_WIDTH_VAR]: `${frameWidth}px`,
+    [CARD_ART_FRAME_HEIGHT_VAR]: `${frameHeight}px`,
+  };
+}
+
+/**
+ * Estilos inline da `<img>` rodada. O Next.js `fill` prende a imagem com
+ * `left/top/right/bottom: 0` e `width/height: 100%`; estes valores ganham
+ * a essa base e centram a caixa já com os lados trocados.
+ */
+export function rotatedCardArtImageStyle(
+  frameWidth: number,
+  frameHeight: number,
+): {
+  position: "absolute";
+  inset: "auto";
+  left: "50%";
+  top: "50%";
+  right: "auto";
+  bottom: "auto";
+  width: number | string;
+  height: number | string;
+  maxWidth: "none";
+  maxHeight: "none";
+  objectFit: "contain";
+  transform: string;
+  transformOrigin: "center center";
+} {
+  const measured = frameWidth > 0 && frameHeight > 0;
+  const box = measured
+    ? rotatedCardArtBox(frameWidth, frameHeight)
+    : { width: "100cqh", height: "100cqw" };
+  return {
+    position: "absolute",
+    inset: "auto",
+    left: "50%",
+    top: "50%",
+    right: "auto",
+    bottom: "auto",
+    width: box.width,
+    height: box.height,
+    maxWidth: "none",
+    maxHeight: "none",
+    objectFit: "contain",
+    transform: `translate(-50%, -50%) rotate(${BATTLEFIELD_ROTATION_DEG}deg)`,
+    transformOrigin: "center center",
+  };
+}

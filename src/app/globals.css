@@ -919,15 +919,26 @@ body[data-play-match="1"] .main-with-mobile-nav {
   display: block;
 }
 
+/*
+ * Next.js Image com `fill` aplica left/top/right/bottom: 0 e width/height: 100%
+ * em estilo inline. Sem repor o inset, a arte rodada fica presa ao canto e a
+ * moldura corta-a numa faixa. A caixa troca os lados da moldura para a carta
+ * landscape caber inteira depois dos 90°.
+ */
 .card-art-image-rotated {
   position: absolute !important;
-  left: 50%;
-  top: 50%;
-  width: 100cqh !important;
-  height: 100cqw !important;
+  inset: auto !important;
+  left: 50% !important;
+  top: 50% !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: var(--card-art-frame-h, 100cqh) !important;
+  height: var(--card-art-frame-w, 100cqw) !important;
   max-width: none !important;
+  max-height: none !important;
   object-fit: contain !important;
   transform: translate(-50%, -50%) rotate(90deg);
+  transform-origin: center center;
 }
 
 .finish-picker-dialog,
