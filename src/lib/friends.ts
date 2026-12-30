@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { summarizeCollection } from "@/lib/collection-summary";
+import type { FriendCollectionEntry } from "@/lib/friend-collection";
 import {
   collectionEntries,
   friendships,
@@ -8,6 +9,7 @@ import {
   profiles,
 } from "@/db/schema";
 import { getLatestPricesForPrintings, pickPrice } from "@/lib/pricing";
+import { getScanFinishesByPrintingId } from "@/lib/printings/available-finishes";
 
 export async function getFriendCollection(viewerId: string, friendId: string) {
   const db = getDb();
@@ -43,12 +45,18 @@ export async function getFriendCollection(viewerId: string, friendId: string) {
   const holdings = await db
     .select({
       printingId: collectionEntries.printingId,
+      oracleId: printings.oracleId,
+      game: printings.game,
       finish: collectionEntries.finish,
       quantity: collectionEntries.quantity,
       name: printings.name,
       setCode: printings.setCode,
+      setName: printings.setName,
       imgUrl: printings.imgUrl,
       cardType: printings.cardType,
+      collectorNumber: printings.collectorNumber,
+      riftboundId: printings.riftboundId,
+      rarity: printings.rarity,
     })
     .from(collectionEntries)
     .innerJoin(printings, eq(printings.id, collectionEntries.printingId))
@@ -56,10 +64,15 @@ export async function getFriendCollection(viewerId: string, friendId: string) {
 
   const printingIds = holdings.map((h) => h.printingId);
   const prices = await getLatestPricesForPrintings(printingIds);
+  const finishes = await getScanFinishesByPrintingId(db, printingIds);
 
-  const entries = holdings.map((row) => {
+  const entries: FriendCollectionEntry[] = holdings.map((row) => {
     const price = pickPrice(prices, row.printingId, row.finish);
-    return { ...row, eurTrend: price.eurTrend };
+    return {
+      ...row,
+      eurTrend: price.eurTrend,
+      availableFinishes: finishes[row.printingId] ?? [row.finish],
+    };
   });
 
   return {
