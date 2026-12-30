@@ -119,9 +119,10 @@ async function renderHelpPage() {
           dispositivo, o botão principal passa a Continuar partida. As partidas
           recentes ficam em Jogar, com uma pastilha Vitória, Derrota ou Empate.
           Tocar numa partida abre o detalhe. O registo e as análises ficam em
-          Estatísticas: o selector começa em Todas e podes escolher uma legend
-          para recalcular o ecrã. O registo aparece como V-D-E; o win rate
-          ignora os empates.
+          Estatísticas: o selector é um botão com o valor actual (Todas, ou a
+          legend escolhida). Tocar abre a lista, com Todas primeiro; escolher
+          uma opção fecha a lista e recalcula o ecrã. O registo aparece como
+          V-D-E; o win rate ignora os empates.
         </p>
         <p className="text-sm text-muted">
           A configuração tem quatro passos: formato e tempo, legends,

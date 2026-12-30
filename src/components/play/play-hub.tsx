@@ -279,14 +279,12 @@ export function PlayHub({
         </section>
       ) : (
         <>
-          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Play">
+          <div className="play-tablist" role="tablist" aria-label="Play">
             <button
               type="button"
               role="tab"
               aria-selected={homeTab === "play"}
-              className={`nav-pill min-h-11 px-4 ${
-                homeTab === "play" ? "nav-pill-active" : ""
-              }`}
+              className={`play-tab ${homeTab === "play" ? "play-tab-active" : ""}`}
               onClick={() => setHomeTab("play")}
             >
               Jogar
@@ -295,9 +293,7 @@ export function PlayHub({
               type="button"
               role="tab"
               aria-selected={homeTab === "stats"}
-              className={`nav-pill min-h-11 px-4 ${
-                homeTab === "stats" ? "nav-pill-active" : ""
-              }`}
+              className={`play-tab ${homeTab === "stats" ? "play-tab-active" : ""}`}
               onClick={() => setHomeTab("stats")}
             >
               Estatísticas
