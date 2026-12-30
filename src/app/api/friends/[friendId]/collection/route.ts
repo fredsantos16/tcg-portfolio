@@ -61,6 +61,11 @@ export async function GET(_request: Request, { params }: Params) {
     return NextResponse.json({ error: API_ERROR_PT.friendNotFound }, { status: 404 });
   }
 
+  const friend = {
+    ...friendProfile,
+    nickname: link.nickname,
+  };
+
   const holdings = await db
     .select({
       printingId: collectionEntries.printingId,
@@ -99,7 +104,7 @@ export async function GET(_request: Request, { params }: Params) {
   });
 
   return NextResponse.json({
-    friend: friendProfile,
+    friend,
     entries,
     totalEurTrend: Math.round(totalTrend * 100) / 100,
   });

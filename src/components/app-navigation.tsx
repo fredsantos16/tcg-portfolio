@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   ChartNoAxesCombined,
   ChevronDown,
@@ -16,6 +16,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { signOutAction } from "@/app/actions/auth";
 import { Avatar } from "@/components/avatar";
+import {
+  PERSON_NAME_MAX_LENGTH,
+  ownVisibleName,
+  parseDisplayName,
+} from "@/lib/display-name";
 import { isNavActive } from "@/lib/nav-active";
 import { stopActiveCameraStreams } from "@/lib/stop-active-camera-streams";
 
@@ -133,10 +138,27 @@ export function MobileTabBar() {
   return createPortal(bar, document.body);
 }
 
-export function AccountMenu({ email }: { email?: string | null }) {
+export function AccountMenu({
+  email,
+  displayName,
+}: {
+  email?: string | null;
+  displayName?: string | null;
+}) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [editingName, setEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState(displayName?.trim() ?? "");
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [savingName, setSavingName] = useState(false);
+  const [savedName, setSavedName] = useState(displayName ?? null);
   const ref = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const visibleName = ownVisibleName(savedName);
+
+  useEffect(() => {
+    setSavedName(displayName ?? null);
+  }, [displayName]);
 
   useEffect(() => {
     if (!open) {
@@ -161,6 +183,43 @@ export function AccountMenu({ email }: { email?: string | null }) {
     };
   }, [open]);
 
+  async function saveDisplayName() {
+    const parsed = parseDisplayName(nameDraft);
+    if (!parsed.ok) {
+      setNameError(parsed.error);
+      return;
+    }
+    setSavingName(true);
+    setNameError(null);
+    try {
+      const res = await fetch("/api/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ displayName: parsed.value }),
+      });
+      let data: { error?: string; displayName?: string | null } = {};
+      try {
+        data = (await res.json()) as {
+          error?: string;
+          displayName?: string | null;
+        };
+      } catch {
+        /* ignore */
+      }
+      if (!res.ok) {
+        setNameError(data.error ?? "Não foi possível guardar o nome.");
+        return;
+      }
+      setSavedName(data.displayName ?? parsed.value);
+      setEditingName(false);
+      router.refresh();
+    } catch {
+      setNameError("Sem ligação. Verifica a rede e tenta outra vez.");
+    } finally {
+      setSavingName(false);
+    }
+  }
+
   return (
     <div
       className="relative shrink-0"
@@ -177,12 +236,71 @@ export function AccountMenu({ email }: { email?: string | null }) {
         aria-label="Conta"
         onClick={() => setOpen((v) => !v)}
       >
-        <Avatar name={email} />
+        <Avatar name={visibleName} />
         <ChevronDown size={16} aria-hidden />
       </button>
       {open ? (
-        <div className="absolute right-0 top-full z-40 mt-1 w-64 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-surface p-1 shadow-lg">
-          {email ? <p className="break-all px-3 py-2 text-sm text-muted">{email}</p> : null}
+        <div className="absolute right-0 top-full z-40 mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-surface p-1 shadow-lg">
+          <p className="px-3 pt-2 text-sm font-semibold">{visibleName}</p>
+          {email ? <p className="break-all px-3 pb-2 text-sm text-muted">{email}</p> : null}
+          {editingName ? (
+            <form
+              className="space-y-2 px-3 py-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void saveDisplayName();
+              }}
+            >
+              <label className="flex flex-col gap-1.5">
+                <span className="field-label">O teu nome</span>
+                <input
+                  value={nameDraft}
+                  onChange={(e) => setNameDraft(e.target.value)}
+                  maxLength={PERSON_NAME_MAX_LENGTH}
+                  className="input-field w-full"
+                  autoComplete="nickname"
+                  required
+                />
+              </label>
+              {nameError ? (
+                <p role="alert" className="text-sm text-danger">
+                  {nameError}
+                </p>
+              ) : null}
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="submit"
+                  disabled={savingName}
+                  className="btn-primary"
+                >
+                  {savingName ? "A guardar…" : "Guardar"}
+                </button>
+                <button
+                  type="button"
+                  className="btn-ghost min-h-11 px-3 text-sm"
+                  onClick={() => {
+                    setEditingName(false);
+                    setNameError(null);
+                    setNameDraft(savedName?.trim() ?? "");
+                  }}
+                >
+                  Cancelar
+                </button>
+              </div>
+            </form>
+          ) : (
+            <button
+              type="button"
+              className="btn-ghost flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-2 text-sm"
+              onClick={() => {
+                setEditingName(true);
+                setNameDraft(savedName?.trim() ?? "");
+                setNameError(null);
+              }}
+            >
+              Alterar nome
+            </button>
+          )}
           <Link
             href="/friends"
             className="btn-ghost flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-2 text-sm"

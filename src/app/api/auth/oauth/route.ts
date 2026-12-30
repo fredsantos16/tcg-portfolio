@@ -5,12 +5,19 @@ import {
   buildAuthCallbackUrl,
   resolveAppOrigin,
 } from "@/lib/auth-callback-url";
+import {
+  PENDING_DISPLAY_NAME_COOKIE,
+  encodePendingDisplayName,
+  parseDisplayName,
+  pendingDisplayNameCookieOptions,
+} from "@/lib/display-name";
 import { validateInviteCode } from "@/lib/invites";
 import { createClient } from "@/lib/supabase/server";
 
 const bodySchema = z.object({
   mode: z.enum(["login", "register"]).default("login"),
   inviteCode: z.string().optional(),
+  displayName: z.string().optional(),
 });
 
 export async function POST(request: Request) {
@@ -26,7 +33,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: API_ERROR_PT.invalidRequest }, { status: 400 });
   }
 
-  const { mode, inviteCode } = parsed.data;
+  const { mode, inviteCode, displayName } = parsed.data;
   const appOrigin = resolveAppOrigin(request);
 
   if (!appOrigin) {
@@ -37,6 +44,12 @@ export async function POST(request: Request) {
   }
 
   let inviteForRedirect: string | undefined;
+
+  const parsedName =
+    mode === "register" ? parseDisplayName(displayName) : null;
+  if (parsedName && !parsedName.ok) {
+    return NextResponse.json({ error: parsedName.error }, { status: 400 });
+  }
 
   if (mode === "register") {
     if (!inviteCode?.trim()) {
@@ -73,5 +86,13 @@ export async function POST(request: Request) {
     );
   }
 
-  return NextResponse.json({ url: data.url });
+  const response = NextResponse.json({ url: data.url });
+  if (parsedName?.ok) {
+    response.cookies.set(
+      PENDING_DISPLAY_NAME_COOKIE,
+      encodePendingDisplayName(parsedName.value),
+      pendingDisplayNameCookieOptions(),
+    );
+  }
+  return response;
 }

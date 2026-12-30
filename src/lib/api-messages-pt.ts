@@ -9,6 +9,8 @@ export const AUTH_QUERY_ERROR_MESSAGES: Record<string, string> = {
     "Esta conta ainda não tem perfil. Regista-te com um convite válido.",
   callback:
     "Não foi possível concluir o registo. Tenta de novo com o mesmo convite.",
+  display_name:
+    "Indica o nome que os amigos vão ver e tenta o registo outra vez.",
   config:
     "A aplicação não está configurada (Supabase em falta). Contacta quem gere o projeto.",
 };

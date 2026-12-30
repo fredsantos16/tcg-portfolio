@@ -557,10 +557,16 @@ export function PlayStatsPanel({
       />
 
       <section className="card space-y-3">
-        <h3 className="font-display">Quem começou</h3>
+        <h3 className="font-display">Win Rate</h3>
         <ul className="space-y-2">
-          <FirstSecondRow label="Primeiro" tally={stats.firstSecond.first} />
-          <FirstSecondRow label="Segundo" tally={stats.firstSecond.second} />
+          <FirstSecondRow
+            label="A começar primeiro"
+            tally={stats.firstSecond.first}
+          />
+          <FirstSecondRow
+            label="A começar em segundo"
+            tally={stats.firstSecond.second}
+          />
         </ul>
         {unsetNote ? <p className="text-sm text-muted">{unsetNote}</p> : null}
       </section>

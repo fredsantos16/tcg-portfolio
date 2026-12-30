@@ -8,6 +8,7 @@ type Mode = "login" | "register";
 export function AuthForm({ mode }: { mode: Mode }) {
   const [email, setEmail] = useState("");
   const [inviteCode, setInviteCode] = useState("");
+  const [displayName, setDisplayName] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -25,6 +26,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
         body: JSON.stringify({
           email,
           inviteCode: mode === "register" ? inviteCode : undefined,
+          displayName: mode === "register" ? displayName : undefined,
           mode,
         }),
       });
@@ -62,18 +64,36 @@ export function AuthForm({ mode }: { mode: Mode }) {
         {mode === "register" ? "Registo (convite)" : "Entrar"}
       </h1>
       {mode === "register" ? (
-        <label className="flex flex-col gap-1.5">
-          <span className="field-label">Código de convite</span>
-          <input
-            required
-            value={inviteCode}
-            onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
-            className="input-field uppercase tracking-widest"
-            autoComplete="off"
-          />
-        </label>
+        <>
+          <label className="flex flex-col gap-1.5">
+            <span className="field-label">Código de convite</span>
+            <input
+              required
+              value={inviteCode}
+              onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
+              className="input-field uppercase tracking-widest"
+              autoComplete="off"
+            />
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className="field-label">Nome</span>
+            <input
+              required
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+              maxLength={40}
+              className="input-field"
+              autoComplete="nickname"
+              placeholder="Como os amigos te vão ver"
+            />
+          </label>
+        </>
       ) : null}
-      <AuthOAuthButtons mode={mode} inviteCode={inviteCode} />
+      <AuthOAuthButtons
+        mode={mode}
+        inviteCode={inviteCode}
+        displayName={displayName}
+      />
       <AuthDivider />
       <label className="flex flex-col gap-1.5">
         <span className="field-label">Email</span>

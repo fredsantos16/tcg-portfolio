@@ -1,8 +1,23 @@
 import { type NextRequest, NextResponse } from "next/server";
+import {
+  PENDING_DISPLAY_NAME_COOKIE,
+  decodePendingDisplayName,
+  pendingDisplayNameCookieOptions,
+  resolveSignupDisplayName,
+} from "@/lib/display-name";
 import { validateInviteCode, redeemInvite } from "@/lib/invites";
 import { ensureProfile, lookupProfile } from "@/lib/profiles";
 import { upsertTodayPortfolioSnapshot } from "@/lib/portfolio";
 import { createRouteHandlerClient } from "@/lib/supabase/route-handler";
+
+function clearPendingDisplayNameCookie(response: NextResponse): NextResponse {
+  response.cookies.set(
+    PENDING_DISPLAY_NAME_COOKIE,
+    "",
+    pendingDisplayNameCookieOptions(0),
+  );
+  return response;
+}
 
 function redirectAfterAuth(
   redirect: (url: URL | string) => NextResponse,
@@ -74,7 +89,9 @@ export async function GET(request: NextRequest) {
         "[auth/callback] register profile lookup failed:",
         existingLookup.failure.logMessage,
       );
-      return redirectAfterAuth(redirect, url.origin, { dbUnavailable: true });
+      return clearPendingDisplayNameCookie(
+        redirectAfterAuth(redirect, url.origin, { dbUnavailable: true }),
+      );
     }
     if (existingLookup.profile) {
       let snapshotFailed = false;
@@ -87,12 +104,16 @@ export async function GET(request: NextRequest) {
           snapshotErr,
         );
       }
-      return redirectAfterAuth(redirect, url.origin, { snapshotFailed });
+      return clearPendingDisplayNameCookie(
+        redirectAfterAuth(redirect, url.origin, { snapshotFailed }),
+      );
     }
 
     if (!inviteToUse) {
       await supabase.auth.signOut();
-      return redirect(new URL("/register?error=invite", url.origin));
+      return clearPendingDisplayNameCookie(
+        redirect(new URL("/register?error=invite", url.origin)),
+      );
     }
 
     let snapshotFailed = false;
@@ -100,13 +121,25 @@ export async function GET(request: NextRequest) {
       const invite = await validateInviteCode(inviteToUse);
       if (!invite) {
         await supabase.auth.signOut();
-        return redirect(new URL("/register?error=invite", url.origin));
+        return clearPendingDisplayNameCookie(
+          redirect(new URL("/register?error=invite", url.origin)),
+        );
       }
 
-      const ensured = await ensureProfile(
-        user.id,
-        userMeta.display_name ?? user.email?.split("@")[0],
-      );
+      const signupName = resolveSignupDisplayName({
+        metadataName: userMeta.display_name,
+        cookieName: decodePendingDisplayName(
+          request.cookies.get(PENDING_DISPLAY_NAME_COOKIE)?.value,
+        ),
+      });
+      if (!signupName.ok) {
+        await supabase.auth.signOut();
+        return clearPendingDisplayNameCookie(
+          redirect(new URL("/register?error=display_name", url.origin)),
+        );
+      }
+
+      const ensured = await ensureProfile(user.id, signupName.value);
       if (!ensured.ok) {
         throw new Error(ensured.failure.logMessage);
       }
@@ -125,10 +158,14 @@ export async function GET(request: NextRequest) {
       } catch (signOutErr) {
         console.error("[auth/callback] signOut after register failure:", signOutErr);
       }
-      return redirect(new URL("/register?error=callback", url.origin));
+      return clearPendingDisplayNameCookie(
+        redirect(new URL("/register?error=callback", url.origin)),
+      );
     }
 
-    return redirectAfterAuth(redirect, url.origin, { snapshotFailed });
+    return clearPendingDisplayNameCookie(
+      redirectAfterAuth(redirect, url.origin, { snapshotFailed }),
+    );
   }
 
   let snapshotFailed = false;

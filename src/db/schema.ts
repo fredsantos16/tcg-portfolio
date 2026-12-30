@@ -175,6 +175,8 @@ export const friendships = pgTable(
       .notNull()
       .references(() => profiles.id, { onDelete: "cascade" }),
     status: friendshipStatus("status").notNull().default("accepted"),
+    /** Alcunha privada: só o `userId` desta linha a vê. */
+    nickname: text("nickname"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -182,6 +184,10 @@ export const friendships = pgTable(
   (table) => [
     uniqueIndex("friendships_pair_uidx").on(table.userId, table.friendId),
     index("friendships_user_id_idx").on(table.userId),
+    check(
+      "friendships_nickname_length",
+      sql`${table.nickname} IS NULL OR (char_length(btrim(${table.nickname})) >= 1 AND char_length(${table.nickname}) <= 40)`,
+    ),
   ],
 );
 

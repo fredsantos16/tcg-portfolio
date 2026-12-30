@@ -4,6 +4,7 @@ import { profiles } from "@/db/schema";
 import type { DbFailure } from "@/lib/db-errors";
 import { runDbSafe } from "@/lib/db-errors";
 import { generateFriendCode } from "@/lib/friend-code-server";
+import { parseDisplayName } from "@/lib/display-name";
 
 export type ProfileRow = typeof profiles.$inferSelect;
 
@@ -53,6 +54,9 @@ export async function ensureProfile(
     return { ok: true, profile: existing.profile };
   }
 
+  const parsedName = displayName == null ? null : parseDisplayName(displayName);
+  const storedName = parsedName?.ok ? parsedName.value : null;
+
   const created = await runDbSafe("ensureProfile.insert", async () => {
     const db = getDb();
     for (let attempt = 0; attempt < 5; attempt++) {
@@ -62,7 +66,7 @@ export async function ensureProfile(
           .insert(profiles)
           .values({
             id: userId,
-            displayName: displayName ?? null,
+            displayName: storedName,
             friendCode,
           })
           .returning();
@@ -78,4 +82,41 @@ export async function ensureProfile(
     return created;
   }
   return { ok: true, profile: created.value };
+}
+
+export type UpdateDisplayNameResult =
+  | { ok: true; profile: ProfileRow }
+  | { ok: false; failure: DbFailure };
+
+export async function updateProfileDisplayName(
+  userId: string,
+  displayName: string,
+): Promise<UpdateDisplayNameResult> {
+  const updated = await runDbSafe("updateProfileDisplayName", async () => {
+    const db = getDb();
+    const [row] = await db
+      .update(profiles)
+      .set({
+        displayName,
+        updatedAt: new Date(),
+      })
+      .where(eq(profiles.id, userId))
+      .returning();
+    return row ?? null;
+  });
+
+  if (!updated.ok) {
+    return updated;
+  }
+  if (!updated.value) {
+    return {
+      ok: false,
+      failure: {
+        reason: "query",
+        logMessage: "updateProfileDisplayName: profile missing",
+        userHint: "Não foi possível guardar o nome. Tenta de novo.",
+      },
+    };
+  }
+  return { ok: true, profile: updated.value };
 }

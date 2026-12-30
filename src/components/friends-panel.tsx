@@ -1,14 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronRight, Copy, Share2, UserPlus, Users } from "lucide-react";
+import { ChevronRight, Copy, Pencil, Share2, UserPlus, Users } from "lucide-react";
 import { useState } from "react";
 import { Avatar } from "@/components/avatar";
+import {
+  PERSON_NAME_MAX_LENGTH,
+  friendVisibleName,
+  parseFriendNickname,
+} from "@/lib/display-name";
 
 type Friend = {
   id: string;
   friendId: string;
   displayName: string | null;
+  nickname: string | null;
   friendCode: string;
 };
 
@@ -24,6 +30,10 @@ export function FriendsPanel({
   const [error, setError] = useState<string | null>(null);
   const [copyMessage, setCopyMessage] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [editingFriendId, setEditingFriendId] = useState<string | null>(null);
+  const [nicknameDraft, setNicknameDraft] = useState("");
+  const [nicknameError, setNicknameError] = useState<string | null>(null);
+  const [savingNickname, setSavingNickname] = useState(false);
 
   async function addFriend() {
     setError(null);
@@ -79,6 +89,54 @@ export function FriendsPanel({
       }
     }
     await copyFriendCode();
+  }
+
+  function startNicknameEdit(friend: Friend) {
+    setEditingFriendId(friend.friendId);
+    setNicknameDraft(friend.nickname?.trim() ?? "");
+    setNicknameError(null);
+  }
+
+  async function saveNickname(friendId: string) {
+    const parsed = parseFriendNickname(nicknameDraft);
+    if (!parsed.ok) {
+      setNicknameError(parsed.error);
+      return;
+    }
+    setSavingNickname(true);
+    setNicknameError(null);
+    try {
+      const res = await fetch(`/api/friends/${friendId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nickname: parsed.value }),
+      });
+      let data: { error?: string; nickname?: string | null } = {};
+      try {
+        data = (await res.json()) as {
+          error?: string;
+          nickname?: string | null;
+        };
+      } catch {
+        /* ignore */
+      }
+      if (!res.ok) {
+        setNicknameError(data.error ?? "Não foi possível guardar a alcunha.");
+        return;
+      }
+      setFriends((current) =>
+        current.map((friend) =>
+          friend.friendId === friendId
+            ? { ...friend, nickname: data.nickname ?? parsed.value }
+            : friend,
+        ),
+      );
+      setEditingFriendId(null);
+    } catch {
+      setNicknameError("Sem ligação. Verifica a rede e tenta outra vez.");
+    } finally {
+      setSavingNickname(false);
+    }
   }
 
   return (
@@ -165,23 +223,95 @@ export function FriendsPanel({
           </div>
         ) : (
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {friends.map((f) => (
-              <li key={f.id} className="min-w-0">
-                <Link
-                  href={`/friends/${f.friendId}`}
-                  className="card flex h-full min-w-0 items-center gap-3 px-4 py-3 transition-colors hover:bg-nav-hover"
-                >
-                  <Avatar name={f.displayName?.trim() || f.friendCode} />
-                  <span className="min-w-0 flex-1 break-all">
-                    <span className="block font-semibold">
-                      {f.displayName?.trim() || "Jogador"}
-                    </span>
-                    <span className="text-xs text-muted">{f.friendCode}</span>
-                  </span>
-                  <ChevronRight size={18} className="shrink-0 text-brand-teal" aria-hidden />
-                </Link>
-              </li>
-            ))}
+            {friends.map((f) => {
+              const visibleName = friendVisibleName({
+                nickname: f.nickname,
+                displayName: f.displayName,
+                fallback: "Jogador",
+              });
+              const editing = editingFriendId === f.friendId;
+              return (
+                <li key={f.id} className="min-w-0">
+                  <div className="card flex h-full min-w-0 flex-col gap-3 px-4 py-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <Link
+                        href={`/friends/${f.friendId}`}
+                        className="flex min-w-0 flex-1 items-center gap-3 rounded-lg transition-colors hover:bg-nav-hover"
+                      >
+                        <Avatar name={visibleName} />
+                        <span className="min-w-0 flex-1 break-all">
+                          <span className="block font-semibold">{visibleName}</span>
+                          <span className="text-xs text-muted">{f.friendCode}</span>
+                        </span>
+                        <ChevronRight
+                          size={18}
+                          className="shrink-0 text-brand-teal"
+                          aria-hidden
+                        />
+                      </Link>
+                      <button
+                        type="button"
+                        className="btn-ghost inline-flex size-11 shrink-0 items-center justify-center"
+                        aria-label={`Alcunha para ${visibleName}`}
+                        title="Alcunha"
+                        onClick={() => startNicknameEdit(f)}
+                      >
+                        <Pencil size={16} aria-hidden />
+                      </button>
+                    </div>
+                    {editing ? (
+                      <form
+                        className="space-y-2"
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          void saveNickname(f.friendId);
+                        }}
+                      >
+                        <label className="flex flex-col gap-1.5">
+                          <span className="field-label">Alcunha só para ti</span>
+                          <input
+                            value={nicknameDraft}
+                            onChange={(e) => setNicknameDraft(e.target.value)}
+                            maxLength={PERSON_NAME_MAX_LENGTH}
+                            className="input-field w-full"
+                            autoComplete="off"
+                            placeholder={f.displayName?.trim() || "Jogador"}
+                          />
+                        </label>
+                        <p className="text-xs text-muted">
+                          Só tu vês esta alcunha. Em branco, volta a aparecer o
+                          nome do amigo.
+                        </p>
+                        {nicknameError ? (
+                          <p role="alert" className="text-sm text-danger">
+                            {nicknameError}
+                          </p>
+                        ) : null}
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="submit"
+                            disabled={savingNickname}
+                            className="btn-primary"
+                          >
+                            {savingNickname ? "A guardar…" : "Guardar"}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-ghost min-h-11 px-3 text-sm"
+                            onClick={() => {
+                              setEditingFriendId(null);
+                              setNicknameError(null);
+                            }}
+                          >
+                            Cancelar
+                          </button>
+                        </div>
+                      </form>
+                    ) : null}
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>
