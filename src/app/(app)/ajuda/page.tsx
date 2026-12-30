@@ -82,11 +82,16 @@ async function renderHelpPage() {
       <section id="colecao" className="card scroll-mt-24 space-y-3">
         <h2 className="font-display">Coleção</h2>
         <p className="text-sm text-muted">
-          Na Coleção pesquisas cartas pelo nome ou adicionas pelo Scan. Cada
+          Na Coleção a caixa de texto pesquisa as cartas que já tens, pelo nome
+          ou pelo set. Adicionar carta abre a pesquisa do catálogo: cada
           sugestão mostra a imagem, o nome e o set com o número, por exemplo{" "}
-          <span className="whitespace-nowrap">OGN 196/298</span>. Podes filtrar
-          por TCG: Todos, ou só Riftbound. O valor estimado desta página segue
-          esse filtro e não muda o separador Valor.
+          <span className="whitespace-nowrap">OGN 196/298</span>. A quantidade
+          começa em 1; se a deixares assim, um toque adiciona uma cópia. Também
+          podes adicionar pelo Scan. Podes filtrar por TCG (Todos ou só
+          Riftbound), por edição e por tipo. Sem edição escolhida, as cartas
+          ficam do preço unitário mais alto para o mais baixo. Com uma edição,
+          ficam pelo número de coleção. O valor estimado desta página segue o
+          filtro de TCG e não muda o separador Valor.
         </p>
         <p className="text-sm text-muted">
           As cópias da mesma impressão juntam-se num cartão, com a quantidade

@@ -81,8 +81,12 @@ async function renderCollectionPage(searchParams: Props["searchParams"]) {
         quantity: collectionEntries.quantity,
         name: printings.name,
         setCode: printings.setCode,
+        setName: printings.setName,
         imgUrl: printings.imgUrl,
         cardType: printings.cardType,
+        collectorNumber: printings.collectorNumber,
+        riftboundId: printings.riftboundId,
+        rarity: printings.rarity,
       })
       .from(collectionEntries)
       .innerJoin(printings, eq(printings.id, collectionEntries.printingId))

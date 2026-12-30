@@ -11,13 +11,25 @@ import { FinishPickerDialog } from "@/components/finish-picker-dialog";
 import { PageHeader } from "@/components/page-header";
 import { TcgFilter } from "@/components/tcg-filter";
 import {
+  COLLECTION_ADD_QUANTITY_MAX,
+  COLLECTION_ADD_QUANTITY_MIN,
+  COLLECTION_TYPE_FILTER_LABELS,
+  COLLECTION_TYPE_FILTERS,
+  clampCollectionAddQuantity,
+  collectionSetOptions,
+  filterCollectionHoldings,
+  nextQuantityAfterCollectionAdd,
+  sortCollectionGroups,
+  type CollectionSetFilterValue,
+  type CollectionTypeFilterValue,
+} from "@/lib/collection-filters";
+import {
   defaultFinishForGroup,
   displayUnitEurTrend,
   filterHoldingsByGame,
   finishesForStepper,
   groupCollectionRows,
   quantityForFinish,
-  sortGroupsByValueDesc,
   stepperNeedsFinishChoice,
   type CollectionGroup,
   type CollectionHolding,
@@ -58,6 +70,7 @@ type FinishPrompt = {
 type SearchFinishPrompt = {
   card: PrintingSearchHit;
   finishes: CardFinishOption[];
+  quantity: number;
 };
 
 export function CollectionManager({
@@ -70,41 +83,62 @@ export function CollectionManager({
   const [rows, setRows] = useState(initialRows);
   const [holdingEvents, setHoldingEvents] = useState(initialHoldingEvents);
   const [saving, setSaving] = useState(false);
-  const [query, setQuery] = useState("");
+  const [collectionQuery, setCollectionQuery] = useState("");
+  const [addOpen, setAddOpen] = useState(false);
+  const [catalogQuery, setCatalogQuery] = useState("");
+  const [addQuantity, setAddQuantity] = useState(COLLECTION_ADD_QUANTITY_MIN);
   const [results, setResults] = useState<PrintingSearchHit[]>([]);
   const [networkError, setNetworkError] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
   const [searchHint, setSearchHint] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [gameFilter, setGameFilter] = useState<GameFilter>("all");
+  const [setFilter, setSetFilter] = useState<CollectionSetFilterValue>("all");
+  const [typeFilter, setTypeFilter] = useState<CollectionTypeFilterValue>("all");
   const [detailId, setDetailId] = useState<string | null>(null);
   const [finishPrompt, setFinishPrompt] = useState<FinishPrompt | null>(null);
   const [searchFinishPrompt, setSearchFinishPrompt] = useState<SearchFinishPrompt | null>(
     null,
   );
   const searchSeq = useRef(0);
+  const addQuantityRef = useRef(addQuantity);
+  addQuantityRef.current = addQuantity;
 
-  const filteredRows = useMemo(
+  const gameRows = useMemo(
     () => filterHoldingsByGame(rows, gameFilter),
     [rows, gameFilter],
   );
-  const groups = useMemo(
-    () => sortGroupsByValueDesc(groupCollectionRows(filteredRows)),
-    [filteredRows],
+  const setOptions = useMemo(() => collectionSetOptions(gameRows), [gameRows]);
+  const filteredRows = useMemo(
+    () =>
+      filterCollectionHoldings(gameRows, {
+        query: collectionQuery,
+        setCode: setFilter,
+        type: typeFilter,
+      }),
+    [gameRows, collectionQuery, setFilter, typeFilter],
   );
-  const detailGroup = groups.find((group) => group.printingId === detailId) ?? null;
+  const groups = useMemo(
+    () => sortCollectionGroups(groupCollectionRows(filteredRows), setFilter),
+    [filteredRows, setFilter],
+  );
+  const detailGroup =
+    groupCollectionRows(gameRows).find((group) => group.printingId === detailId) ??
+    groups.find((group) => group.printingId === detailId) ??
+    null;
 
   const isEmpty = rows.length === 0;
-  const filterEmpty = !isEmpty && groups.length === 0;
-  const totals = useMemo(() => summarizeCollection(filteredRows), [filteredRows]);
-  const uniqueCards = useMemo(() => countUniqueCards(filteredRows), [filteredRows]);
+  const gameEmpty = !isEmpty && gameRows.length === 0;
+  const filterEmpty = !isEmpty && !gameEmpty && groups.length === 0;
+  const totals = useMemo(() => summarizeCollection(gameRows), [gameRows]);
+  const uniqueCards = useMemo(() => countUniqueCards(gameRows), [gameRows]);
   const openLots = useMemo(
     () => replayOpenLots(filterEventsByGame(holdingEvents, gameFilter)),
     [holdingEvents, gameFilter],
   );
   const performanceByPrinting = useMemo(() => {
     const prices = new Map(
-      filteredRows.map((row) => [`${row.printingId}:${row.finish}`, row.eurTrend]),
+      gameRows.map((row) => [`${row.printingId}:${row.finish}`, row.eurTrend]),
     );
     const currentTrend = (printingId: string, finish: CollectionHolding["finish"]) =>
       prices.get(`${printingId}:${finish}`) ?? prices.get(`${printingId}:normal`) ?? null;
@@ -113,9 +147,18 @@ export function CollectionManager({
       next.set(group.printingId, tileUnitPerformance(openLots, group.printingId, currentTrend));
     }
     return next;
-  }, [filteredRows, groups, openLots]);
+  }, [gameRows, groups, openLots]);
   const detailPerformance = detailGroup
-    ? (performanceByPrinting.get(detailGroup.printingId) ?? null)
+    ? (performanceByPrinting.get(detailGroup.printingId) ??
+      tileUnitPerformance(
+        openLots,
+        detailGroup.printingId,
+        (printingId, finish) =>
+          gameRows.find((row) => row.printingId === printingId && row.finish === finish)
+            ?.eurTrend ??
+          gameRows.find((row) => row.printingId === printingId)?.eurTrend ??
+          null,
+      ))
     : null;
 
   const visibleResults = useMemo(() => {
@@ -126,7 +169,22 @@ export function CollectionManager({
   }, [results, gameFilter]);
 
   useEffect(() => {
-    const trimmed = query.trim();
+    if (setFilter === "all") {
+      return;
+    }
+    if (!setOptions.some((option) => option.setCode === setFilter)) {
+      setSetFilter("all");
+    }
+  }, [setFilter, setOptions]);
+
+  useEffect(() => {
+    if (!addOpen) {
+      setSearching(false);
+      setSearchHint(null);
+      setResults([]);
+      return;
+    }
+    const trimmed = catalogQuery.trim();
     const seq = ++searchSeq.current;
     setResults([]);
     if (trimmed.length < 2) {
@@ -150,7 +208,7 @@ export function CollectionManager({
       }
     }, 300);
     return () => window.clearTimeout(handle);
-  }, [query]);
+  }, [addOpen, catalogQuery]);
 
   async function setQuantity(
     printingId: string,
@@ -170,7 +228,7 @@ export function CollectionManager({
       });
       if (!res.ok) {
         setNetworkError("Não foi possível atualizar a coleção. Tenta outra vez.");
-        return;
+        return false;
       }
       const data = (await res.json()) as {
         eurTrend: number | null;
@@ -182,7 +240,7 @@ export function CollectionManager({
       }
     } catch {
       setNetworkError("Sem ligação. A quantidade anterior foi mantida — tenta outra vez.");
-      return;
+      return false;
     } finally {
       setSaving(false);
     }
@@ -205,8 +263,12 @@ export function CollectionManager({
             quantity,
             name: card?.name ?? source?.name ?? "",
             setCode: card?.setCode ?? source?.setCode ?? "",
+            setName: card?.setName ?? source?.setName ?? "",
             imgUrl: card?.imgUrl ?? source?.imgUrl ?? null,
             cardType: card?.cardType ?? source?.cardType ?? null,
+            collectorNumber: card?.collectorNumber ?? source?.collectorNumber ?? null,
+            riftboundId: card?.riftboundId ?? source?.riftboundId ?? null,
+            rarity: card?.rarity ?? source?.rarity ?? null,
             eurTrend,
             availableFinishes:
               availableFinishes ??
@@ -222,9 +284,11 @@ export function CollectionManager({
     });
 
     if (card) {
-      setQuery("");
+      setCatalogQuery("");
       setResults([]);
+      setAddQuantity(COLLECTION_ADD_QUANTITY_MIN);
     }
+    return true;
   }
 
   async function resolveSearchFinishes(card: PrintingSearchHit): Promise<CardFinishOption[]> {
@@ -236,14 +300,21 @@ export function CollectionManager({
   }
 
   async function addFromSearch(card: PrintingSearchHit) {
+    const quantity = clampCollectionAddQuantity(addQuantityRef.current);
     const finishes = await resolveSearchFinishes(card);
     if (finishes.length > 1) {
-      setSearchFinishPrompt({ card, finishes });
+      setSearchFinishPrompt({ card, finishes, quantity });
       return;
     }
     const finish = defaultFinishFor(finishes);
     const existing = rows.find((r) => r.printingId === card.id && r.finish === finish);
-    await setQuantity(card.id, finish, (existing?.quantity ?? 0) + 1, card, finishes);
+    await setQuantity(
+      card.id,
+      finish,
+      nextQuantityAfterCollectionAdd(existing?.quantity ?? 0, quantity),
+      card,
+      finishes,
+    );
   }
 
   async function applyStepper(
@@ -276,6 +347,13 @@ export function CollectionManager({
       .map((copy) => `${copy.quantity} ${FINISH_LABELS[copy.finish].toLowerCase()}`)
       .join(" · ");
   }
+
+  function changeAddQuantity(next: number) {
+    setAddQuantity(clampCollectionAddQuantity(next));
+  }
+
+  const filtersActive =
+    collectionQuery.trim().length > 0 || setFilter !== "all" || typeFilter !== "all";
 
   return (
     <div className="min-w-0 space-y-6">
@@ -338,65 +416,205 @@ export function CollectionManager({
       </section>
 
       <section className="space-y-3">
-        <h2 className="font-display text-brand-teal">Adicionar carta</h2>
-        <label className="relative block min-w-0">
-          <span className="sr-only">Pesquisar carta</span>
-          <Search
-            className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-brand-teal"
-            size={21}
-            aria-hidden
-          />
-          <input
-            type="search"
-            value={query}
-            readOnly={saving}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Nome ou código da edição…"
-            className="input-field min-h-13 w-full pl-12 shadow-sm"
-          />
-        </label>
-        {searching ? <p className="text-xs text-muted">A pesquisar…</p> : null}
-        {searchHint ? <p className="text-sm text-muted">{searchHint}</p> : null}
-        {!searching && results.length > 0 && visibleResults.length === 0 ? (
-          <p className="text-sm text-muted">
-            Nenhuma carta deste TCG corresponde à pesquisa.
-          </p>
-        ) : null}
-        {visibleResults.length > 0 ? (
-          <ul className="grid max-h-72 gap-2 overflow-y-auto sm:grid-cols-2">
-            {visibleResults.map((card) => (
-              <li key={card.id}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-display text-brand-teal">Adicionar carta</h2>
+          <button
+            type="button"
+            className="btn-primary inline-flex items-center justify-center gap-2"
+            aria-expanded={addOpen}
+            aria-controls="adicionar-carta-painel"
+            onClick={() => {
+              setAddOpen((open) => !open);
+              if (addOpen) {
+                setCatalogQuery("");
+                setResults([]);
+                setSearchHint(null);
+                setAddQuantity(COLLECTION_ADD_QUANTITY_MIN);
+              }
+            }}
+          >
+            <Plus size={18} aria-hidden />
+            {addOpen ? "Fechar" : "Adicionar carta"}
+          </button>
+        </div>
+        {addOpen ? (
+          <div id="adicionar-carta-painel" className="card space-y-3 p-4">
+            <label className="relative block min-w-0">
+              <span className="sr-only">Pesquisar carta no catálogo</span>
+              <Search
+                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-brand-teal"
+                size={21}
+                aria-hidden
+              />
+              <input
+                type="search"
+                value={catalogQuery}
+                readOnly={saving}
+                onChange={(e) => setCatalogQuery(e.target.value)}
+                placeholder="Nome ou código da edição…"
+                className="input-field min-h-13 w-full pl-12 shadow-sm"
+              />
+            </label>
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="field-label" id="adicionar-quantidade-label">
+                Quantidade
+              </span>
+              <div
+                className="flex items-center gap-2"
+                role="group"
+                aria-labelledby="adicionar-quantidade-label"
+              >
                 <button
                   type="button"
-                  disabled={saving}
-                  onClick={() => addFromSearch(card)}
-                  className="flex w-full items-center gap-3 rounded-xl border border-border bg-surface-elevated/60 px-2 py-2 text-left transition-colors hover:border-brand-teal/30 hover:bg-surface"
+                  className="flex h-11 w-11 items-center justify-center rounded-full border border-border bg-surface text-lg"
+                  aria-label="Menos uma cópia a adicionar"
+                  disabled={saving || addQuantity <= COLLECTION_ADD_QUANTITY_MIN}
+                  onClick={() => changeAddQuantity(addQuantity - 1)}
                 >
-                  {card.imgUrl ? (
-                    <CardArtImage
-                      src={card.imgUrl}
-                      alt=""
-                      cardType={card.cardType}
-                      width={44}
-                      height={62}
-                      className="h-[62px] w-11 rounded-md shadow-sm"
-                    />
-                  ) : (
-                    <div className="h-[62px] w-11 rounded-md bg-surface-elevated" />
-                  )}
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{card.name}</span>
-                    <span className="text-xs text-muted">
-                      {searchSuggestionDetail(card)}
-                    </span>
-                  </span>
-                  <Plus size={20} className="shrink-0 text-brand-teal" aria-hidden />
+                  −
                 </button>
-              </li>
-            ))}
-          </ul>
-        ) : null}
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={COLLECTION_ADD_QUANTITY_MIN}
+                  max={COLLECTION_ADD_QUANTITY_MAX}
+                  value={addQuantity}
+                  disabled={saving}
+                  aria-label="Quantidade a adicionar"
+                  className="input-field w-16 text-center tabular-nums"
+                  onChange={(event) => {
+                    const parsed = Number(event.target.value);
+                    if (event.target.value.trim() === "") {
+                      return;
+                    }
+                    changeAddQuantity(parsed);
+                  }}
+                  onBlur={() => changeAddQuantity(addQuantity)}
+                />
+                <button
+                  type="button"
+                  className="flex h-11 w-11 items-center justify-center rounded-full border border-border bg-surface text-lg"
+                  aria-label="Mais uma cópia a adicionar"
+                  disabled={saving || addQuantity >= COLLECTION_ADD_QUANTITY_MAX}
+                  onClick={() => changeAddQuantity(addQuantity + 1)}
+                >
+                  +
+                </button>
+              </div>
+              <p className="text-sm text-muted">
+                Deixa 1 para adicionar com um toque.
+              </p>
+            </div>
+            {searching ? <p className="text-xs text-muted">A pesquisar…</p> : null}
+            {searchHint ? <p className="text-sm text-muted">{searchHint}</p> : null}
+            {!searching && results.length > 0 && visibleResults.length === 0 ? (
+              <p className="text-sm text-muted">
+                Nenhuma carta deste TCG corresponde à pesquisa.
+              </p>
+            ) : null}
+            {visibleResults.length > 0 ? (
+              <ul className="grid max-h-72 gap-2 overflow-y-auto sm:grid-cols-2">
+                {visibleResults.map((card) => (
+                  <li key={card.id}>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => addFromSearch(card)}
+                      className="flex w-full items-center gap-3 rounded-xl border border-border bg-surface-elevated/60 px-2 py-2 text-left transition-colors hover:border-brand-teal/30 hover:bg-surface"
+                    >
+                      {card.imgUrl ? (
+                        <CardArtImage
+                          src={card.imgUrl}
+                          alt=""
+                          cardType={card.cardType}
+                          width={44}
+                          height={62}
+                          className="h-[62px] w-11 rounded-md shadow-sm"
+                        />
+                      ) : (
+                        <div className="h-[62px] w-11 rounded-md bg-surface-elevated" />
+                      )}
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-medium">{card.name}</span>
+                        <span className="text-xs text-muted">
+                          {searchSuggestionDetail(card)}
+                        </span>
+                      </span>
+                      <Plus size={20} className="shrink-0 text-brand-teal" aria-hidden />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        ) : (
+          <p className="text-sm text-muted">
+            Abre Adicionar carta para pesquisares o catálogo pelo nome, ou usa o scan.
+          </p>
+        )}
       </section>
+
+      {!isEmpty ? (
+        <section className="space-y-3">
+          <label className="relative block min-w-0">
+            <span className="sr-only">Pesquisar na coleção</span>
+            <Search
+              className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-brand-teal"
+              size={21}
+              aria-hidden
+            />
+            <input
+              type="search"
+              value={collectionQuery}
+              onChange={(e) => setCollectionQuery(e.target.value)}
+              placeholder="Nome, set ou código…"
+              className="input-field min-h-13 w-full pl-12 shadow-sm"
+            />
+          </label>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block min-w-0 space-y-1">
+              <span className="field-label">Edição</span>
+              <select
+                className="input-field w-full"
+                value={setFilter}
+                aria-label="Filtrar coleção por edição"
+                onChange={(event) =>
+                  setSetFilter(event.target.value === "all" ? "all" : event.target.value)
+                }
+              >
+                <option value="all">Todas as edições</option>
+                {setOptions.map((option) => (
+                  <option key={option.setCode} value={option.setCode}>
+                    {option.setCode} · {option.setName}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block min-w-0 space-y-1">
+              <span className="field-label">Tipo</span>
+              <select
+                className="input-field w-full"
+                value={typeFilter}
+                aria-label="Filtrar coleção por tipo"
+                onChange={(event) =>
+                  setTypeFilter(
+                    event.target.value === "all"
+                      ? "all"
+                      : (event.target.value as CollectionTypeFilterValue),
+                  )
+                }
+              >
+                <option value="all">Todos os tipos</option>
+                {COLLECTION_TYPE_FILTERS.map((option) => (
+                  <option key={option} value={option}>
+                    {COLLECTION_TYPE_FILTER_LABELS[option]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </section>
+      ) : null}
 
       <section className="space-y-4">
         {!isEmpty && (
@@ -429,15 +647,36 @@ export function CollectionManager({
             <CardStack />
             <h2 className="mt-4 text-lg font-bold">As tuas cartas vão aparecer aqui</h2>
             <p className="mx-auto mt-2 max-w-sm text-sm text-muted">
-              Pesquisa uma carta pelo nome ou usa o scan para adicionar várias de uma vez.
+              Usa Adicionar carta para pesquisares o catálogo, ou o scan para adicionares
+              várias de uma vez.
             </p>
           </div>
-        ) : filterEmpty ? (
+        ) : gameEmpty ? (
           <div className="empty-state-brand px-6 py-9 text-center">
             <h2 className="text-lg font-bold">Nenhuma carta neste TCG</h2>
             <p className="mx-auto mt-2 max-w-sm text-sm text-muted">
               Escolhe Todos para ver a coleção completa.
             </p>
+          </div>
+        ) : filterEmpty ? (
+          <div className="empty-state-brand px-6 py-9 text-center">
+            <h2 className="text-lg font-bold">Nenhuma carta corresponde aos filtros</h2>
+            <p className="mx-auto mt-2 max-w-sm text-sm text-muted">
+              Limpa a pesquisa, a edição ou o tipo para veres mais cartas.
+            </p>
+            {filtersActive ? (
+              <button
+                type="button"
+                className="btn-ghost mt-4"
+                onClick={() => {
+                  setCollectionQuery("");
+                  setSetFilter("all");
+                  setTypeFilter("all");
+                }}
+              >
+                Limpar filtros
+              </button>
+            ) : null}
           </div>
         ) : viewMode === "grid" ? (
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
@@ -613,15 +852,15 @@ export function CollectionManager({
           if (!searchFinishPrompt) {
             return;
           }
-          const { card } = searchFinishPrompt;
+          const { card, finishes, quantity } = searchFinishPrompt;
           setSearchFinishPrompt(null);
           const existing = rows.find((r) => r.printingId === card.id && r.finish === finish);
           void setQuantity(
             card.id,
             finish,
-            (existing?.quantity ?? 0) + 1,
+            nextQuantityAfterCollectionAdd(existing?.quantity ?? 0, quantity),
             card,
-            searchFinishPrompt.finishes,
+            finishes,
           );
         }}
       />
