@@ -10,6 +10,25 @@ const patchSchema = z.object({
   displayName: z.string(),
 });
 
+export async function GET() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return NextResponse.json({ error: API_ERROR_PT.unauthorized }, { status: 401 });
+  }
+
+  const profileGate = await requireProfileForApi(user.id);
+  if (!profileGate.ok) {
+    return profileGate.response;
+  }
+
+  return NextResponse.json({
+    displayName: profileGate.profile.displayName,
+  });
+}
+
 export async function PATCH(request: Request) {
   const supabase = await createClient();
   const {
