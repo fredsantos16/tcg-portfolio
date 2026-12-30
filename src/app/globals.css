@@ -358,6 +358,115 @@ body[data-play-match="1"] .main-with-mobile-nav {
   outline-offset: 2px;
 }
 
+.play-tablist {
+  display: flex;
+  width: 100%;
+  max-width: 24rem;
+  gap: 0.25rem;
+  border-radius: 9999px;
+  background: var(--surface-elevated);
+  padding: 0.25rem;
+}
+
+.play-tab {
+  display: inline-flex;
+  min-height: 2.75rem;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  padding: 0.5rem 1rem;
+  color: var(--brand-teal);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.play-tab:hover:not(.play-tab-active) {
+  background: var(--nav-hover);
+  color: var(--brand-dark-teal);
+}
+
+.play-tab-active,
+.play-tab[aria-selected="true"] {
+  background: var(--brand-aquamarine);
+  color: var(--brand-dark-teal);
+  font-weight: 700;
+}
+
+.play-tab:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.play-legend-trigger {
+  display: inline-flex;
+  min-height: 2.75rem;
+  width: 100%;
+  max-width: 24rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-radius: 0.75rem;
+  border: 1.5px solid var(--brand-teal);
+  background: var(--surface);
+  padding: 0.5rem 0.85rem 0.5rem 1rem;
+  color: var(--brand-dark-teal);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.play-legend-trigger:hover {
+  background: var(--nav-hover);
+}
+
+.play-legend-trigger:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.play-legend-list {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 0.35rem);
+  left: 0;
+  width: 100%;
+  max-width: 24rem;
+  max-height: 16rem;
+  overflow: auto;
+  border-radius: 0.75rem;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  padding: 0.25rem;
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--brand-dark-teal) 12%, transparent);
+}
+
+.play-legend-option {
+  display: flex;
+  min-height: 2.75rem;
+  width: 100%;
+  align-items: center;
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  color: var(--brand-dark-teal);
+  font-size: 0.875rem;
+  text-align: left;
+}
+
+.play-legend-option:hover {
+  background: var(--nav-hover);
+}
+
+.play-legend-option[aria-selected="true"] {
+  background: color-mix(in srgb, var(--brand-aquamarine) 55%, var(--brand-off-white));
+  font-weight: 700;
+}
+
+.play-legend-option:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
 .play-result-pill {
   display: inline-flex;
   align-items: center;

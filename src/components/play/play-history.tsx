@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   formatRecord,
   formatWinRate,
@@ -311,6 +312,172 @@ export function PlayRecentMatches({ matches }: { matches: SavedPlayMatch[] }) {
   );
 }
 
+function PlayLegendSelector({
+  playedLegends,
+  selectedLegend,
+  onSelectLegend,
+}: {
+  playedLegends: string[];
+  selectedLegend: string | null;
+  onSelectLegend: (legend: string | null) => void;
+}) {
+  const headingId = useId();
+  const valueId = useId();
+  const listId = useId();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  const [open, setOpen] = useState(false);
+  const currentLabel = selectedLegend ?? "Todas";
+  const options: Array<string | null> = [null, ...playedLegends];
+  const selectedIndexRef = useRef(0);
+  selectedIndexRef.current =
+    selectedLegend === null
+      ? 0
+      : Math.max(0, playedLegends.indexOf(selectedLegend) + 1);
+
+  function closeList(restoreFocus: boolean) {
+    setOpen(false);
+    if (restoreFocus) {
+      triggerRef.current?.focus();
+    }
+  }
+
+  function choose(legend: string | null) {
+    onSelectLegend(legend);
+    closeList(true);
+  }
+
+  function focusOption(index: number) {
+    const buttons = listRef.current?.querySelectorAll<HTMLButtonElement>(
+      '[role="option"]',
+    );
+    if (!buttons || buttons.length === 0) {
+      return;
+    }
+    const next = Math.max(0, Math.min(index, buttons.length - 1));
+    buttons[next]?.focus();
+  }
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    function onPointerDown(event: PointerEvent) {
+      if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
+        closeList(false);
+      }
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeList(true);
+      }
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    focusOption(selectedIndexRef.current);
+  }, [open]);
+
+  return (
+    <section className="space-y-2">
+      <h2 id={headingId} className="font-display">
+        Legend
+      </h2>
+      <div className="relative max-w-sm" ref={rootRef}>
+        <button
+          ref={triggerRef}
+          type="button"
+          className="play-legend-trigger"
+          aria-labelledby={`${headingId} ${valueId}`}
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          aria-controls={open ? listId : undefined}
+          onClick={() => setOpen((current) => !current)}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+              event.preventDefault();
+              setOpen(true);
+            }
+          }}
+        >
+          <span id={valueId} className="min-w-0 truncate">
+            {currentLabel}
+          </span>
+          <ChevronDown
+            size={18}
+            aria-hidden
+            className={`shrink-0 text-brand-teal transition-transform ${
+              open ? "rotate-180" : ""
+            }`}
+          />
+        </button>
+        {open ? (
+          <ul
+            ref={listRef}
+            id={listId}
+            role="listbox"
+            aria-labelledby={headingId}
+            className="play-legend-list"
+            onKeyDown={(event) => {
+              const buttons = listRef.current?.querySelectorAll<HTMLButtonElement>(
+                '[role="option"]',
+              );
+              if (!buttons || buttons.length === 0) {
+                return;
+              }
+              const current = Array.from(buttons).indexOf(
+                document.activeElement as HTMLButtonElement,
+              );
+              if (event.key === "ArrowDown") {
+                event.preventDefault();
+                focusOption(current < 0 ? 0 : current + 1);
+              } else if (event.key === "ArrowUp") {
+                event.preventDefault();
+                focusOption(current < 0 ? buttons.length - 1 : current - 1);
+              } else if (event.key === "Home") {
+                event.preventDefault();
+                focusOption(0);
+              } else if (event.key === "End") {
+                event.preventDefault();
+                focusOption(buttons.length - 1);
+              }
+            }}
+          >
+            {options.map((legend) => {
+              const label = legend ?? "Todas";
+              const selected = selectedLegend === legend;
+              return (
+                <li key={label} role="none">
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={selected}
+                    className="play-legend-option"
+                    onClick={() => choose(legend)}
+                  >
+                    {label}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
 export function PlayStatsPanel({
   stats,
   selectedLegend,
@@ -325,32 +492,11 @@ export function PlayStatsPanel({
 
   return (
     <div className="space-y-5">
-      <section className="space-y-2">
-        <h2 className="font-display">Legend</h2>
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar por legend">
-          <button
-            type="button"
-            className={`play-choice ${selectedLegend === null ? "play-choice-active" : ""}`}
-            aria-pressed={selectedLegend === null}
-            onClick={() => onSelectLegend(null)}
-          >
-            Todas
-          </button>
-          {stats.playedLegends.map((legend) => (
-            <button
-              key={legend}
-              type="button"
-              className={`play-choice ${
-                selectedLegend === legend ? "play-choice-active" : ""
-              }`}
-              aria-pressed={selectedLegend === legend}
-              onClick={() => onSelectLegend(legend)}
-            >
-              {legend}
-            </button>
-          ))}
-        </div>
-      </section>
+      <PlayLegendSelector
+        playedLegends={stats.playedLegends}
+        selectedLegend={selectedLegend}
+        onSelectLegend={onSelectLegend}
+      />
 
       <section className="summary-teal-band">
         <p className="summary-label font-display">Registo</p>
