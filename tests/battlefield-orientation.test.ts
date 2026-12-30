@@ -1,10 +1,16 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import sharp from "sharp";
+import { readFileSync } from "node:fs";
 import {
   BATTLEFIELD_ROTATION_DEG,
+  CARD_ART_FRAME_HEIGHT_VAR,
+  CARD_ART_FRAME_WIDTH_VAR,
+  cardArtFrameSizeVars,
   isBattlefieldCardType,
   isLandscapeImageSize,
+  rotatedCardArtBox,
+  rotatedCardArtImageStyle,
   shouldRotateCardArt,
 } from "../src/lib/card-art";
 import {
@@ -63,6 +69,51 @@ describe("battlefield detection", () => {
 
   it("escolhe 90° no sentido dos ponteiros do relógio", () => {
     assert.equal(BATTLEFIELD_ROTATION_DEG, 90);
+  });
+
+  it("troca largura e altura da moldura para a arte rodada caber inteira", () => {
+    assert.deepEqual(rotatedCardArtBox(160, 224), { width: 224, height: 160 });
+    assert.deepEqual(rotatedCardArtBox(44, 62), { width: 62, height: 44 });
+    assert.deepEqual(rotatedCardArtBox(88, 123), { width: 123, height: 88 });
+  });
+
+  it("mede a moldura em variáveis CSS e ignora tamanhos ainda a zero", () => {
+    assert.equal(cardArtFrameSizeVars(0, 62), undefined);
+    assert.deepEqual(cardArtFrameSizeVars(44, 62), {
+      [CARD_ART_FRAME_WIDTH_VAR]: "44px",
+      [CARD_ART_FRAME_HEIGHT_VAR]: "62px",
+    });
+  });
+
+  it("centra a imagem rodada e anula o inset do Next fill", () => {
+    const pending = rotatedCardArtImageStyle(0, 0);
+    assert.equal(pending.inset, "auto");
+    assert.equal(pending.left, "50%");
+    assert.equal(pending.top, "50%");
+    assert.equal(pending.right, "auto");
+    assert.equal(pending.bottom, "auto");
+    assert.equal(pending.width, "100cqh");
+    assert.equal(pending.height, "100cqw");
+    assert.equal(pending.objectFit, "contain");
+    assert.match(pending.transform, /rotate\(90deg\)/);
+
+    const measured = rotatedCardArtImageStyle(44, 62);
+    assert.equal(measured.width, 62);
+    assert.equal(measured.height, 44);
+  });
+
+  it("o CSS da arte rodada sobrepõe o fill do Next e usa o tamanho da moldura", () => {
+    const css = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
+    const block = css.match(/\.card-art-image-rotated\s*\{[^}]+\}/)?.[0] ?? "";
+    assert.match(block, /inset:\s*auto\s*!important/);
+    assert.match(block, /left:\s*50%\s*!important/);
+    assert.match(block, /top:\s*50%\s*!important/);
+    assert.match(block, /right:\s*auto\s*!important/);
+    assert.match(block, /bottom:\s*auto\s*!important/);
+    assert.match(block, /--card-art-frame-h/);
+    assert.match(block, /--card-art-frame-w/);
+    assert.match(block, /object-fit:\s*contain\s*!important/);
+    assert.match(block, /rotate\(90deg\)/);
   });
 });
 
