@@ -22,7 +22,7 @@ import {
 import { matchAfterLeaveAction } from "@/lib/play/leave";
 import { createMatch } from "@/lib/play/match";
 import { toSavedPlayMatch } from "@/lib/play/serialize";
-import { summarizePlayStats, type PlayStats } from "@/lib/play/stats";
+import { summarizePlayStats } from "@/lib/play/stats";
 import { readStoredMatch, writeStoredMatch } from "@/lib/play/storage";
 import type {
   PlayCatalog,
@@ -37,13 +37,11 @@ type HomeTab = "play" | "stats";
 export function PlayHub({
   userId,
   initialMatches,
-  initialStats,
   catalog,
   migrationHint,
 }: {
   userId: string;
   initialMatches: SavedPlayMatch[];
-  initialStats: PlayStats;
   catalog: PlayCatalog;
   migrationHint?: string;
 }) {
@@ -53,7 +51,7 @@ export function PlayHub({
   const [pickingGame, setPickingGame] = useState(false);
   const [match, setMatch] = useState<PlayMatchState | null>(null);
   const [matches, setMatches] = useState(initialMatches);
-  const [stats, setStats] = useState(initialStats);
+  const [statsLegend, setStatsLegend] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [showHomeScreenHint, setShowHomeScreenHint] = useState(false);
@@ -97,11 +95,9 @@ export function PlayHub({
       }
       const data = (await res.json()) as {
         matches?: SavedPlayMatch[];
-        stats?: PlayStats;
       };
       if (Array.isArray(data.matches)) {
         setMatches(data.matches);
-        setStats(data.stats ?? summarizePlayStats(data.matches));
       }
     } catch {
       /* o histórico desta sessão mantém-se */
@@ -193,6 +189,16 @@ export function PlayHub({
     () => <PlayRecentMatches matches={matches} />,
     [matches],
   );
+  const stats = useMemo(
+    () => summarizePlayStats(matches, { selfLegend: statsLegend }),
+    [matches, statsLegend],
+  );
+
+  useEffect(() => {
+    if (statsLegend && !stats.playedLegends.includes(statsLegend)) {
+      setStatsLegend(null);
+    }
+  }, [stats.playedLegends, statsLegend]);
 
   if (view === "match" && match) {
     return (
@@ -329,7 +335,11 @@ export function PlayHub({
               {recentMatches}
             </div>
           ) : (
-            <PlayStatsPanel stats={stats} />
+            <PlayStatsPanel
+              stats={stats}
+              selectedLegend={statsLegend}
+              onSelectLegend={setStatsLegend}
+            />
           )}
         </>
       )}

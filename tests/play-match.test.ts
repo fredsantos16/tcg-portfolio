@@ -460,8 +460,9 @@ test("as estatísticas cruzam legends, battlefields e quem começou", () => {
   const saved = parseSavedPlayMatch(toSavedPlayMatch(match, 10_000));
   const stats = summarizePlayStats([saved]);
   assert.equal(stats.record.wins, 1);
-  assert.equal(stats.vsOpponentLegend[0]?.key, "Jinx, Loose Cannon");
-  assert.equal(stats.vsSelfBattlefield[0]?.key, "Bandle Tree");
-  assert.equal(stats.firstPlayer.find((row) => row.key === "self")?.wins, 1);
+  assert.equal(stats.record.winRate, 1);
+  assert.equal(stats.legendMatchups[0]?.key, "Jinx, Loose Cannon");
+  assert.equal(stats.ownBattlefieldsFirst[0]?.key, "Bandle Tree");
+  assert.equal(stats.firstSecond.first.wins, 1);
   assert.equal(stats.pointsByMethod.self.hold, 8);
 });

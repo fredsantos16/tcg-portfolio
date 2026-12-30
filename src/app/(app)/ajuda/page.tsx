@@ -117,8 +117,11 @@ async function renderHelpPage() {
           mesmo telemóvel, com o aparelho no meio da mesa. O ecrã inicial abre
           em Jogar, com Nova partida. Se ficou uma partida a meio neste
           dispositivo, o botão principal passa a Continuar partida. As partidas
-          recentes ficam em Jogar; o registo e as análises ficam em
-          Estatísticas.
+          recentes ficam em Jogar, com uma pastilha Vitória, Derrota ou Empate.
+          Tocar numa partida abre o detalhe. O registo e as análises ficam em
+          Estatísticas: o selector começa em Todas e podes escolher uma legend
+          para recalcular o ecrã. O registo aparece como V-D-E; o win rate
+          ignora os empates.
         </p>
         <p className="text-sm text-muted">
           A configuração tem quatro passos: formato e tempo, legends,

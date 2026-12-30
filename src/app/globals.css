@@ -358,6 +358,29 @@ body[data-play-match="1"] .main-with-mobile-nav {
   outline-offset: 2px;
 }
 
+.play-result-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  padding: 0.15rem 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--brand-dark-teal);
+}
+
+.play-result-win {
+  background: var(--brand-aquamarine);
+}
+
+.play-result-loss {
+  background: var(--brand-tangerine);
+}
+
+.play-result-draw {
+  background: var(--brand-amber);
+}
+
 .play-hub {
   padding-bottom: calc(1.25rem + env(safe-area-inset-bottom));
 }
