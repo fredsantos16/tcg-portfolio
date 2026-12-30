@@ -13,6 +13,10 @@ import { getScanFinishesByPrintingId } from "@/lib/printings/available-finishes"
 import { recognizeScanImage } from "@/lib/recognition";
 import { createClient } from "@/lib/supabase/server";
 import { MAX_LIVE_BATCH } from "@/lib/scan/batch-limits";
+import { VERCEL_FUNCTION_BODY_LIMIT_BYTES } from "@/lib/scan/scan-upload";
+
+/** 14 cartas: assinatura da arte + gravação; folga acima do tempo típico. */
+export const maxDuration = 60;
 
 const createSchema = z.object({
   images: z
@@ -48,6 +52,17 @@ export async function POST(request: Request) {
   }
   const profile = profileGate.profile;
 
+  const contentLength = Number(request.headers.get("content-length") ?? "");
+  if (Number.isFinite(contentLength) && contentLength > VERCEL_FUNCTION_BODY_LIMIT_BYTES) {
+    return NextResponse.json(
+      {
+        error:
+          "O lote ficou demasiado grande para o servidor. Remove algumas cartas e tenta analisar outra vez.",
+      },
+      { status: 413 },
+    );
+  }
+
   let json: unknown;
   try {
     json = await request.json();
@@ -60,60 +75,68 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   }
 
-  const db = getDb();
-  const [session] = await db
-    .insert(scanSessions)
-    .values({ userId: profile.id, status: "recognizing" })
-    .returning();
+  try {
+    const db = getDb();
+    const [session] = await db
+      .insert(scanSessions)
+      .values({ userId: profile.id, status: "recognizing" })
+      .returning();
 
-  const candidates = [];
-  for (const image of parsed.data.images) {
-    const recognition = await recognizeScanImage({
-      imageDataUrl: image.dataUrl,
-      mimeType: image.mimeType,
-      ocr: image.ocr ?? null,
-    });
-
-    const [candidate] = await db
-      .insert(scanCandidates)
-      .values({
-        sessionId: session.id,
-        imageDataUrl: image.dataUrl.slice(0, 2_500_000),
-        suggestedName: recognition.cardName,
-        suggestedPrintingId: recognition.printingId,
-        recognitionSource: recognition.source,
-        status: "pending",
-      })
-      .returning({
-        id: scanCandidates.id,
-        suggestedName: scanCandidates.suggestedName,
-        suggestedPrintingId: scanCandidates.suggestedPrintingId,
+    const candidates = [];
+    for (const image of parsed.data.images) {
+      const recognition = await recognizeScanImage({
+        imageDataUrl: image.dataUrl,
+        mimeType: image.mimeType,
+        ocr: image.ocr ?? null,
       });
 
-    candidates.push({ ...candidate, recognition });
+      const [candidate] = await db
+        .insert(scanCandidates)
+        .values({
+          sessionId: session.id,
+          imageDataUrl: image.dataUrl.slice(0, 2_500_000),
+          suggestedName: recognition.cardName,
+          suggestedPrintingId: recognition.printingId,
+          recognitionSource: recognition.source,
+          status: "pending",
+        })
+        .returning({
+          id: scanCandidates.id,
+          suggestedName: scanCandidates.suggestedName,
+          suggestedPrintingId: scanCandidates.suggestedPrintingId,
+        });
+
+      candidates.push({ ...candidate, recognition });
+    }
+
+    const printingIds = candidates
+      .map((c) => c.recognition.printingId)
+      .filter((id): id is string => Boolean(id));
+    const finishesByPrintingId = await getScanFinishesByPrintingId(db, printingIds);
+    const candidatesWithFinishes = candidates.map((c) => ({
+      ...c,
+      availableFinishes: c.recognition.printingId
+        ? (finishesByPrintingId[c.recognition.printingId] ?? ["normal"])
+        : [],
+    }));
+
+    await db
+      .update(scanSessions)
+      .set({ status: "confirming" })
+      .where(eq(scanSessions.id, session.id));
+
+    return NextResponse.json({
+      sessionId: session.id,
+      candidates: candidatesWithFinishes,
+      finishesByPrintingId,
+    });
+  } catch (error) {
+    console.error("[scan] falha ao analisar o lote", error);
+    return NextResponse.json(
+      { error: "Não foi possível analisar as imagens. Tenta outra vez." },
+      { status: 500 },
+    );
   }
-
-  const printingIds = candidates
-    .map((c) => c.recognition.printingId)
-    .filter((id): id is string => Boolean(id));
-  const finishesByPrintingId = await getScanFinishesByPrintingId(db, printingIds);
-  const candidatesWithFinishes = candidates.map((c) => ({
-    ...c,
-    availableFinishes: c.recognition.printingId
-      ? (finishesByPrintingId[c.recognition.printingId] ?? ["normal"])
-      : [],
-  }));
-
-  await db
-    .update(scanSessions)
-    .set({ status: "confirming" })
-    .where(eq(scanSessions.id, session.id));
-
-  return NextResponse.json({
-    sessionId: session.id,
-    candidates: candidatesWithFinishes,
-    finishesByPrintingId,
-  });
 }
 
 const confirmSchema = z.object({

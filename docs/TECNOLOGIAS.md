@@ -79,6 +79,7 @@ Na página **Scan**:
 - **Mesa:** o botão «Fotografar mesa» abre a **câmara nativa** do telemóvel (foto em resolução máxima, ~12 MP). Espalhas até 6 cartas, com 1–2 cm entre elas, e a app encontra-as sozinha. Resulta melhor numa superfície lisa de uma só cor, com luz uniforme e o telemóvel perto (a Mesa mostra estas dicas). Alternativa: câmara ao vivo com grelha 2×3.
 - **Câmara ao vivo:** `getUserMedia` com um contorno de carta; captura carta a carta (1–14 por lote, até ao tamanho de um booster), útil ao abrir boosters — não és obrigado a scannear todas as cartas.
 - **Ficheiros:** galeria (2–14 imagens, uma carta por imagem).
+- **Envio para análise:** ao carregar em **Analisar**, o telemóvel lê o nome e o número (OCR) e só depois prepara as imagens para o servidor (`src/lib/scan/scan-upload.ts` e `scan-upload-browser.ts`). Cada carta segue em JPEG, no máximo com a largura oficial (744 px), e a qualidade desce se o lote ainda ficar grande. Isto é preciso porque a Vercel recusa pedidos acima de **4,5 MB** e respondia em texto simples; o ecrã mostrava «Resposta inesperada do servidor.» com 13 fotos da câmara ao vivo. O reconhecimento pela imagem no servidor reduz a carta a 372×519, por isso esta compressão chega. Se o pedido falhar, a mensagem distingue lote demasiado grande, sessão expirada e servidor indisponível.
 
 **Deteção automática das cartas — OpenCV.js, gratuito, no telemóvel:** OpenCV é a biblioteca de referência de visão computacional; a versão JavaScript (`@techstark/opencv-js`, ~3,4 MB) só é descarregada na página de scan. Em `src/lib/scan/card-detection.ts`:
 
@@ -133,7 +134,7 @@ Para testar estas regras sem câmara nem base de dados: `npm test` (`tests/scan-
 
 ### Vercel (hosting)
 
-A Vercel compila o projeto (`npm run build`) e serve cada push/PR. **Não** agendamos sync na Vercel (o cron nativo não envia o segredo `x-sync-secret`). O **scan** em produção usa a câmara do telemóvel e OCR **no browser** (Tesseract) — sem API extra na Vercel; só `OPENAI_API_KEY` se quiseres fallback por visão. As funções do servidor correm em **Dublin** (`vercel.json`), ao lado da base de dados na Irlanda: cada consulta demora ~1 ms em vez de ~80 ms (ida e volta a Washington). Configuração detalhada: **`docs/DEPLOY_VERCEL.md`**.
+A Vercel compila o projeto (`npm run build`) e serve cada push/PR. **Não** agendamos sync na Vercel (o cron nativo não envia o segredo `x-sync-secret`). O **scan** em produção usa a câmara do telemóvel e OCR **no browser** (Tesseract) — sem API extra na Vercel; só `OPENAI_API_KEY` se quiseres fallback por visão. O pedido **Analisar** (`POST /api/scan/session`) tem de caber no limite de **4,5 MB** do corpo de uma função Vercel; o Scan comprime o lote antes de enviar. Sem sessão, as rotas `/api/…` respondem JSON 401 em vez de redireccionar para a página de login em HTML. As funções do servidor correm em **Dublin** (`vercel.json`), ao lado da base de dados na Irlanda: cada consulta demora ~1 ms em vez de ~80 ms (ida e volta a Washington). Configuração detalhada: **`docs/DEPLOY_VERCEL.md`**.
 
 ### GitHub Actions (grátis)
 
