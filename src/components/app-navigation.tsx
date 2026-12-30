@@ -138,27 +138,41 @@ export function MobileTabBar() {
   return createPortal(bar, document.body);
 }
 
-export function AccountMenu({
-  email,
-  displayName,
-}: {
-  email?: string | null;
-  displayName?: string | null;
-}) {
+export function AccountMenu({ email }: { email?: string | null }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [editingName, setEditingName] = useState(false);
-  const [nameDraft, setNameDraft] = useState(displayName?.trim() ?? "");
+  const [nameDraft, setNameDraft] = useState("");
   const [nameError, setNameError] = useState<string | null>(null);
   const [savingName, setSavingName] = useState(false);
-  const [savedName, setSavedName] = useState(displayName ?? null);
+  const [savedName, setSavedName] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const visibleName = ownVisibleName(savedName);
+  const visibleName = savedName?.trim()
+    ? ownVisibleName(savedName)
+    : email?.trim() || "Jogador";
 
   useEffect(() => {
-    setSavedName(displayName ?? null);
-  }, [displayName]);
+    let cancelled = false;
+    async function loadDisplayName() {
+      try {
+        const res = await fetch("/api/profile");
+        if (!res.ok) {
+          return;
+        }
+        const data = (await res.json()) as { displayName?: string | null };
+        if (!cancelled) {
+          setSavedName(data.displayName ?? null);
+        }
+      } catch {
+        // Keep the email fallback in the avatar until the next open.
+      }
+    }
+    void loadDisplayName();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!open) {

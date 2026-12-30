@@ -139,6 +139,14 @@ test("a alcunha fica na linha do viewer e não no perfil do amigo", () => {
     new URL("../src/components/app-navigation.tsx", import.meta.url),
     "utf8",
   );
+  const layout = readFileSync(
+    new URL("../src/app/(app)/layout.tsx", import.meta.url),
+    "utf8",
+  );
+  const profileApi = readFileSync(
+    new URL("../src/app/api/profile/route.ts", import.meta.url),
+    "utf8",
+  );
 
   assert.match(schema, /nickname: text\("nickname"\)/);
   assert.match(migration, /ADD COLUMN "nickname" text/);
@@ -151,4 +159,7 @@ test("a alcunha fica na linha do viewer e não no perfil do amigo", () => {
   assert.match(panel, /fallback: "Jogador"/);
   assert.match(account, /Alterar nome/);
   assert.match(account, /\/api\/profile/);
+  assert.match(account, /fetch\("\/api\/profile"\)/);
+  assert.doesNotMatch(layout, /lookupProfile/);
+  assert.match(profileApi, /export async function GET/);
 });
