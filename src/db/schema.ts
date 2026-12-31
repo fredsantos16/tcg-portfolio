@@ -373,6 +373,36 @@ export const playMatchPoints = pgTable(
   ],
 );
 
+/**
+ * Lista de desejos combinada: cartas em falta guardadas a partir de
+ * Verificar decklist. A identidade é o oracleId, ou o nome canónico.
+ */
+export const wishlistItems = pgTable(
+  "wishlist_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => profiles.id, { onDelete: "cascade" }),
+    identityKey: text("identity_key").notNull(),
+    oracleId: text("oracle_id"),
+    nameKey: text("name_key").notNull(),
+    name: text("name").notNull(),
+    quantity: integer("quantity").notNull().default(1),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("wishlist_user_identity_uidx").on(table.userId, table.identityKey),
+    index("wishlist_user_id_idx").on(table.userId),
+    check(
+      "wishlist_quantity_range",
+      sql`${table.quantity} >= 1 AND ${table.quantity} <= 999`,
+    ),
+  ],
+);
+
 export const scanCandidates = pgTable("scan_candidates", {
   id: uuid("id").primaryKey().defaultRandom(),
   sessionId: uuid("session_id")

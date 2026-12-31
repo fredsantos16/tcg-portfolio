@@ -57,6 +57,7 @@ async function renderFriendCollectionPage(params: Params["params"]) {
 
   return (
     <FriendCollectionBrowser
+      friendId={friendId}
       displayName={displayName}
       initialEntries={data.entries}
     />
