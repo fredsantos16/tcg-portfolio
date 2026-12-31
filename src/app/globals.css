@@ -959,6 +959,25 @@ body[data-play-match="1"] .main-with-mobile-nav {
 
 .card-art-lightbox-dialog {
   max-height: min(92dvh, 48rem);
+  overflow: hidden;
+}
+
+.card-detail-dialog:focus,
+.card-detail-dialog:focus-visible,
+.card-art-lightbox-dialog:focus,
+.card-art-lightbox-dialog:focus-visible {
+  outline: none;
+}
+
+.card-art-lightbox-viewport {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+
+.card-art-lightbox-viewport:active {
+  cursor: grabbing;
 }
 
 .finish-picker-dialog::backdrop,
