@@ -43,9 +43,11 @@ function finishSummary(group: CollectionGroup): string {
 }
 
 export function FriendCollectionBrowser({
+  friendId,
   displayName,
   initialEntries,
 }: {
+  friendId: string;
   displayName: string;
   initialEntries: FriendCollectionEntry[];
 }) {
@@ -143,9 +145,12 @@ export function FriendCollectionBrowser({
         )}
       </section>
 
-      <p>
-        <Link href="/friends" className="link-brand text-sm">
+      <p className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+        <Link href="/friends" className="link-brand">
           ← Voltar aos amigos
+        </Link>
+        <Link href={`/friends/${friendId}/wishlist`} className="link-brand">
+          Lista de desejos
         </Link>
       </p>
 

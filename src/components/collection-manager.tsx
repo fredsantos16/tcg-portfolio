@@ -414,6 +414,12 @@ export function CollectionManager({
             Verificar decklist
           </Link>
           <Link
+            href="/wishlist"
+            className="btn-mint inline-flex items-center justify-center gap-2"
+          >
+            Lista de desejos
+          </Link>
+          <Link
             href="/scan"
             className="btn-mint inline-flex items-center justify-center gap-2"
           >

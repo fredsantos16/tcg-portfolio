@@ -32,6 +32,9 @@ export function DeckChecker() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<DecklistCompareResult | null>(null);
   const [formOpen, setFormOpen] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -90,6 +93,8 @@ export function DeckChecker() {
       }
       setResult(data);
       setFormOpen(false);
+      setSaveMessage(null);
+      setSaveError(null);
     } catch {
       setError("Sem ligação. Verifica a rede e tenta outra vez.");
       setResult(null);
@@ -98,11 +103,52 @@ export function DeckChecker() {
     }
   }
 
+  async function saveMissing() {
+    if (!result || result.missing.length === 0) {
+      return;
+    }
+    setSaving(true);
+    setSaveError(null);
+    setSaveMessage(null);
+    try {
+      const response = await fetch("/api/wishlist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          cards: result.missing.map((card) => ({
+            name: card.name,
+            quantity: card.missing,
+          })),
+        }),
+      });
+      let data: { error?: string; message?: string } = {};
+      try {
+        data = (await response.json()) as typeof data;
+      } catch {
+        setSaveError("Resposta inesperada do servidor. Tenta outra vez.");
+        return;
+      }
+      if (!response.ok) {
+        setSaveError(
+          data.message ??
+            data.error ??
+            "Não foi possível guardar as cartas em falta. Tenta outra vez.",
+        );
+        return;
+      }
+      setSaveMessage("Guardado na lista de desejos. Se guardares outra vez, as quantidades somam-se.");
+    } catch {
+      setSaveError("Sem ligação. Verifica a rede e tenta outra vez.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
     <div className="min-w-0 space-y-6">
       <PageHeader
         title="Verificar decklist"
-        subtitle="Cola a lista. A app compara com a tua coleção e mostra só o que falta, com o trend mais baixo de cada carta. A lista não fica gravada."
+        subtitle="Cola a lista. A app compara com a tua coleção e mostra só o que falta, com o trend mais baixo de cada carta. A verificação não fica gravada; podes guardar as cartas em falta na lista de desejos."
       />
 
       <p className="text-sm">
@@ -158,7 +204,30 @@ export function DeckChecker() {
       )}
 
       {result ? (
-        <div ref={resultsRef} className="scroll-mt-24">
+        <div ref={resultsRef} className="scroll-mt-[calc(var(--app-header-height)+0.75rem)] space-y-4">
+          {result.missing.length > 0 ? (
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <button
+                type="button"
+                className="btn-primary inline-flex items-center justify-center"
+                disabled={saving}
+                onClick={() => void saveMissing()}
+              >
+                {saving ? "A guardar…" : "Guardar em falta"}
+              </button>
+              <Link href="/wishlist" className="link-brand text-sm">
+                Ver lista de desejos
+              </Link>
+            </div>
+          ) : null}
+          {saveMessage ? (
+            <p className="text-sm text-brand-teal">{saveMessage}</p>
+          ) : null}
+          {saveError ? (
+            <p role="alert" className="text-sm text-danger">
+              {saveError}
+            </p>
+          ) : null}
           <DeckCheckerResults result={result} />
         </div>
       ) : null}
@@ -181,7 +250,7 @@ function DeckCheckerResults({ result }: { result: DecklistCompareResult }) {
   return (
     <div className="space-y-4">
       {result.missing.length > 0 ? (
-        <section className="summary-teal-band sticky top-[calc(4.75rem+env(safe-area-inset-top))] z-10 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <section className="summary-teal-band sticky top-[var(--app-header-height)] z-10 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
             <h2 className="summary-label font-display">Ainda a comprar</h2>
             <p className="font-hero mt-1">

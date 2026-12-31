@@ -5,7 +5,9 @@ export function isNavActive(pathname: string, href: string): boolean {
       pathname === "/collection" ||
       pathname === "/" ||
       pathname === "/deck" ||
-      pathname.startsWith("/deck/")
+      pathname.startsWith("/deck/") ||
+      pathname === "/wishlist" ||
+      pathname.startsWith("/wishlist/")
     );
   }
   return pathname === href || pathname.startsWith(`${href}/`);

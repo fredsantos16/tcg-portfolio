@@ -42,6 +42,8 @@
 
   --app-max-width: 72rem;
   --radius-card: 1.125rem;
+  /* Fallback até HeaderHeightSync medir o cabeçalho real. */
+  --app-header-height: 4.75rem;
 }
 
 @theme inline {

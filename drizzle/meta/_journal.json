@@ -57,6 +57,13 @@
       "when": 1798718400000,
       "tag": "0007_friendship_nickname",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798804800000,
+      "tag": "0008_wishlist_items",
+      "breakpoints": true
     }
   ]
 }
