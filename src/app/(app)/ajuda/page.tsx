@@ -75,7 +75,7 @@ async function renderHelpPage() {
           Esta app guarda a tua coleção Riftbound, mostra quanto vale em euros,
           deixa verificar uma decklist, guardar uma Wishlist, marcar
           partidas no Play e fotografar cartas para as adicionar.
-          No menu da conta encontras Alterar nome, Amigos, esta Ajuda e Sair.
+          No menu da conta encontras Alterar nome, Wishlist, Amigos, esta Ajuda e Sair.
           O nome é o que os amigos vêem. Em Amigos podes dar uma alcunha só
           tua a cada amigo: só tu a vês. Amigos serve para partilhar o código
           e ver a coleção e a Wishlist uns dos outros, só em leitura.
