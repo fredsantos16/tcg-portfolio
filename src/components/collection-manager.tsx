@@ -406,13 +406,21 @@ export function CollectionManager({
             </div>
           </dl>
         )}
-        <Link
-          href="/scan"
-          className="btn-mint inline-flex shrink-0 items-center justify-center gap-2"
-        >
-          <ScanLine size={18} aria-hidden />
-          Scan rápido
-        </Link>
+        <div className="flex shrink-0 flex-col gap-2 sm:items-end">
+          <Link
+            href="/deck"
+            className="btn-mint inline-flex items-center justify-center gap-2"
+          >
+            Verificar decklist
+          </Link>
+          <Link
+            href="/scan"
+            className="btn-mint inline-flex items-center justify-center gap-2"
+          >
+            <ScanLine size={18} aria-hidden />
+            Scan rápido
+          </Link>
+        </div>
       </section>
 
       <section className="space-y-3">

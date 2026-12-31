@@ -54,7 +54,7 @@ async function renderHelpPage() {
       <HelpHashScroll />
       <PageHeader
         title="Ajuda"
-        subtitle="Como usar a coleção, o valor, o Play, o scan e o ecrã principal do telemóvel."
+        subtitle="Como usar a coleção, verificar uma decklist, o valor, o Play, o scan e o ecrã principal do telemóvel."
       />
 
       <nav aria-label="Secções da ajuda" className="flex flex-wrap gap-2">
@@ -73,7 +73,8 @@ async function renderHelpPage() {
         <h2 className="font-display">O que é esta app</h2>
         <p className="text-sm text-muted">
           Esta app guarda a tua coleção Riftbound, mostra quanto vale em euros,
-          deixa marcar partidas no Play e fotografar cartas para as adicionar.
+          deixa verificar uma decklist, marcar partidas no Play e fotografar
+          cartas para as adicionar.
           No menu da conta encontras Alterar nome, Amigos, esta Ajuda e Sair.
           O nome é o que os amigos vêem. Em Amigos podes dar uma alcunha só
           tua a cada amigo: só tu a vês. Amigos serve para partilhar o código
@@ -94,6 +95,16 @@ async function renderHelpPage() {
           ficam do preço unitário mais alto para o mais baixo. Com uma edição,
           ficam pelo número de coleção. O valor estimado desta página segue o
           filtro de TCG e não muda o separador Valor.
+        </p>
+        <p className="text-sm text-muted">
+          <Link href="/deck" className="link-brand">
+            Verificar decklist
+          </Link>{" "}
+          abre uma página à parte, sem novo separador na barra. Colas a lista
+          Riftbound e a app diz que cartas te faltam e quanto custaria comprar
+          o que falta, pelo trend mais baixo de cada carta. A Rune Pool não
+          entra na conta. Qualquer impressão e acabamento que já tenhas conta.
+          A lista não fica gravada.
         </p>
         <p className="text-sm text-muted">
           As cópias da mesma impressão juntam-se num cartão, com a quantidade
