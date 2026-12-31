@@ -42,6 +42,7 @@ export function WishlistBoard({
   const [searching, setSearching] = useState(false);
   const [searchHint, setSearchHint] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(COLLECTION_ADD_QUANTITY_MIN);
+  const [addOpen, setAddOpen] = useState(false);
   const quantityRef = useRef(quantity);
   const searchSeq = useRef(0);
   quantityRef.current = quantity;
@@ -184,8 +185,30 @@ export function WishlistBoard({
       </p>
 
       {!readOnly ? (
-        <section className="card space-y-3 p-4">
-          <h2 className="font-display text-brand-teal">Adicionar carta</h2>
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-display text-brand-teal">Adicionar carta</h2>
+            <button
+              type="button"
+              className="btn-primary inline-flex items-center justify-center gap-2"
+              aria-expanded={addOpen}
+              aria-controls="wishlist-adicionar-carta-painel"
+              onClick={() => {
+                setAddOpen((open) => !open);
+                if (addOpen) {
+                  setQuery("");
+                  setResults([]);
+                  setSearchHint(null);
+                  setQuantity(COLLECTION_ADD_QUANTITY_MIN);
+                }
+              }}
+            >
+              <Plus size={18} aria-hidden />
+              {addOpen ? "Fechar" : "Adicionar carta"}
+            </button>
+          </div>
+          {addOpen ? (
+            <div id="wishlist-adicionar-carta-painel" className="card space-y-3 p-4">
           <label className="relative block min-w-0">
             <span className="sr-only">Pesquisar carta no catálogo</span>
             <Search
@@ -287,6 +310,13 @@ export function WishlistBoard({
               ))}
             </ul>
           ) : null}
+            </div>
+          ) : (
+            <p className="text-sm text-muted">
+              Abre Adicionar carta para pesquisares o catálogo, ou verifica uma decklist e toca em
+              Guardar em falta.
+            </p>
+          )}
         </section>
       ) : null}
 
@@ -296,7 +326,7 @@ export function WishlistBoard({
           <p className="text-sm text-muted">
             {readOnly
               ? "Este amigo ainda não guardou cartas em falta."
-              : "Pesquisa uma carta aqui, ou verifica uma decklist e toca em Guardar em falta. As quantidades somam-se."}
+              : "Abre Adicionar carta para pesquisares uma carta, ou verifica uma decklist e toca em Guardar em falta. As quantidades somam-se."}
           </p>
           {!readOnly ? (
             <p className="text-sm">
