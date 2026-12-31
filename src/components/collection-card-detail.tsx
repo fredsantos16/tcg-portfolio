@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { CardArtImage } from "@/components/card-art-image";
+import { CardArtLightbox } from "@/components/card-art-lightbox";
 import { CardPriceChart } from "@/components/card-price-chart";
 import { CollectionTilePerformance } from "@/components/collection-tile-performance";
 import type { TileUnitPerformance } from "@/lib/collection-performance";
@@ -32,6 +33,7 @@ export function CollectionCardDetail({
   const [series, setSeries] = useState<FinishPriceHistory[]>([]);
   const [chartError, setChartError] = useState<string | null>(null);
   const [chartLoading, setChartLoading] = useState(false);
+  const [artOpen, setArtOpen] = useState(false);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -50,6 +52,7 @@ export function CollectionCardDetail({
     if (!group) {
       setSeries([]);
       setChartError(null);
+      setArtOpen(false);
       return;
     }
     let cancelled = false;
@@ -90,6 +93,7 @@ export function CollectionCardDetail({
   }, [group]);
 
   return (
+    <>
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
@@ -105,14 +109,21 @@ export function CollectionCardDetail({
         <div className="space-y-5 p-5">
           <div className="flex items-start gap-4">
             {group.imgUrl ? (
-              <CardArtImage
-                src={group.imgUrl}
-                alt=""
-                cardType={group.cardType}
-                width={88}
-                height={123}
-                className="h-[123px] w-[88px] rounded-lg shadow-sm"
-              />
+              <button
+                type="button"
+                className="shrink-0 rounded-lg shadow-sm transition-shadow hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-teal"
+                aria-label={`Ver arte de ${group.name} em tamanho grande`}
+                onClick={() => setArtOpen(true)}
+              >
+                <CardArtImage
+                  src={group.imgUrl}
+                  alt=""
+                  cardType={group.cardType}
+                  width={88}
+                  height={123}
+                  className="h-[123px] w-[88px] rounded-lg"
+                />
+              </button>
             ) : (
               <div className="h-[123px] w-[88px] rounded-lg bg-surface-elevated" />
             )}
@@ -173,5 +184,15 @@ export function CollectionCardDetail({
         </div>
       ) : null}
     </dialog>
+    {group?.imgUrl ? (
+      <CardArtLightbox
+        open={artOpen}
+        src={group.imgUrl}
+        cardType={group.cardType}
+        cardName={group.name}
+        onClose={() => setArtOpen(false)}
+      />
+    ) : null}
+    </>
   );
 }

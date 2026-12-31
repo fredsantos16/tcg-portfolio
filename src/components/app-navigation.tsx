@@ -6,6 +6,7 @@ import {
   ChartNoAxesCombined,
   ChevronDown,
   CircleHelp,
+  Heart,
   Layers,
   LogOut,
   ScanLine,
@@ -315,6 +316,13 @@ export function AccountMenu({ email }: { email?: string | null }) {
               Alterar nome
             </button>
           )}
+          <Link
+            href="/wishlist"
+            className="btn-ghost flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-2 text-sm"
+            onClick={() => setOpen(false)}
+          >
+            <Heart size={16} aria-hidden className="fill-current" /> Wishlist
+          </Link>
           <Link
             href="/friends"
             className="btn-ghost flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-2 text-sm"
