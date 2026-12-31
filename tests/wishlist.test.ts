@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import type { LatestPriceMap } from "../src/lib/pricing";
 import {
@@ -152,4 +153,23 @@ test("a lista usa o trend mais baixo e fica parcial sem preço", () => {
   assert.equal(view.partial, true);
   assert.equal(view.copies, 3);
   assert.equal(view.pricedCopies, 2);
+});
+
+test("o atalho Wishlist na Coleção usa coração creme e círculo menta", () => {
+  const css = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
+  const source = readFileSync(
+    new URL("../src/components/collection-manager.tsx", import.meta.url),
+    "utf8",
+  );
+
+  assert.match(source, /wishlist-heart-link/);
+  assert.match(source, /aria-label="Abrir Wishlist"/);
+  assert.match(
+    css,
+    /\.wishlist-heart-link\s*\{[^}]*color:\s*var\(--brand-off-white\);[^}]*border:\s*1px solid color-mix\(in srgb, var\(--brand-aquamarine\) 70%, transparent\);[^}]*background:\s*color-mix\(in srgb, var\(--brand-aquamarine\) 18%, transparent\);/,
+  );
+  assert.match(
+    css,
+    /\.wishlist-heart-link:hover,\s*\.wishlist-heart-link:active\s*\{[^}]*background:\s*color-mix\(in srgb, var\(--brand-aquamarine\) 28%, transparent\);/,
+  );
 });
