@@ -2,9 +2,12 @@
 
 import Link from "next/link";
 import { ClipboardCheck } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/page-header";
-import type { DecklistCompareResult } from "@/lib/decklist/compare";
+import type {
+  DecklistCompareResult,
+  MissingDecklistCard,
+} from "@/lib/decklist/compare";
 import { DECKLIST_MAX_CHARS } from "@/lib/decklist/parse";
 import { formatEurPt } from "@/lib/format";
 
@@ -28,6 +31,15 @@ export function DeckChecker() {
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<DecklistCompareResult | null>(null);
+  const [formOpen, setFormOpen] = useState(true);
+  const resultsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!result || formOpen) {
+      return;
+    }
+    resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [result, formOpen]);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -77,6 +89,7 @@ export function DeckChecker() {
         return;
       }
       setResult(data);
+      setFormOpen(false);
     } catch {
       setError("Sem ligação. Verifica a rede e tenta outra vez.");
       setResult(null);
@@ -98,40 +111,57 @@ export function DeckChecker() {
         </Link>
       </p>
 
-      <form className="card space-y-4 p-4" onSubmit={(event) => void onSubmit(event)}>
-        <label className="flex flex-col gap-1.5">
-          <span className="field-label">Decklist Riftbound</span>
-          <textarea
-            value={decklist}
-            onChange={(event) => setDecklist(event.target.value)}
-            maxLength={DECKLIST_MAX_CHARS}
-            rows={16}
-            spellCheck={false}
-            placeholder={PLACEHOLDER}
-            className="input-field min-h-64 w-full resize-y font-mono text-sm"
-          />
-        </label>
-        <p className="text-sm text-muted">
-          Conta Legend, Champion, MainDeck, Battlefields e Sideboard. A Rune Pool
-          fica de fora. Qualquer impressão e acabamento que já tenhas conta para
-          as cópias.
-        </p>
-        {error ? (
-          <p role="alert" className="text-sm text-danger">
-            {error}
+      {formOpen ? (
+        <form className="card space-y-4 p-4" onSubmit={(event) => void onSubmit(event)}>
+          <label className="flex flex-col gap-1.5">
+            <span className="field-label">Decklist Riftbound</span>
+            <textarea
+              value={decklist}
+              onChange={(event) => setDecklist(event.target.value)}
+              maxLength={DECKLIST_MAX_CHARS}
+              rows={16}
+              spellCheck={false}
+              placeholder={PLACEHOLDER}
+              className="input-field min-h-64 w-full resize-y font-mono text-sm"
+            />
+          </label>
+          <p className="text-sm text-muted">
+            Conta Legend, Champion, MainDeck, Battlefields e Sideboard. A Rune Pool
+            fica de fora. Qualquer impressão e acabamento que já tenhas conta para
+            as cópias.
           </p>
-        ) : null}
-        <button
-          type="submit"
-          disabled={checking}
-          className="btn-primary inline-flex items-center justify-center gap-2"
-        >
-          <ClipboardCheck size={18} aria-hidden />
-          {checking ? "A verificar…" : "Verificar"}
-        </button>
-      </form>
+          {error ? (
+            <p role="alert" className="text-sm text-danger">
+              {error}
+            </p>
+          ) : null}
+          <button
+            type="submit"
+            disabled={checking}
+            className="btn-primary inline-flex items-center justify-center gap-2"
+          >
+            <ClipboardCheck size={18} aria-hidden />
+            {checking ? "A verificar…" : "Verificar"}
+          </button>
+        </form>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-muted">Lista verificada. Podes alterá-la e voltar a comparar.</p>
+          <button
+            type="button"
+            className="btn-mint inline-flex items-center justify-center"
+            onClick={() => setFormOpen(true)}
+          >
+            Alterar lista
+          </button>
+        </div>
+      )}
 
-      {result ? <DeckCheckerResults result={result} /> : null}
+      {result ? (
+        <div ref={resultsRef} className="scroll-mt-24">
+          <DeckCheckerResults result={result} />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -149,9 +179,9 @@ function DeckCheckerResults({ result }: { result: DecklistCompareResult }) {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {result.missing.length > 0 ? (
-        <section className="summary-teal-band flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <section className="summary-teal-band sticky top-[calc(4.75rem+env(safe-area-inset-top))] z-10 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
             <h2 className="summary-label font-display">Ainda a comprar</h2>
             <p className="font-hero mt-1">
@@ -172,46 +202,54 @@ function DeckCheckerResults({ result }: { result: DecklistCompareResult }) {
       ) : null}
 
       {result.missing.length > 0 ? (
-        <section className="space-y-3">
-          <h2 className="font-display text-brand-teal">Cartas em falta</h2>
-          <ul className="space-y-3">
+        <section className="card overflow-hidden p-0">
+          <h2 className="font-display px-4 pt-4 text-brand-teal">Cartas em falta</h2>
+          <ul>
             {result.missing.map((card) => (
-              <li key={card.name} className="card space-y-2 p-4">
-                <p className="font-semibold">{card.name}</p>
-                <p className="text-sm text-muted">
-                  Tens {card.owned} · faltam {card.missing}
-                </p>
-                <p className="text-sm">
-                  {card.unitTrend == null ? (
-                    <span className="text-muted">Sem preço de trend</span>
-                  ) : (
-                    <>
-                      {formatEurPt(card.unitTrend)} cada
-                      {card.lineTotal != null
-                        ? ` · ${formatEurPt(card.lineTotal)}`
-                        : null}
-                    </>
-                  )}
-                </p>
-              </li>
+              <MissingDecklistRow key={card.name} card={card} />
             ))}
           </ul>
         </section>
       ) : null}
 
       {result.unrecognized.length > 0 ? (
-        <section className="space-y-3">
-          <h2 className="font-display text-brand-teal">Não reconhecidas</h2>
-          <ul className="space-y-2">
+        <section className="card overflow-hidden p-0">
+          <h2 className="font-display px-4 pt-4 text-brand-teal">Não reconhecidas</h2>
+          <ul>
             {result.unrecognized.map((card) => (
-              <li key={card.name} className="card p-4">
-                <p className="font-semibold">{card.name}</p>
-                <p className="text-sm text-muted">Não reconhecida</p>
+              <li
+                key={card.name}
+                className="flex items-baseline justify-between gap-3 border-t border-border px-4 py-2.5"
+              >
+                <p className="min-w-0 truncate font-semibold">{card.name}</p>
+                <p className="shrink-0 text-sm text-muted">Não reconhecida</p>
               </li>
             ))}
           </ul>
         </section>
       ) : null}
     </div>
+  );
+}
+
+function MissingDecklistRow({ card }: { card: MissingDecklistCard }) {
+  return (
+    <li className="flex items-start justify-between gap-3 border-t border-border px-4 py-2.5">
+      <div className="min-w-0">
+        <p className="truncate font-semibold">{card.name}</p>
+        <p className="text-xs text-muted">
+          Tens {card.owned}
+          {card.unitTrend == null
+            ? " · Sem preço de trend"
+            : ` · ${formatEurPt(card.unitTrend)} cada`}
+        </p>
+      </div>
+      <div className="shrink-0 text-right">
+        <p className="font-semibold tabular-nums">Faltam {card.missing}</p>
+        <p className="text-xs tabular-nums text-muted">
+          {card.lineTotal == null ? "—" : formatEurPt(card.lineTotal)}
+        </p>
+      </div>
+    </li>
   );
 }
