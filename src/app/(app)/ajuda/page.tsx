@@ -104,7 +104,9 @@ async function renderHelpPage() {
           Riftbound e a app diz que cartas te faltam e quanto custaria comprar
           o que falta, pelo trend mais baixo de cada carta. A Rune Pool não
           entra na conta. Qualquer impressão e acabamento que já tenhas conta.
-          A lista não fica gravada.
+          Depois de verificar, a lista aparece em linhas compactas e o total
+          fica visível ao descer a página. Alterar lista volta a abrir a caixa
+          de texto. A lista não fica gravada.
         </p>
         <p className="text-sm text-muted">
           As cópias da mesma impressão juntam-se num cartão, com a quantidade
