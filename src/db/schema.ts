@@ -374,8 +374,9 @@ export const playMatchPoints = pgTable(
 );
 
 /**
- * Lista de desejos combinada: cartas em falta guardadas a partir de
- * Verificar decklist. A identidade é o oracleId, ou o nome canónico.
+ * Wishlist combinada: cartas em falta guardadas a partir de
+ * Verificar decklist, ou adicionadas pela pesquisa. A identidade é o
+ * oracleId, ou o nome canónico.
  */
 export const wishlistItems = pgTable(
   "wishlist_items",

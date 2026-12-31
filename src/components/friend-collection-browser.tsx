@@ -150,7 +150,7 @@ export function FriendCollectionBrowser({
           ← Voltar aos amigos
         </Link>
         <Link href={`/friends/${friendId}/wishlist`} className="link-brand">
-          Lista de desejos
+          Wishlist
         </Link>
       </p>
 

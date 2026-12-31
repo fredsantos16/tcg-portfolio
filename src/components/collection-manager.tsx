@@ -417,7 +417,7 @@ export function CollectionManager({
             href="/wishlist"
             className="btn-mint inline-flex items-center justify-center gap-2"
           >
-            Lista de desejos
+            Wishlist
           </Link>
           <Link
             href="/scan"

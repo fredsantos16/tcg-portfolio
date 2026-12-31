@@ -8,6 +8,7 @@ import {
   WISHLIST_QUANTITY_MAX,
 } from "../src/lib/wishlist/match";
 import { buildWishlistView } from "../src/lib/wishlist/view";
+import { groupWishlistSearchHits } from "../src/lib/wishlist/search";
 
 const CATALOG = [
   {
@@ -79,6 +80,48 @@ test("guardar junta a mesma carta e soma as quantidades", () => {
 
 test("a quantidade guardada não passa o máximo", () => {
   assert.equal(addWishlistQuantity(998, 5), WISHLIST_QUANTITY_MAX);
+});
+
+test("a pesquisa da Wishlist junta metal e base numa só carta", () => {
+  const grouped = groupWishlistSearchHits([
+    {
+      id: "sett-metal",
+      oracleId: "oracle-sett",
+      name: "Sett, The Boss (Metal)",
+      setCode: "OGN",
+      setName: "Origins",
+      imgUrl: "metal.png",
+      cardType: "Legend",
+      riftboundId: "ogn-001/298",
+      collectorNumber: 1,
+    },
+    {
+      id: "sett-base",
+      oracleId: "oracle-sett",
+      name: "Sett, The Boss",
+      setCode: "OGN",
+      setName: "Origins",
+      imgUrl: "base.png",
+      cardType: "Legend",
+      riftboundId: "ogn-001/298",
+      collectorNumber: 1,
+    },
+    {
+      id: "rampage",
+      oracleId: null,
+      name: "Rampage",
+      setCode: "OGN",
+      setName: "Origins",
+      imgUrl: null,
+      cardType: "Spell",
+      riftboundId: "ogn-120/298",
+      collectorNumber: 120,
+    },
+  ]);
+  assert.equal(grouped.length, 2);
+  assert.equal(grouped[0]?.name, "Sett, The Boss");
+  assert.equal(grouped[0]?.id, "sett-base");
+  assert.equal(grouped[1]?.name, "Rampage");
 });
 
 test("a lista usa o trend mais baixo e fica parcial sem preço", () => {

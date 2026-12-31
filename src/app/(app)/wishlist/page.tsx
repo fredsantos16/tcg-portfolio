@@ -13,7 +13,7 @@ import { createClient } from "@/lib/supabase/server";
 import { loadWishlistView } from "@/lib/wishlist/store";
 
 export const metadata: Metadata = {
-  title: "Lista de desejos · Riftbound | SealedUp",
+  title: "Wishlist · Riftbound | SealedUp",
 };
 
 export default async function WishlistPage() {
@@ -50,8 +50,8 @@ async function renderWishlistPage() {
 
   return (
     <WishlistBoard
-      title="Lista de desejos"
-      subtitle="Cartas em falta que guardaste. Os amigos podem abrir esta lista, só em leitura."
+      title="Wishlist"
+      subtitle="Cartas que queres comprar. Pesquisa uma carta ou guarda as que faltam numa decklist. Os amigos podem abrir esta lista, só em leitura."
       initialView={loaded.value}
       readOnly={false}
       backHref="/collection"

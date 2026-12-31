@@ -16,7 +16,7 @@ import { isUuid } from "@/lib/uuid";
 import { loadFriendWishlistView } from "@/lib/wishlist/store";
 
 export const metadata: Metadata = {
-  title: "Lista de desejos · Riftbound | SealedUp",
+  title: "Wishlist · Riftbound | SealedUp",
 };
 
 type Params = { params: Promise<{ friendId: string }> };
@@ -73,7 +73,7 @@ async function renderFriendWishlistPage(params: Params["params"]) {
 
   return (
     <WishlistBoard
-      title={`Lista de desejos de ${displayName}`}
+      title={`Wishlist de ${displayName}`}
       subtitle="Só leitura — vês as cartas que este amigo guardou para comprar."
       initialView={loaded.value.view}
       readOnly
