@@ -136,7 +136,7 @@ export function DeckChecker() {
         );
         return;
       }
-      setSaveMessage("Guardado na lista de desejos. Se guardares outra vez, as quantidades somam-se.");
+      setSaveMessage("Guardado na Wishlist. Se guardares outra vez, as quantidades somam-se.");
     } catch {
       setSaveError("Sem ligação. Verifica a rede e tenta outra vez.");
     } finally {
@@ -148,7 +148,7 @@ export function DeckChecker() {
     <div className="min-w-0 space-y-6">
       <PageHeader
         title="Verificar decklist"
-        subtitle="Cola a lista. A app compara com a tua coleção e mostra só o que falta, com o trend mais baixo de cada carta. A verificação não fica gravada; podes guardar as cartas em falta na lista de desejos."
+        subtitle="Cola a lista. A app compara com a tua coleção e mostra só o que falta, com o trend mais baixo de cada carta. A verificação não fica gravada; podes guardar as cartas em falta na Wishlist."
       />
 
       <p className="text-sm">
@@ -216,7 +216,7 @@ export function DeckChecker() {
                 {saving ? "A guardar…" : "Guardar em falta"}
               </button>
               <Link href="/wishlist" className="link-brand text-sm">
-                Ver lista de desejos
+                Ver Wishlist
               </Link>
             </div>
           ) : null}

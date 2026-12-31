@@ -73,12 +73,12 @@ async function renderHelpPage() {
         <h2 className="font-display">O que é esta app</h2>
         <p className="text-sm text-muted">
           Esta app guarda a tua coleção Riftbound, mostra quanto vale em euros,
-          deixa verificar uma decklist, guardar uma lista de desejos, marcar
+          deixa verificar uma decklist, guardar uma Wishlist, marcar
           partidas no Play e fotografar cartas para as adicionar.
           No menu da conta encontras Alterar nome, Amigos, esta Ajuda e Sair.
           O nome é o que os amigos vêem. Em Amigos podes dar uma alcunha só
           tua a cada amigo: só tu a vês. Amigos serve para partilhar o código
-          e ver a coleção e a lista de desejos uns dos outros, só em leitura.
+          e ver a coleção e a Wishlist uns dos outros, só em leitura.
         </p>
       </section>
 
@@ -107,17 +107,18 @@ async function renderHelpPage() {
           Depois de verificar, a lista aparece em linhas compactas e o total
           fica visível ao descer a página. Alterar lista volta a abrir a caixa
           de texto. A verificação não fica gravada. Guardar em falta junta
-          as cartas reconhecidas à lista de desejos.
+          as cartas reconhecidas à Wishlist.
         </p>
         <p className="text-sm text-muted">
           <Link href="/wishlist" className="link-brand">
-            Lista de desejos
+            Wishlist
           </Link>{" "}
           abre uma página à parte, também sem novo separador na barra. Há uma
-          só lista: cada vez que guardas, as quantidades somam-se. Vês o que
-          falta comprar, o trend mais baixo e o total. Podes tirar uma carta
-          ou limpar a lista. Os amigos podem abrir a tua lista, só em leitura,
-          a partir da tua coleção partilhada.
+          só lista. Podes pesquisar uma carta no catálogo, escolher a quantidade
+          e adicioná-la. Guardar em falta e adicionar outra vez somam as
+          quantidades. Vês o que falta comprar, o trend mais baixo e o total.
+          Podes tirar uma carta ou limpar a lista. Os amigos podem abrir a tua
+          Wishlist, só em leitura, a partir da tua coleção partilhada.
         </p>
         <p className="text-sm text-muted">
           As cópias da mesma impressão juntam-se num cartão, com a quantidade
