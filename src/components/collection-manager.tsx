@@ -376,7 +376,7 @@ export function CollectionManager({
       <section className="summary-teal-band relative flex flex-col gap-5 pr-14 sm:flex-row sm:items-center sm:justify-between sm:pr-[clamp(1.25rem,3vw,1.75rem)]">
         <Link
           href="/wishlist"
-          className="absolute right-4 top-4 flex size-11 items-center justify-center rounded-full border border-white/30 bg-white/10 transition-colors hover:bg-white/20"
+          className="wishlist-heart-link absolute right-4 top-4 flex size-11 items-center justify-center rounded-full transition-colors"
           aria-label="Abrir Wishlist"
         >
           <Heart size={22} aria-hidden className="fill-current" />

@@ -135,6 +135,23 @@ body {
   font-size: 0.8125rem;
 }
 
+/* Atalho Wishlist na faixa teal: coração creme, círculo menta. */
+.wishlist-heart-link {
+  color: var(--brand-off-white);
+  border: 1px solid color-mix(in srgb, var(--brand-aquamarine) 70%, transparent);
+  background: color-mix(in srgb, var(--brand-aquamarine) 18%, transparent);
+}
+
+.wishlist-heart-link:hover,
+.wishlist-heart-link:active {
+  background: color-mix(in srgb, var(--brand-aquamarine) 28%, transparent);
+}
+
+.wishlist-heart-link:focus-visible {
+  outline: 2px solid var(--brand-off-white);
+  outline-offset: 2px;
+}
+
 .auth-hero-panel {
   background: linear-gradient(
     165deg,
