@@ -30,6 +30,7 @@ export function CollectionCardDetail({
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const lightboxWasOpenRef = useRef(false);
   const [series, setSeries] = useState<FinishPriceHistory[]>([]);
   const [chartError, setChartError] = useState<string | null>(null);
   const [chartLoading, setChartLoading] = useState(false);
@@ -42,11 +43,29 @@ export function CollectionCardDetail({
     }
     if (group && !dialog.open) {
       dialog.showModal();
+      // showModal() foca o primeiro controlo (a miniatura). O toque no
+      // telemóvel trata esse foco como :focus-visible e desenha o anel teal.
+      dialog.focus({ preventScroll: true });
     }
     if (!group && dialog.open) {
       dialog.close();
     }
   }, [group]);
+
+  useEffect(() => {
+    if (artOpen) {
+      lightboxWasOpenRef.current = true;
+      return;
+    }
+    if (!lightboxWasOpenRef.current) {
+      return;
+    }
+    lightboxWasOpenRef.current = false;
+    const dialog = dialogRef.current;
+    if (dialog?.open) {
+      dialog.focus({ preventScroll: true });
+    }
+  }, [artOpen]);
 
   useEffect(() => {
     if (!group) {
@@ -96,6 +115,7 @@ export function CollectionCardDetail({
     <>
     <dialog
       ref={dialogRef}
+      tabIndex={-1}
       aria-labelledby={titleId}
       className="card-detail-dialog w-[min(100%,32rem)] rounded-2xl border-0 bg-surface p-0 text-foreground shadow-lg backdrop:bg-brand-dark-teal/45"
       onClose={onClose}

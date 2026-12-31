@@ -126,7 +126,9 @@ async function renderHelpPage() {
           baixo pode aparecer o desempenho por carta, no formato{" "}
           <span className="whitespace-nowrap">+0,42€ (+8%)</span>. Tocar na
           carta abre o detalhe, as cópias por acabamento e um gráfico pequeno
-          do histórico de preço. Se a carta tiver Normal e Foil, a app pergunta
+          do histórico de preço. No detalhe, tocar na miniatura abre a arte em
+          grande: pinça ou os botões − / + para aproximar, e arrasta para ver
+          os cantos. Se a carta tiver Normal e Foil, a app pergunta
           a versão; se só existir uma, usa essa.
         </p>
       </section>
