@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { LayoutGrid, List, Plus, ScanLine, Search, X } from "lucide-react";
+import { Heart, LayoutGrid, List, Plus, ScanLine, Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CardArtImage } from "@/components/card-art-image";
 import { CardStack } from "@/components/card-stack";
@@ -373,7 +373,14 @@ export function CollectionManager({
         label="Filtrar coleção por TCG"
       />
 
-      <section className="summary-teal-band flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+      <section className="summary-teal-band relative flex flex-col gap-5 pr-14 sm:flex-row sm:items-center sm:justify-between sm:pr-[clamp(1.25rem,3vw,1.75rem)]">
+        <Link
+          href="/wishlist"
+          className="absolute right-4 top-4 flex size-11 items-center justify-center rounded-full border border-white/30 bg-white/10 transition-colors hover:bg-white/20"
+          aria-label="Abrir Wishlist"
+        >
+          <Heart size={22} aria-hidden className="fill-current" />
+        </Link>
         {isEmpty ? (
           <p className="font-hero">Adiciona a tua primeira carta</p>
         ) : (
@@ -406,18 +413,12 @@ export function CollectionManager({
             </div>
           </dl>
         )}
-        <div className="flex shrink-0 flex-col gap-2 sm:items-end">
+        <div className="flex shrink-0 flex-col gap-2 sm:items-end sm:pt-12">
           <Link
             href="/deck"
             className="btn-mint inline-flex items-center justify-center gap-2"
           >
             Verificar decklist
-          </Link>
-          <Link
-            href="/wishlist"
-            className="btn-mint inline-flex items-center justify-center gap-2"
-          >
-            Wishlist
           </Link>
           <Link
             href="/scan"
