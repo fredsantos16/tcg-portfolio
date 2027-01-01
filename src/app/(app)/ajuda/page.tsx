@@ -175,7 +175,7 @@ async function renderHelpPage() {
           foram marcados neste turno. Cada lado só anula o próprio último
           ponto, e só se esse ponto ainda for o mais recente. O total de cada
           jogador fica centrado no cartão. Conceder é um texto pequeno por
-          baixo: confirma e o adversário ganha esse jogo.
+          baixo do nome da legend: confirma e o adversário ganha esse jogo.
         </p>
         <p className="text-sm text-muted">
           Um jogador pode pedir empate a qualquer momento; o outro aceita ou
