@@ -9,6 +9,7 @@ import { matchAfterLeaveAction } from "../src/lib/play/leave";
 import {
   acceptAgreedDraw,
   canUndoSide,
+  concedeGame,
   createMatch,
   currentGame,
   declineAgreedDraw,
@@ -449,6 +450,104 @@ test("partidas guardadas com 0 segundos e com o tempo antigo continuam a validar
   timed = scoreMany(timed, "self", 8, "hold");
   const savedTimed = parseSavedPlayMatch(toSavedPlayMatch(timed, 10_000));
   assert.equal(savedTimed.timeLimitSeconds, 3600);
+});
+
+test("conceder o jogo dá a vitória ao adversário e pode seguir para o jogo seguinte", () => {
+  let match = createMatch(
+    { ...baseSetup(), format: "bo3" },
+    { id: "22222222-2222-4222-8222-222222222222", startedAt: 0 },
+  );
+  match = scorePoint(match, "self", "hold", 10);
+  match = scorePoint(match, "opponent", "conquer", 20);
+  match = concedeGame(match, "self", 30);
+  assert.equal(currentGame(match).winner, "opponent");
+  assert.equal(currentGame(match).endReason, "concede");
+  assert.equal(scoreGame(currentGame(match)).self, 1);
+  assert.equal(scoreGame(currentGame(match)).opponent, 1);
+  assert.equal(match.phase, "between_games");
+  assert.equal(gamesWon(match).opponent, 1);
+
+  const reopened = undoLastPoint(match);
+  assert.equal(reopened.phase, "playing");
+  assert.equal(currentGame(reopened).winner, null);
+  assert.equal(currentGame(reopened).endReason, null);
+  assert.equal(currentGame(reopened).points.length, 2);
+
+  match = concedeGame(reopened, "opponent", 40);
+  match = startNextGame(match, {
+    firstPlayer: "self",
+    selfBattlefields: ["Bandle Tree"],
+    opponentBattlefields: ["Baron Pit"],
+  });
+  match = concedeGame(match, "opponent", 50);
+  assert.equal(match.phase, "finished");
+  assert.equal(match.result, "win");
+  const saved = parseSavedPlayMatch(toSavedPlayMatch(match, 60));
+  assert.equal(saved.games[0]?.endReason, "concede");
+  assert.equal(saved.games[1]?.endReason, "concede");
+  assert.equal(saved.selfGamesWon, 2);
+});
+
+test("um jogo concedido valida mesmo sem chegar a 8 nem ter vantagem de 2", () => {
+  let match = createMatch(baseSetup(), {
+    id: "33333333-3333-4333-8333-333333333333",
+    startedAt: 0,
+  });
+  match = scoreMany(match, "self", 3, "hold");
+  match = concedeGame(match, "self", 40);
+  assert.equal(match.phase, "finished");
+  assert.equal(match.result, "loss");
+  const saved = parseSavedPlayMatch(toSavedPlayMatch(match, 50));
+  assert.equal(saved.games[0]?.winner, "opponent");
+  assert.equal(saved.games[0]?.selfScore, 3);
+  assert.equal(saved.games[0]?.opponentScore, 0);
+  assert.equal(saved.games[0]?.endReason, "concede");
+});
+
+test("conceder fica bloqueado enquanto há pedido de empate ou pergunta de Conquer", () => {
+  let match = createMatch(baseSetup(), {
+    id: "44444444-4444-4444-8444-444444444444",
+    startedAt: 0,
+  });
+  match = requestAgreedDraw(match, "self");
+  const afterDrawRequest = concedeGame(match, "self", 10);
+  assert.equal(afterDrawRequest.phase, "playing");
+  assert.equal(currentGame(afterDrawRequest).winner, null);
+  assert.equal(afterDrawRequest.drawRequestedBy, "self");
+
+  match = declineAgreedDraw(match);
+  match = scoreMany(match, "self", 7, "hold");
+  match = scorePoint(match, "self", "conquer", 20);
+  assert.equal(currentGame(match).pendingConquer, "self");
+  const afterConquerQuestion = concedeGame(match, "self", 30);
+  assert.equal(afterConquerQuestion.phase, "playing");
+  assert.equal(currentGame(afterConquerQuestion).winner, null);
+  assert.equal(currentGame(afterConquerQuestion).pendingConquer, "self");
+});
+
+test("partidas guardadas sem endReason continuam a validar", () => {
+  let match = createMatch(baseSetup(), {
+    id: "55555555-5555-4555-8555-555555555555",
+    startedAt: 0,
+  });
+  match = scoreMany(match, "self", 8, "hold");
+  const saved = toSavedPlayMatch(match, 10_000);
+  const legacy = {
+    ...saved,
+    games: saved.games.map((game) => ({
+      index: game.index,
+      selfBattlefields: game.selfBattlefields,
+      opponentBattlefields: game.opponentBattlefields,
+      firstPlayer: game.firstPlayer,
+      winner: game.winner,
+      selfScore: game.selfScore,
+      opponentScore: game.opponentScore,
+      points: game.points,
+    })),
+  };
+  const parsed = parseSavedPlayMatch(legacy);
+  assert.equal(parsed.games[0]?.endReason, null);
+  assert.equal(parsed.games[0]?.winner, "self");
 });
 
 test("as estatísticas cruzam legends, battlefields e quem começou", () => {

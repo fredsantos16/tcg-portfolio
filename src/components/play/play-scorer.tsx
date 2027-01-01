@@ -17,6 +17,7 @@ import {
   acceptAgreedDraw,
   canUndoMatch,
   canUndoSide,
+  concedeGame,
   currentGame,
   declineAgreedDraw,
   endGameAfterTime,
@@ -181,6 +182,7 @@ function SidePanel({
   onAcceptDraw,
   onDeclineDraw,
   onResolveConquer,
+  onConcede,
 }: {
   side: PlaySide;
   legend: string;
@@ -196,9 +198,17 @@ function SidePanel({
   onAcceptDraw: () => void;
   onDeclineDraw: () => void;
   onResolveConquer: (bothBattlefieldsScored: boolean) => void;
+  onConcede: () => void;
 }) {
   const opponent = side === "opponent";
   const kicker = sideKicker(side, firstPlayer);
+  const [confirmConcede, setConfirmConcede] = useState(false);
+  const concedeLocked = disabled || Boolean(pendingConquer) || Boolean(requestedBy);
+  useEffect(() => {
+    if (concedeLocked) {
+      setConfirmConcede(false);
+    }
+  }, [concedeLocked]);
   return (
     <section
       className={`play-side ${opponent ? "play-side-opponent" : "play-side-self"}`}
@@ -235,6 +245,36 @@ function SidePanel({
       >
         {score}
       </p>
+      {concedeLocked ? null : confirmConcede ? (
+        <div className="play-concede-confirm">
+          <span>Conceder este jogo?</span>
+          <button
+            type="button"
+            className="play-concede-btn"
+            onClick={() => {
+              setConfirmConcede(false);
+              onConcede();
+            }}
+          >
+            Confirmar
+          </button>
+          <button
+            type="button"
+            className="play-concede-btn"
+            onClick={() => setConfirmConcede(false)}
+          >
+            Cancelar
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          className="play-concede-btn"
+          onClick={() => setConfirmConcede(true)}
+        >
+          Conceder
+        </button>
+      )}
       {pendingConquer === side ? (
         <ConquerFinalPointQuestion side={side} onResolve={onResolveConquer} />
       ) : (
@@ -599,6 +639,7 @@ export function PlayScorer({
               onResolveConquer={(both) =>
                 onChange(resolveConquerFinalPoint(match, both))
               }
+              onConcede={() => onChange(concedeGame(match, "opponent"))}
             />
           </div>
 
@@ -665,6 +706,7 @@ export function PlayScorer({
               onResolveConquer={(both) =>
                 onChange(resolveConquerFinalPoint(match, both))
               }
+              onConcede={() => onChange(concedeGame(match, "self"))}
             />
           </div>
         </div>
@@ -716,7 +758,12 @@ export function PlayScorer({
           <p className="mt-1 text-sm text-muted">
             Jogos {wins.self}–{wins.opponent}. {match.selfLegend} {scores.self}–
             {scores.opponent} {match.opponentLegend}
-            {game.drawn ? " · este jogo ficou empatado" : ""}. A partida fica no
+            {game.drawn
+              ? " · este jogo ficou empatado"
+              : game.endReason === "concede"
+                ? " · este jogo foi concedido"
+                : ""}
+            . A partida fica no
             histórico deste separador.
           </p>
           <div className="mt-4">

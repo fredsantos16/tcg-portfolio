@@ -11,7 +11,16 @@ import {
   RIFTBOUND_BATTLEFIELD_NAMES,
   RIFTBOUND_LEGEND_NAMES,
 } from "@/lib/play/riftbound-names";
-import type { PlayCatalog, SavedPlayMatch } from "@/lib/play/types";
+import {
+  PLAY_GAME_END_REASONS,
+  type PlayCatalog,
+  type PlayGameEndReason,
+  type SavedPlayMatch,
+} from "@/lib/play/types";
+
+function isPlayGameEndReason(value: unknown): value is PlayGameEndReason {
+  return PLAY_GAME_END_REASONS.includes(value as PlayGameEndReason);
+}
 
 export async function listPlayCatalog(): Promise<PlayCatalog> {
   const db = getDb();
@@ -113,6 +122,7 @@ export async function listSavedPlayMatches(
           winner: game.winner,
           selfScore: game.selfScore,
           opponentScore: game.opponentScore,
+          endReason: isPlayGameEndReason(game.endReason) ? game.endReason : null,
           points: (pointsByGame.get(game.id) ?? [])
             .sort((a, b) => a.seq - b.seq)
             .map((point) => ({
@@ -174,6 +184,7 @@ export async function saveCompletedPlayMatch(
           winner: game.winner,
           selfScore: game.selfScore,
           opponentScore: game.opponentScore,
+          endReason: game.endReason,
         })
         .returning({ id: playMatchGames.id });
       if (!inserted) {

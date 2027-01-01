@@ -39,6 +39,7 @@ export function toSavedPlayMatch(
         winner: game.winner,
         selfScore: scores.self,
         opponentScore: scores.opponent,
+        endReason: game.endReason,
         points: game.points,
       };
     }),

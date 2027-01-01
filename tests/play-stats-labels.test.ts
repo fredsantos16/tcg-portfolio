@@ -43,6 +43,7 @@ test("o win rate a começar primeiro ou em segundo continua a ignorar empates e 
         winner: "self",
         selfScore: 8,
         opponentScore: 3,
+        endReason: "victory_score",
         points: [],
       },
       {
@@ -53,6 +54,7 @@ test("o win rate a começar primeiro ou em segundo continua a ignorar empates e 
         winner: null,
         selfScore: 4,
         opponentScore: 4,
+        endReason: "agreed_draw",
         points: [],
       },
       {
@@ -63,6 +65,7 @@ test("o win rate a começar primeiro ou em segundo continua a ignorar empates e 
         winner: "self",
         selfScore: 8,
         opponentScore: 6,
+        endReason: "victory_score",
         points: [],
       },
     ],

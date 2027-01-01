@@ -285,6 +285,7 @@ export function PlayRecentMatches({ matches }: { matches: SavedPlayMatch[] }) {
                         <p className="flex flex-wrap items-center gap-2 font-semibold">
                           <span>
                             Jogo {game.index}: {game.selfScore}–{game.opponentScore}
+                            {game.endReason === "concede" ? " · concedido" : ""}
                           </span>
                           <ResultPill result={gameResult(game.winner)} />
                         </p>

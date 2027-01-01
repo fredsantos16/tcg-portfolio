@@ -719,10 +719,54 @@ body[data-play-match="1"] .main-with-mobile-nav {
 }
 
 .play-score {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
   font-family: var(--font-tondu), var(--font-sofia), system-ui, sans-serif;
   font-weight: 400;
-  font-size: clamp(3rem, 12vw, 5.25rem);
+  font-size: clamp(3.75rem, 16vw, 6.5rem);
   line-height: 0.9;
+  text-align: center;
+}
+
+.play-concede-btn {
+  align-self: center;
+  min-height: 2rem;
+  border: 0;
+  background: transparent;
+  padding: 0.15rem 0;
+  color: inherit;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  opacity: 0.8;
+}
+
+.play-concede-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.play-concede-btn:focus-visible {
+  outline: 2px solid var(--brand-off-white);
+  outline-offset: 2px;
+}
+
+.play-side-self .play-concede-btn:focus-visible {
+  outline-color: var(--brand-dark-teal);
+}
+
+.play-concede-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
 }
 
 .play-undo-btn {

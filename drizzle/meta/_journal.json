@@ -64,6 +64,13 @@
       "when": 1798804800000,
       "tag": "0008_wishlist_items",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798891200000,
+      "tag": "0009_play_game_end_reason",
+      "breakpoints": true
     }
   ]
 }
