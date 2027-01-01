@@ -217,6 +217,36 @@ function SidePanel({
         <div className="min-w-0">
           <p className="play-side-kicker">{kicker}</p>
           <p className="font-display truncate">{legend}</p>
+          {concedeLocked ? null : confirmConcede ? (
+            <div className="play-concede-confirm">
+              <span>Conceder este jogo?</span>
+              <button
+                type="button"
+                className="play-concede-btn"
+                onClick={() => {
+                  setConfirmConcede(false);
+                  onConcede();
+                }}
+              >
+                Confirmar
+              </button>
+              <button
+                type="button"
+                className="play-concede-btn"
+                onClick={() => setConfirmConcede(false)}
+              >
+                Cancelar
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="play-concede-btn"
+              onClick={() => setConfirmConcede(true)}
+            >
+              Conceder
+            </button>
+          )}
         </div>
         <div className="flex shrink-0 flex-wrap justify-end gap-2">
           {pendingConquer || requestedBy ? null : (
@@ -245,36 +275,6 @@ function SidePanel({
       >
         {score}
       </p>
-      {concedeLocked ? null : confirmConcede ? (
-        <div className="play-concede-confirm">
-          <span>Conceder este jogo?</span>
-          <button
-            type="button"
-            className="play-concede-btn"
-            onClick={() => {
-              setConfirmConcede(false);
-              onConcede();
-            }}
-          >
-            Confirmar
-          </button>
-          <button
-            type="button"
-            className="play-concede-btn"
-            onClick={() => setConfirmConcede(false)}
-          >
-            Cancelar
-          </button>
-        </div>
-      ) : (
-        <button
-          type="button"
-          className="play-concede-btn"
-          onClick={() => setConfirmConcede(true)}
-        >
-          Conceder
-        </button>
-      )}
       {pendingConquer === side ? (
         <ConquerFinalPointQuestion side={side} onResolve={onResolveConquer} />
       ) : (

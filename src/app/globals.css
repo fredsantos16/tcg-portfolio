@@ -732,7 +732,9 @@ body[data-play-match="1"] .main-with-mobile-nav {
 }
 
 .play-concede-btn {
-  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
   min-height: 2rem;
   border: 0;
   background: transparent;
@@ -764,8 +766,9 @@ body[data-play-match="1"] .main-with-mobile-nav {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 0.5rem;
+  margin-top: 0.15rem;
   font-size: 0.75rem;
 }
 
