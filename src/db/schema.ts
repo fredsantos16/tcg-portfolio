@@ -346,6 +346,7 @@ export const playMatchGames = pgTable(
     winner: playSide("winner"),
     selfScore: integer("self_score").notNull().default(0),
     opponentScore: integer("opponent_score").notNull().default(0),
+    endReason: text("end_reason"),
   },
   (table) => [
     uniqueIndex("play_match_games_match_index_uidx").on(
@@ -353,6 +354,10 @@ export const playMatchGames = pgTable(
       table.gameIndex,
     ),
     index("play_match_games_match_id_idx").on(table.matchId),
+    check(
+      "play_match_games_end_reason_check",
+      sql`${table.endReason} IS NULL OR ${table.endReason} IN ('victory_score', 'time', 'agreed_draw', 'concede')`,
+    ),
   ],
 );
 

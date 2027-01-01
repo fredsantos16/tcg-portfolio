@@ -59,7 +59,7 @@ async function renderPlayPage() {
             legends: [...RIFTBOUND_LEGEND_NAMES],
             battlefields: [...RIFTBOUND_BATTLEFIELD_NAMES],
           }}
-          migrationHint="Para guardar o histórico, aplica a migração da base de dados (`npm run db:migrate`, ficheiro `0005_play_matches`)."
+          migrationHint="Para guardar o histórico, aplica a migração da base de dados (`npm run db:migrate`, ficheiros `0005_play_matches`, `0006_play_untimed_matches` e `0009_play_game_end_reason`)."
         />
       );
     }

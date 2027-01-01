@@ -44,6 +44,7 @@ function savedMatch(input: {
       winner: game.winner,
       selfScore: points.filter((point) => point.side === "self").length,
       opponentScore: points.filter((point) => point.side === "opponent").length,
+      endReason: game.winner ? ("victory_score" as const) : ("agreed_draw" as const),
       points,
     };
   });

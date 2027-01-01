@@ -37,6 +37,7 @@ export const PLAY_GAME_END_REASONS = [
   "victory_score",
   "time",
   "agreed_draw",
+  "concede",
 ] as const;
 export type PlayGameEndReason = (typeof PLAY_GAME_END_REASONS)[number];
 
@@ -102,6 +103,7 @@ export type SavedPlayMatch = {
     winner: PlaySide | null;
     selfScore: number;
     opponentScore: number;
+    endReason: PlayGameEndReason | null;
     points: PlayPointEvent[];
   }>;
 };

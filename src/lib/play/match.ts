@@ -204,6 +204,12 @@ function withUpdatedGame(
   };
 }
 
+function endedWithoutVictoryScore(
+  reason: PlayGameState["endReason"],
+): boolean {
+  return reason === "time" || reason === "agreed_draw" || reason === "concede";
+}
+
 function scoringBlocked(match: PlayMatchState, game: PlayGameState): boolean {
   return (
     match.phase !== "playing" ||
@@ -348,7 +354,7 @@ export function undoLastPoint(match: PlayMatchState): PlayMatchState {
   }
 
   if (match.phase === "between_games" || match.phase === "finished") {
-    if (game.endReason === "time" || game.endReason === "agreed_draw") {
+    if (endedWithoutVictoryScore(game.endReason)) {
       return {
         ...withUpdatedGame(match, reopenGame(game)),
         phase: "playing",
@@ -381,7 +387,7 @@ export function undoLastPoint(match: PlayMatchState): PlayMatchState {
     if (!previous) {
       return match;
     }
-    if (previous.endReason === "time" || previous.endReason === "agreed_draw") {
+    if (endedWithoutVictoryScore(previous.endReason)) {
       return {
         ...match,
         games: [...match.games.slice(0, -2), reopenGame(previous)],
@@ -491,6 +497,31 @@ export function acceptAgreedDraw(
   return settleAfterDrawnGame(withUpdatedGame(match, drawnGame), now);
 }
 
+export function concedeGame(
+  match: PlayMatchState,
+  side: PlaySide,
+  now = Date.now(),
+): PlayMatchState {
+  if (match.phase !== "playing") {
+    return match;
+  }
+  const game = currentGame(match);
+  if (game.winner || game.drawn || game.pendingConquer || match.drawRequestedBy) {
+    return match;
+  }
+  const conceded: PlayGameState = {
+    ...game,
+    winner: otherSide(side),
+    drawn: false,
+    endReason: "concede",
+    pendingConquer: null,
+  };
+  return settleAfterWonGame(
+    { ...withUpdatedGame(match, conceded), drawRequestedBy: null },
+    now,
+  );
+}
+
 export function endGameAfterTime(
   match: PlayMatchState,
   now: number,
@@ -555,7 +586,7 @@ export function canUndoMatch(match: PlayMatchState): boolean {
   if (game.pendingConquer || match.drawRequestedBy) {
     return true;
   }
-  if (game.endReason === "time" || game.endReason === "agreed_draw") {
+  if (endedWithoutVictoryScore(game.endReason)) {
     return true;
   }
   if (game.points.length > 0) {
@@ -570,8 +601,7 @@ export function canUndoMatch(match: PlayMatchState): boolean {
   }
   return (
     previous.points.length > 0 ||
-    previous.endReason === "time" ||
-    previous.endReason === "agreed_draw"
+    endedWithoutVictoryScore(previous.endReason)
   );
 }
 
@@ -602,7 +632,7 @@ export function canUndoSide(match: PlayMatchState, side: PlaySide): boolean {
   if (!previous) {
     return false;
   }
-  if (previous.endReason === "time" || previous.endReason === "agreed_draw") {
+  if (endedWithoutVictoryScore(previous.endReason)) {
     return true;
   }
   return lastPointSide(previous) === side;

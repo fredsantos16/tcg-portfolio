@@ -4,6 +4,7 @@ import { gamesNeededToWin, scoreGame } from "@/lib/play/match";
 import {
   MAX_BATTLEFIELDS_PER_PLAYER,
   PLAY_FORMATS,
+  PLAY_GAME_END_REASONS,
   PLAY_POINT_METHODS,
   PLAY_SIDES,
   RIFTBOUND_TIME_WIN_LEAD,
@@ -35,6 +36,7 @@ const gameSchema = z.object({
   winner: sideSchema.nullable(),
   selfScore: z.number().int().min(0).max(99),
   opponentScore: z.number().int().min(0).max(99),
+  endReason: z.enum(PLAY_GAME_END_REASONS).nullable().optional(),
   points: z.array(pointSchema).max(200),
 });
 
@@ -57,8 +59,15 @@ export const savedPlayMatchSchema = z.object({
 
 export function parseSavedPlayMatch(input: unknown): SavedPlayMatch {
   const parsed = savedPlayMatchSchema.parse(input);
-  assertSavedMatchIntegrity(parsed);
-  return parsed;
+  const match: SavedPlayMatch = {
+    ...parsed,
+    games: parsed.games.map((game) => ({
+      ...game,
+      endReason: game.endReason ?? null,
+    })),
+  };
+  assertSavedMatchIntegrity(match);
+  return match;
 }
 
 function gameScoreState(game: SavedPlayMatch["games"][number]) {
@@ -70,7 +79,7 @@ function gameScoreState(game: SavedPlayMatch["games"][number]) {
     points: game.points,
     winner: game.winner,
     drawn: game.winner === null,
-    endReason: null,
+    endReason: game.endReason ?? null,
     pendingConquer: null,
   };
 }
@@ -111,11 +120,18 @@ function assertSavedMatchIntegrity(match: SavedPlayMatch) {
     if (scores.self >= RIFTBOUND_VICTORY_SCORE && scores.opponent >= RIFTBOUND_VICTORY_SCORE) {
       throw new Error("Os dois jogadores não podem chegar a 8");
     }
+    if (game.endReason === "concede" && !game.winner) {
+      throw new Error("Um jogo concedido precisa de vencedor");
+    }
     if (game.winner === "self") {
-      assertWinnerScore(scores.self, scores.opponent);
+      if (game.endReason !== "concede") {
+        assertWinnerScore(scores.self, scores.opponent);
+      }
       selfWins += 1;
     } else if (game.winner === "opponent") {
-      assertWinnerScore(scores.opponent, scores.self);
+      if (game.endReason !== "concede") {
+        assertWinnerScore(scores.opponent, scores.self);
+      }
       opponentWins += 1;
     } else {
       drawnGames += 1;

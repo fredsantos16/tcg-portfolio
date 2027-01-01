@@ -173,14 +173,16 @@ async function renderHelpPage() {
           ti. Cada ponto é Hold, Conquer ou Ability. No jogo normal, ganha quem
           chegar primeiro a 8. Aos 7, Conquer pergunta se os dois battlefields
           foram marcados neste turno. Cada lado só anula o próprio último
-          ponto, e só se esse ponto ainda for o mais recente.
+          ponto, e só se esse ponto ainda for o mais recente. O total de cada
+          jogador fica centrado no cartão. Conceder é um texto pequeno por
+          baixo: confirma e o adversário ganha esse jogo.
         </p>
         <p className="text-sm text-muted">
           Um jogador pode pedir empate a qualquer momento; o outro aceita ou
           recusa. Com relógio, o tempo desce até 0 e depois conta o tempo
           extra. Aí aparece Terminar jogo: vantagem de 2 ou mais pontos ganha;
           vantagem de 1 ou igualdade deixa o jogo empatado. Sem relógio, o jogo
-          acaba aos 8 ou por empate combinado.
+          acaba aos 8, por empate combinado ou se um jogador conceder.
         </p>
         <p className="text-sm text-muted">
           No Best of 3, ganha quem chegar a 2 jogos. Depois de um jogo
@@ -188,7 +190,8 @@ async function renderHelpPage() {
           partida; se as vitórias estiverem iguais, a partida é empate. No
           menu da partida, Sair permite Pausar (fica neste dispositivo para
           Continuar partida) ou Abandonar (pede confirmação e não grava no
-          histórico). No computador, o botão de ecrã inteiro pode esconder a
+          histórico). Conceder só fecha o jogo actual; Abandonar descarta a
+          partida inteira. No computador, o botão de ecrã inteiro pode esconder a
           barra do browser. No iPhone esse botão explica como adicionar a app
           ao ecrã principal.
         </p>
