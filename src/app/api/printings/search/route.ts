@@ -1,14 +1,16 @@
 import { NextResponse } from "next/server";
-import { sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { printings } from "@/db/schema";
+import { normalizePrintingSearchQuery } from "@/lib/printings/search-query";
+import { printingSearchTextMatches } from "@/lib/printings/search-query-sql";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const q = (searchParams.get("q") ?? "").trim().toLowerCase();
+  const raw = (searchParams.get("q") ?? "").trim();
+  const q = normalizePrintingSearchQuery(raw);
   const limit = Math.min(Number(searchParams.get("limit") ?? "40"), 80);
 
-  if (q.length < 2) {
+  if (raw.length < 2 || q.length < 2) {
     return NextResponse.json({ results: [] });
   }
 
@@ -29,7 +31,7 @@ export async function GET(request: Request) {
       catalogFinishes: printings.catalogFinishes,
     })
     .from(printings)
-    .where(sql`${printings.searchText} ILIKE ${`%${q}%`}`)
+    .where(printingSearchTextMatches(printings.searchText, q))
     .limit(limit);
 
   return NextResponse.json({ results });

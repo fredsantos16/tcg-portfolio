@@ -264,28 +264,28 @@ body {
   /*
    * Mantém a câmara e os botões de captura acima da tab bar. Se o vídeo
    * passar por baixo da barra, o iPhone entrega os toques à camada nativa
-   * do <video> e as tabs ficam mortas.
+   * do <video> e as tabs ficam mortas. Capturar carta fica no fluxo, por
+   * baixo da pré-visualização, para o contorno tracejado se ver inteiro.
    */
   .scan-live-stage {
     max-height: calc(
-      100dvh - 19.5rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+      100dvh - 16.5rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)
     );
     overflow: auto;
     overscroll-behavior: contain;
   }
 
   .scan-capture-actions {
-    position: sticky;
-    bottom: calc(4.5rem + env(safe-area-inset-bottom));
+    position: relative;
     z-index: 35;
     padding-top: 0.35rem;
     padding-bottom: 0.35rem;
-    background: color-mix(in srgb, var(--background) 94%, transparent);
+    background: var(--background);
   }
 
   .scan-camera-frame.scan-camera-frame {
     --scan-camera-max-height: calc(
-      100dvh - 25rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+      100dvh - 28.5rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)
     );
     max-height: var(--scan-camera-max-height);
     width: min(
