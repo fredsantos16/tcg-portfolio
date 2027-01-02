@@ -48,6 +48,7 @@ import {
   defaultFinishFor,
   type CardFinishOption,
 } from "@/lib/printings/available-finishes";
+import { catalogSearchInputProps } from "@/lib/printings/catalog-search-input";
 import { searchSuggestionDetail } from "@/lib/printings/search-collector-label";
 import {
   fetchPrintingFinishes,
@@ -468,6 +469,7 @@ export function CollectionManager({
                 onChange={(e) => setCatalogQuery(e.target.value)}
                 placeholder="Nome ou código da edição…"
                 className="input-field min-h-13 w-full pl-12 shadow-sm"
+                {...catalogSearchInputProps}
               />
             </label>
             <div className="flex flex-wrap items-center gap-3">

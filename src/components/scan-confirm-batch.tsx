@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { CardArtImage } from "@/components/card-art-image";
 import { Check, Minus, Plus, Search, X } from "lucide-react";
 import type { ScanRecognition, ScanSuggestion } from "@/lib/recognition";
@@ -9,8 +10,10 @@ import {
   hasNormalAndFoil,
   type CardFinishOption,
 } from "@/lib/printings/available-finishes";
+import { catalogSearchInputProps } from "@/lib/printings/catalog-search-input";
 import { formatCollectorLabel } from "@/lib/scan/collector-number";
 import { searchSuggestionDetail } from "@/lib/printings/search-collector-label";
+import { fetchPrintingVersions } from "@/lib/search-client";
 import {
   canConfirmBatch,
   computeConfirmStats,
@@ -52,8 +55,6 @@ type Candidate = {
   id: string;
   recognition: ScanRecognition;
 };
-
-const AUTO_KINDS = new Set<ScanRecognition["kind"]>(["number", "name", "image"]);
 
 function scanSearchDetail(hit: SearchResult): string {
   if (hit.riftboundId) {
@@ -372,6 +373,8 @@ function ConfirmRow(props: {
           picked={picked}
           availableFinishes={availableFinishes}
           onSelectionChange={onSelectionChange}
+          onPick={onPick}
+          fromSearchResult={fromSearchResult}
         />
       </li>
     );
@@ -406,6 +409,8 @@ function CompactRowBody(props: {
   picked: PickedPrinting | null;
   availableFinishes: CardFinishOption[] | undefined;
   onSelectionChange: (patch: Partial<ConfirmRowSelection>) => void;
+  onPick: (printing: PickedPrinting) => void;
+  fromSearchResult: (hit: SearchResult) => PickedPrinting;
 }) {
   const {
     label,
@@ -415,6 +420,8 @@ function CompactRowBody(props: {
     picked,
     availableFinishes,
     onSelectionChange,
+    onPick,
+    fromSearchResult,
   } = props;
   return (
     <div className="space-y-2">
@@ -436,14 +443,12 @@ function CompactRowBody(props: {
               <p className="text-xs text-muted">{picked.detail}</p>
             </>
           ) : null}
-          {recognition.otherPrintings > 0 &&
-          selection.printingId === recognition.printingId &&
-          AUTO_KINDS.has(recognition.kind) ? (
-            <p className="text-xs text-muted">
-              Há {recognition.otherPrintings} outra{recognition.otherPrintings === 1 ? "" : "s"}{" "}
-              impressão{recognition.otherPrintings === 1 ? "" : "ões"} — usa Corrigir se for outra
-              edição.
-            </p>
+          {selection.printingId ? (
+            <VersionsBlock
+              printingId={selection.printingId}
+              selectedId={selection.printingId}
+              onPick={(hit) => onPick(fromSearchResult(hit))}
+            />
           ) : null}
         </div>
       </div>
@@ -577,6 +582,13 @@ function ExpandedContent(props: {
           ) : null}
         </p>
       ) : null}
+      {selection?.printingId ? (
+        <VersionsBlock
+          printingId={selection.printingId}
+          selectedId={selection.printingId}
+          onPick={(hit) => onPick(fromSearchResult(hit))}
+        />
+      ) : null}
       {picked && selection ? (
         <RowControls
           selection={selection}
@@ -664,6 +676,82 @@ function SuggestionsList(props: {
   );
 }
 
+function VersionsBlock(props: {
+  printingId: string;
+  selectedId: string;
+  onPick: (hit: SearchResult) => void;
+}) {
+  const { printingId, selectedId, onPick } = props;
+  const [open, setOpen] = useState(false);
+  const [versions, setVersions] = useState<SearchResult[] | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setOpen(false);
+    setVersions(null);
+    void fetchPrintingVersions(printingId).then((hits) => {
+      if (!cancelled) {
+        setVersions(hits);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [printingId]);
+
+  const others = (versions ?? []).filter((hit) => hit.id !== printingId);
+  if (!versions || others.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="space-y-1">
+      <button
+        type="button"
+        className="link-brand text-xs"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        {open ? "Esconder outras versões" : "Ver outras versões"}
+      </button>
+      {open ? (
+        <ul className="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-border p-1">
+          {versions.map((hit) => (
+            <li key={hit.id}>
+              <button
+                type="button"
+                onClick={() => onPick(hit)}
+                aria-pressed={selectedId === hit.id}
+                className={`flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-surface-elevated ${
+                  selectedId === hit.id ? "search-result-selected" : ""
+                }`}
+              >
+                {hit.imgUrl ? (
+                  <CardArtImage
+                    src={hit.imgUrl}
+                    alt=""
+                    cardType={hit.cardType}
+                    width={28}
+                    height={40}
+                    className="h-10 w-7 shrink-0 rounded"
+                  />
+                ) : null}
+                <span className="min-w-0">
+                  <span className="block truncate font-medium">
+                    {hit.name}
+                    {selectedId === hit.id ? " ✓" : ""}
+                  </span>
+                  <span className="text-xs text-muted">{scanSearchDetail(hit)}</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
 function SearchBlock(props: {
   searchDraft: string;
   searchHits: SearchResult[];
@@ -685,6 +773,7 @@ function SearchBlock(props: {
             className="input-field w-full min-w-0 pr-10"
             value={searchDraft}
             onChange={(e) => onSearchChange(e.target.value)}
+            {...catalogSearchInputProps}
           />
           {searchDraft.length > 0 ? (
             <button

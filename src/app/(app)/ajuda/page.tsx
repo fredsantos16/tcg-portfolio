@@ -89,7 +89,8 @@ async function renderHelpPage() {
           Na Coleção a caixa de texto pesquisa as cartas que já tens, pelo nome
           ou pelo set. Adicionar carta abre a pesquisa do catálogo: cada
           sugestão mostra a imagem, o nome e o set com o número, por exemplo{" "}
-          <span className="whitespace-nowrap">OGN 196/298</span>. A quantidade
+          <span className="whitespace-nowrap">OGN 196/298</span>. Essa pesquisa
+          não corrige a palavra sozinha quando tocas numa sugestão. A quantidade
           começa em 1; se a deixares assim, um toque adiciona uma cópia. Também
           podes adicionar pelo Scan. Podes filtrar por TCG (Todos ou só
           Riftbound), por edição e por tipo. Sem edição escolhida, as cartas
@@ -116,7 +117,8 @@ async function renderHelpPage() {
           </Link>{" "}
           abre uma página à parte, também sem novo separador na barra. Há uma
           só lista. Podes pesquisar uma carta no catálogo, escolher a quantidade
-          e adicioná-la. Guardar em falta e adicionar outra vez somam as
+          e adicioná-la. Essa pesquisa também não corrige a palavra sozinha
+          quando tocas numa sugestão. Guardar em falta e adicionar outra vez somam as
           quantidades. Vês o que falta comprar, o trend mais baixo e o total.
           Podes tirar uma carta ou limpar a lista. Os amigos podem abrir a tua
           Wishlist, só em leitura, a partir da tua coleção partilhada.
@@ -230,8 +232,10 @@ async function renderHelpPage() {
           Na pesquisa de Corrigir podes escrever o nome sem apóstrofo e sem a
           vírgula da legend, por exemplo `ksante` ou `riven broken blade`.
           Depois de escolheres a carta, a linha mostra o set e o número, como
-          `UNL · 143/219`. Na câmara ao vivo, Capturar carta fica por baixo da
-          imagem, para se ver o contorno inteiro.
+          `UNL · 143/219`. Se houver outra impressão no mesmo set ou uma promo,
+          Ver outras versões mostra essa lista sem escrever o nome outra vez.
+          Na câmara ao vivo, Capturar carta fica por baixo da imagem, para se
+          ver o contorno inteiro.
         </p>
       </section>
 
