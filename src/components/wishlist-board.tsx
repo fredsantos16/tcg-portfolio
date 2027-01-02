@@ -11,6 +11,7 @@ import {
   COLLECTION_ADD_QUANTITY_MIN,
 } from "@/lib/collection-filters";
 import { formatEurPt } from "@/lib/format";
+import { catalogSearchInputProps } from "@/lib/printings/catalog-search-input";
 import { searchSuggestionDetail } from "@/lib/printings/search-collector-label";
 import { fetchPrintingSearch } from "@/lib/search-client";
 import { groupWishlistSearchHits, type WishlistSearchCard } from "@/lib/wishlist/search";
@@ -223,6 +224,7 @@ export function WishlistBoard({
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Nome ou código da edição…"
               className="input-field min-h-13 w-full pl-12 shadow-sm"
+              {...catalogSearchInputProps}
             />
           </label>
           <div className="flex flex-wrap items-center gap-3">

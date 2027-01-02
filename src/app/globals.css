@@ -285,7 +285,7 @@ body {
 
   .scan-camera-frame.scan-camera-frame {
     --scan-camera-max-height: calc(
-      100dvh - 28.5rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)
+      100dvh - 24.5rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)
     );
     max-height: var(--scan-camera-max-height);
     width: min(
