@@ -18,6 +18,7 @@ export const metadata: Metadata = {
 const SECTIONS = [
   { href: "#o-que-e", label: "O que é esta app" },
   { href: "#colecao", label: "Coleção" },
+  { href: "#copia", label: "Cópia de segurança" },
   { href: "#valor", label: "Valor" },
   { href: "#play", label: "Play" },
   { href: "#scan", label: "Scan" },
@@ -54,7 +55,7 @@ async function renderHelpPage() {
       <HelpHashScroll />
       <PageHeader
         title="Ajuda"
-        subtitle="Como usar a coleção, verificar uma decklist, o valor, o Play, o scan e o ecrã principal do telemóvel."
+        subtitle="Como usar a coleção, a cópia de segurança, o valor, o Play, o scan e o ecrã principal do telemóvel."
       />
 
       <nav aria-label="Secções da ajuda" className="flex flex-wrap gap-2">
@@ -75,7 +76,7 @@ async function renderHelpPage() {
           Esta app guarda a tua coleção Riftbound, mostra quanto vale em euros,
           deixa verificar uma decklist, guardar uma Wishlist, marcar
           partidas no Play e fotografar cartas para as adicionar.
-          No menu da conta encontras Alterar nome, Wishlist, Amigos, esta Ajuda e Sair.
+          No menu da conta encontras Alterar nome, Wishlist, Amigos, Cópia de segurança, esta Ajuda e Sair.
           O nome é o que os amigos vêem. Em Amigos podes dar uma alcunha só
           tua a cada amigo: só tu a vês. Amigos serve para partilhar o código
           e ver a coleção e a Wishlist uns dos outros, só em leitura.
@@ -130,6 +131,27 @@ async function renderHelpPage() {
           grande: pinça ou os botões − / + para aproximar, e arrasta para ver
           os cantos. Se a carta tiver Normal e Foil, a app pergunta
           a versão; se só existir uma, usa essa.
+        </p>
+      </section>
+
+      <section id="copia" className="card scroll-mt-24 space-y-3">
+        <h2 className="font-display">Cópia de segurança</h2>
+        <p className="text-sm text-muted">
+          No menu da conta,{" "}
+          <Link href="/copia" className="link-brand">
+            Cópia de segurança
+          </Link>{" "}
+          abre essa página. Descarregar cópia grava um ficheiro com a coleção, o
+          histórico de cópias do Valor e a Wishlist. O ficheiro não leva o
+          email, o código de amigo nem as partidas do Play. Guarda-o fora da
+          app.
+        </p>
+        <p className="text-sm text-muted">
+          Para restaurar, escolhes o ficheiro e vês um resumo: o que tens agora
+          e o que o ficheiro traz. Cartas que já não existem no catálogo ficam
+          de fora e aparecem na lista. Restaurar substitui a coleção e a
+          Wishlist actuais. Tens de marcar a confirmação e escrever
+          SUBSTITUIR. Sem isso, nada muda.
         </p>
       </section>
 

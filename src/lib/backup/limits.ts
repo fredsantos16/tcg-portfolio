@@ -1,0 +1,14 @@
+export const BACKUP_FORMAT = "sealedup-collection-backup";
+export const BACKUP_VERSION = 1;
+export const BACKUP_MAX_BYTES = 1_000_000;
+export const BACKUP_MAX_COLLECTION_ROWS = 4_000;
+export const BACKUP_MAX_HOLDING_EVENTS = 20_000;
+export const BACKUP_MAX_WISHLIST_ROWS = 2_000;
+export const BACKUP_MAX_JSON_DEPTH = 8;
+export const BACKUP_NAME_MAX_CHARS = 120;
+export const BACKUP_ID_MAX_CHARS = 80;
+export const BACKUP_CONFIRM_PHRASE = "SUBSTITUIR";
+export const BACKUP_EXPORT_LIMIT = 20;
+export const BACKUP_EXPORT_WINDOW_MS = 60 * 60 * 1000;
+export const BACKUP_RESTORE_LIMIT = 8;
+export const BACKUP_RESTORE_WINDOW_MS = 15 * 60 * 1000;

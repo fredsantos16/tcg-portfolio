@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  Archive,
   ChartNoAxesCombined,
   ChevronDown,
   CircleHelp,
@@ -329,6 +330,13 @@ export function AccountMenu({ email }: { email?: string | null }) {
             onClick={() => setOpen(false)}
           >
             <Users size={16} aria-hidden /> Amigos
+          </Link>
+          <Link
+            href="/copia"
+            className="btn-ghost flex min-h-11 w-full items-center gap-2 rounded-lg px-3 py-2 text-sm"
+            onClick={() => setOpen(false)}
+          >
+            <Archive size={16} aria-hidden /> Cópia de segurança
           </Link>
           <Link
             href="/ajuda"
