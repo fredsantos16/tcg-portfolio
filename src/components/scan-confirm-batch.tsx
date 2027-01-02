@@ -10,6 +10,7 @@ import {
   type CardFinishOption,
 } from "@/lib/printings/available-finishes";
 import { formatCollectorLabel } from "@/lib/scan/collector-number";
+import { searchSuggestionDetail } from "@/lib/printings/search-collector-label";
 import {
   canConfirmBatch,
   computeConfirmStats,
@@ -35,6 +36,8 @@ export type SearchResult = {
   setName: string;
   imgUrl: string | null;
   cardType?: string | null;
+  riftboundId?: string | null;
+  collectorNumber?: number | null;
 };
 
 export type PickedPrinting = {
@@ -51,6 +54,18 @@ type Candidate = {
 };
 
 const AUTO_KINDS = new Set<ScanRecognition["kind"]>(["number", "name", "image"]);
+
+function scanSearchDetail(hit: SearchResult): string {
+  if (hit.riftboundId) {
+    return formatCollectorLabel(hit.riftboundId);
+  }
+  return searchSuggestionDetail({
+    setCode: hit.setCode,
+    setName: hit.setName,
+    collectorNumber: hit.collectorNumber,
+    riftboundId: hit.riftboundId,
+  });
+}
 
 function suggestionsOf(recognition: ScanRecognition): ScanSuggestion[] {
   const main: ScanSuggestion[] =
@@ -711,7 +726,7 @@ function SearchBlock(props: {
                     {selectedId === r.id ? " ✓" : ""}
                   </span>
                   <span className="text-xs text-muted">
-                    {r.setCode} · {r.setName}
+                    {scanSearchDetail(r)}
                   </span>
                 </span>
               </button>

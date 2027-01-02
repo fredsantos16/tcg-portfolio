@@ -12,6 +12,7 @@ import { ScanTableGridCamera } from "@/components/scan-table-grid-camera";
 import type { ScanRecognition, ScanSuggestion } from "@/lib/recognition";
 import type { ScanOcrReading } from "@/lib/scan/card-match";
 import { formatCollectorLabel } from "@/lib/scan/collector-number";
+import { searchSuggestionDetail } from "@/lib/printings/search-collector-label";
 import { MAX_LIVE_BATCH, MAX_MESA_BATCH } from "@/lib/scan/batch-limits";
 import {
   parseScanApiJson,
@@ -46,6 +47,8 @@ type SearchResult = {
   setName: string;
   imgUrl: string | null;
   cardType?: string | null;
+  riftboundId?: string | null;
+  collectorNumber?: number | null;
 };
 
 /** Impressão escolhida à mão (na pesquisa ou entre as sugestões). */
@@ -61,7 +64,14 @@ function fromSearchResult(hit: SearchResult): PickedPrinting {
   return {
     id: hit.id,
     name: hit.name,
-    detail: `${hit.setCode} · ${hit.setName}`,
+    detail: hit.riftboundId
+      ? formatCollectorLabel(hit.riftboundId)
+      : searchSuggestionDetail({
+          setCode: hit.setCode,
+          setName: hit.setName,
+          collectorNumber: hit.collectorNumber,
+          riftboundId: hit.riftboundId,
+        }),
     imgUrl: hit.imgUrl,
     cardType: hit.cardType ?? null,
   };

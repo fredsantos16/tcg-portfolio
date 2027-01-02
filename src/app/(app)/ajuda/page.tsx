@@ -227,6 +227,11 @@ async function renderHelpPage() {
           cada carta pelo número, pelo nome ou pela imagem. No fim confirmas o
           lote antes de adicionar à coleção. Podes ignorar uma carta, corrigir
           uma dúvida, e escolher Normal ou Foil quando o catálogo tem as duas.
+          Na pesquisa de Corrigir podes escrever o nome sem apóstrofo e sem a
+          vírgula da legend, por exemplo `ksante` ou `riven broken blade`.
+          Depois de escolheres a carta, a linha mostra o set e o número, como
+          `UNL · 143/219`. Na câmara ao vivo, Capturar carta fica por baixo da
+          imagem, para se ver o contorno inteiro.
         </p>
       </section>
 

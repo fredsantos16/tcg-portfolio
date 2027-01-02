@@ -1,7 +1,9 @@
-import { desc, inArray, sql } from "drizzle-orm";
+import { desc, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
 import { priceSnapshots, printings } from "@/db/schema";
 import type { cardFinish } from "@/db/schema";
+import { normalizePrintingSearchQuery } from "@/lib/printings/search-query";
+import { printingSearchTextMatches } from "@/lib/printings/search-query-sql";
 
 type Finish = (typeof cardFinish.enumValues)[number];
 
@@ -57,8 +59,8 @@ export function pickPrice(
 }
 
 export async function searchPrintings(query: string, limit = 40) {
-  const q = query.trim().toLowerCase();
-  if (!q) {
+  const q = normalizePrintingSearchQuery(query);
+  if (q.length < 2) {
     return [];
   }
   const db = getDb();
@@ -72,6 +74,6 @@ export async function searchPrintings(query: string, limit = 40) {
       riftboundId: printings.riftboundId,
     })
     .from(printings)
-    .where(sql`${printings.searchText} ILIKE ${`%${q}%`}`)
+    .where(printingSearchTextMatches(printings.searchText, q))
     .limit(limit);
 }
